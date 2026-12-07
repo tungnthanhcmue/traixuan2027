@@ -14,3 +14,10 @@ Bộ mã nguồn Frontend (Static Web App) đã được tách chuẩn 3 file đ
 1. Mở Google Apps Script gắn với file Google Sheets, cập nhật toàn bộ nội dung file `Code.gs` mới, nhấn **Deploy -> New deployment -> Web app** (`Execute as: Me`, `Who has access: Anyone`) và sao chép đường dẫn `https://script.google.com/macros/s/.../exec`.
 2. Mở file `app.js`, dán đường dẫn `/exec` vừa sao chép vào hằng số `GAS_API_URL` ở dòng 12 rồi lưu và đẩy (`push`) lên GitHub.
 3. Trên Cloudflare Dashboard, vào **Workers & Pages -> Create -> Pages -> Import an existing Git repository**, chọn kho GitHub này (để trống `Build command`, đặt `Build output directory` là `/`) và nhấn **Save and Deploy**.
+
+## Nhật ký cập nhật V6.7
+- Đã gỡ bỏ hoàn toàn khung **Xem trước Thẻ Trại Xuân 2027** (giữ nguyên tính năng đăng ký size áo và tải ảnh chân dung lưu Google Drive).
+- Bổ sung phân hệ **Nộp báo cáo** (`#pane-reports`):
+  - **Admin & Thường trực BTC**: Tạo yêu cầu nộp báo cáo mới (có phần ghi chú hướng dẫn và tải tệp biểu mẫu đính kèm), theo dõi tiến độ nộp của 15 Tiểu trại, mở xem/tải tệp báo cáo trên Google Drive, duyệt & nhận xét, xuất Excel tổng hợp.
+  - **Trại trưởng, Trại phó & Thành viên BTC phụ trách trại**: Nộp và cập nhật báo cáo (gồm phần Ghi chú & Tải tệp đính kèm lên Google Drive) cho đúng Tiểu trại mình phụ trách.
+  - **Trại sinh**: Ẩn hoàn toàn menu Nộp báo cáo và khóa quyền truy cập ở cả Frontend lẫn Backend.

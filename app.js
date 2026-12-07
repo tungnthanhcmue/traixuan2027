@@ -112,7 +112,11 @@ const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbznTzGA3FV2yj2DT69Y
     'upsertStudentsToMasterGas',
     'syncDataSvNowGas',
     'syncCampListFromDsdkGas',
-    'syncPreRegNowGas'
+    'syncPreRegNowGas',
+    'saveReportRequestGas',
+    'deleteReportRequestGas',
+    'submitCampReportGas',
+    'reviewCampReportGas'
   ];
 
   function invokeGasApi(action, args, successCb, failureCb, userObj) {
@@ -127,7 +131,7 @@ const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbznTzGA3FV2yj2DT69Y
 
     var controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
     var timeoutId = controller
-      ? setTimeout(function () { controller.abort(); }, 45000)
+      ? setTimeout(function () { controller.abort(); }, 120000)
       : null;
 
     // Dùng Content-Type: text/plain;charset=utf-8 để trình duyệt gửi CORS Simple Request (không phát sinh OPTIONS preflight)
@@ -813,6 +817,8 @@ function ensureV42CampAndUiSchema(dbObj) {
     dbObj.config.DanhSachSizeAo = 'S,M,L,XL,XXL';
   }
   if (!Array.isArray(dbObj.shirtRegs)) dbObj.shirtRegs = [];
+  if (!Array.isArray(dbObj.reportRequests)) dbObj.reportRequests = [];
+  if (!Array.isArray(dbObj.reportSubmissions)) dbObj.reportSubmissions = [];
   syncClientShirtRegsToMainRegs(dbObj);
   var uiDef = (typeof DEFAULT_UI_CONFIG === "undefined" ? "undefined" : _typeof(DEFAULT_UI_CONFIG)) === 'object' && DEFAULT_UI_CONFIG ? DEFAULT_UI_CONFIG : {};
   Object.keys(uiDef).forEach(function (k) {
@@ -3055,8 +3061,10 @@ function applyRoleVisibility() {
   };
   toggleEl('navBtnPortal', canSeePortal);
   toggleEl('btnHeroPortalShortcut', canSeePortal);
+  var canSeeReports = canAccessReportsModule(u);
   toggleEl('navBtnCampSpecs', canSeeCampSpecs);
   toggleEl('navBtnCheckin', canSeeCheckin);
+  toggleEl('navBtnReports', canSeeReports);
   toggleEl('navBtnScoringRewards', canSeeScoring);
   toggleEl('navBtnStudents', canSeeStudents);
   var allowShirtMail = canSendShirtSizeMail(u);
@@ -3159,6 +3167,7 @@ function applyRoleVisibility() {
   if (APP.activeTab === 'admin' && (isCamper || !p.manage_users)) needRedirect = true;
   if (APP.activeTab === 'students' && !canSeeStudents) needRedirect = true;
   if (APP.activeTab === 'checkin' && !canSeeCheckin) needRedirect = true;
+  if (APP.activeTab === 'reports' && !canSeeReports) needRedirect = true;
   if (APP.activeTab === 'scoring' && !canSeeScoring) needRedirect = true;
   if (APP.activeTab === 'shirts' && !canSeeCampSpecs) needRedirect = true;
   if (APP.activeTab === 'mailshirt' && !allowShirtMail) needRedirect = true;
@@ -3313,6 +3322,10 @@ function switchTab(tabId) {
     showToast('Tài khoản của bạn không có quyền gửi Email thông báo Họp tiểu trại!', 'error');
     tabId = 'dashboard';
   }
+  if (tabId === 'reports' && !canAccessReportsModule()) {
+    showToast('Chức năng Nộp báo cáo chỉ dành cho Ban Tổ chức, Trại trưởng và Trại phó!', 'error');
+    tabId = isCamperRoleUser() ? 'portal' : 'dashboard';
+  }
   if (tabId === 'keoco') {
     APP.activeTab = 'shirts';
     APP.campSpecsSub = 'weigh';
@@ -3380,6 +3393,7 @@ function renderCurrentAndGlobal() {
   }
   var attBadge = document.getElementById('navBadgeCheckinCount');
   if (attBadge) attBadge.innerText = getAttendanceSessions().length + ' đợt';
+  updateReportsNavBadge();
   updateMailNavBadges();
   renderActiveTab();
   refreshIcons();
@@ -3409,6 +3423,9 @@ function renderActiveTab() {
       break;
     case 'checkin':
       renderCheckinModule();
+      break;
+    case 'reports':
+      renderReportsModule();
       break;
     case 'students':
       renderStudentsModule();
@@ -4154,42 +4171,7 @@ function resolveDisplayPortraitImgHtml_(url, altName, extraCls) {
   return '<img src="' + esc(url) + '" alt="' + esc(altName || 'Ảnh thẻ') + '" class="' + (extraCls || 'w-full h-full object-cover') + '"' + fallbackAttr + '>';
 }
 
-function buildCampIdCardHtml_(reg, camp, sizeLabel, portraitUrl) {
-  if (!reg) {
-    return '<div class="p-4 text-center text-xs text-stone-400">Chọn Tiểu trại để xem trước Thẻ Trại Xuân 2027 của bạn.</div>';
-  }
-  var cColor = (camp && camp.MaMauAo) || '#b91c1c';
-  var cName = (camp && camp.TenTrai) || reg.MaTrai || 'Chưa xếp trại';
-  var hasPhoto = !!portraitUrl;
-  return (
-    '<div class="tet-gradient px-3.5 py-2.5 text-white flex items-center justify-between gap-2">' +
-      '<div class="min-w-0">' +
-        '<div class="text-[9.5px] font-bold tracking-wider text-amber-200 uppercase truncate">KTX ĐH SƯ PHẠM TP.HCM</div>' +
-        '<div class="text-xs font-black tracking-tight text-white truncate">THẺ TRẠI XUÂN ĐINH MÙI 2027</div>' +
-      '</div>' +
-      '<span class="px-2 py-0.5 rounded-full bg-amber-400 text-red-950 text-[10px] font-black shrink-0">' + esc(reg.MaTrai || '2027') + '</span>' +
-    '</div>' +
-    '<div class="p-3.5 flex items-center gap-3.5">' +
-      '<div class="w-20 h-[104px] sm:w-24 sm:h-[120px] rounded-xl border-2 border-amber-400/90 bg-stone-100 overflow-hidden shrink-0 shadow-sm flex flex-col items-center justify-center relative">' +
-        (hasPhoto
-          ? resolveDisplayPortraitImgHtml_(portraitUrl, reg.HoTen, 'w-full h-full object-cover')
-          : '<i data-lucide="camera" class="w-6 h-6 text-stone-300"></i><span class="text-[9.5px] font-bold text-stone-400 text-center px-1 mt-1">Chưa tải ảnh 3×4</span>') +
-      '</div>' +
-      '<div class="flex-1 min-w-0 space-y-1 text-xs">' +
-        '<div class="text-[10px] font-extrabold uppercase tracking-wider text-red-700">TRẠI SINH CHÍNH THỨC</div>' +
-        '<div class="text-sm font-black text-slate-900 leading-snug break-words">' + esc(reg.HoTen || '—') + '</div>' +
-        '<div class="text-[11.5px] text-slate-700">MSSV: <b class="text-slate-900">' + esc(reg.MSSV || '—') + '</b></div>' +
-        '<div class="text-[11.5px] text-slate-600">Phòng KTX: <b>' + esc(reg.PhongO || '—') + '</b> • GT: <b>' + esc(reg.GioiTinh || '—') + '</b></div>' +
-        '<div class="pt-1 flex items-center gap-1.5 flex-wrap">' +
-          '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-white text-[10.5px] font-extrabold" style="background:' + esc(cColor) + '">' + esc(cName) + '</span>' +
-          '<span class="px-2 py-0.5 rounded-md bg-red-50 border border-red-200 text-red-800 text-[10.5px] font-black">Áo: ' + esc(sizeLabel || 'Chưa chọn') + '</span>' +
-        '</div>' +
-      '</div>' +
-    '</div>'
-  );
-}
-
-function openCamperIdCardPreviewModal(keyOrMssv) {
+function openCamperPortraitModal(keyOrMssv) {
   var nk = normMssvClient(keyOrMssv);
   var reg = (DB.regs || []).find(function (r) {
     return (nk && normMssvClient(r.MSSV) === nk) || String(r.Email || '').toLowerCase() === String(keyOrMssv || '').toLowerCase();
@@ -4203,20 +4185,26 @@ function openCamperIdCardPreviewModal(keyOrMssv) {
     ? '<a href="' + esc(pUrl) + '" target="_blank" rel="noopener noreferrer" class="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-extrabold inline-flex items-center gap-1.5">Mở ảnh gốc ↗</a>'
     : '';
   openModal(
-    'Thẻ Trại & Ảnh chân dung – ' + (reg.HoTen || reg.MSSV),
-    '<div class="space-y-3">' +
-      '<div class="camp-id-badge-card rounded-2xl overflow-hidden max-w-md mx-auto">' +
-        buildCampIdCardHtml_(reg, camp, sz, pUrl) +
+    'Ảnh chân dung – ' + (reg.HoTen || reg.MSSV),
+    '<div class="space-y-3 text-center">' +
+      '<div class="w-44 h-56 mx-auto rounded-2xl border-2 border-stone-200 bg-stone-100 overflow-hidden shadow-sm flex flex-col items-center justify-center">' +
+        (pUrl
+          ? resolveDisplayPortraitImgHtml_(pUrl, reg.HoTen, 'w-full h-full object-cover')
+          : '<i data-lucide="camera-off" class="w-8 h-8 text-stone-300"></i><span class="text-xs font-bold text-stone-400 mt-1.5 px-2">Chưa tải ảnh chân dung</span>') +
       '</div>' +
-      '<div class="text-center text-[11px] text-stone-500">' +
-        (pUrl ? ('Đã tải ảnh lên lúc: <b>' + esc((sr && sr.ThoiGianTaiAnh) || reg.ThoiGianTaiAnh || 'Đã ghi nhận') + '</b>') : 'Trại sinh này chưa tải lên file ảnh chân dung làm Thẻ trại.') +
+      '<div class="text-xs text-slate-700 space-y-0.5">' +
+        '<div class="font-extrabold text-sm text-slate-900">' + esc(reg.HoTen || '—') + ' <span class="text-stone-500 font-semibold">(' + esc(reg.MSSV || '—') + ')</span></div>' +
+        '<div>' + esc(camp.TenTrai || reg.MaTrai || '—') + ' • Size áo: <b class="text-red-700">' + esc(sz || 'Chưa chọn') + '</b></div>' +
+        '<div class="text-[11px] text-stone-500">' +
+          (pUrl ? ('Đã tải ảnh lên lúc: <b>' + esc((sr && sr.ThoiGianTaiAnh) || reg.ThoiGianTaiAnh || 'Đã ghi nhận') + '</b>') : 'Trại sinh này chưa tải lên file ảnh chân dung.') +
+        '</div>' +
       '</div>' +
     '</div>',
     driveLinkBtn + '<button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-stone-200 hover:bg-stone-300 text-slate-800 text-xs font-bold">Đóng</button>'
   );
   refreshIcons();
 }
-window.openCamperIdCardPreviewModal = openCamperIdCardPreviewModal;
+window.openCamperPortraitModal = openCamperPortraitModal;
 
 function onChangePreviewShirtCamper(val) {
   PREVIEW_SHIRT_CAMPER_KEY = val;
@@ -4264,12 +4252,10 @@ function renderShirtRegModule() {
   var infoBox = document.getElementById('shirtRegCamperInfoBox');
   var formWrap = document.getElementById('shirtRegFormInteractive');
   var receiptBox = document.getElementById('shirtRegMyReceiptCard');
-  var idCardBox = document.getElementById('campIdCardPreview');
 
   if (!reg) {
     infoBox.innerHTML = '<div class="p-2 text-amber-900 font-semibold leading-relaxed">Bạn chưa có trong <b>Danh sách Trại sinh</b> (chưa đăng ký Tiểu trại). Vui lòng vào mục <b>Đăng ký trại</b> chọn Tiểu trại trước khi thực hiện <b>Đăng ký size áo - Thẻ trại</b>!<div class="mt-2"><button type="button" onclick="switchTab(\'portal\')" class="px-3.5 py-1.5 rounded-xl bg-red-700 text-white font-extrabold">Sang mục Đăng ký trại →</button></div></div>';
     formWrap.classList.add('hidden');
-    if (idCardBox) idCardBox.innerHTML = buildCampIdCardHtml_(null, null, '', '');
     receiptBox.innerHTML = '<div class="text-stone-500 text-center py-2">Chưa có phiếu xác nhận Size áo - Thẻ trại.</div>';
   } else {
     formWrap.classList.remove('hidden');
@@ -4340,10 +4326,6 @@ function renderShirtRegModule() {
       } else {
         helperLbl.innerHTML = 'Chọn ảnh chân dung chính diện, rõ khuôn mặt từ điện thoại hoặc máy tính (tự động nén nhẹ &lt; 100KB giúp tải cực nhanh trên 4G).';
       }
-    }
-
-    if (idCardBox) {
-      idCardBox.innerHTML = buildCampIdCardHtml_(reg, camp, SELECTED_SHIRT_SIZE_PICK, previewPortraitUrl);
     }
 
     var noteInp = document.getElementById('inpShirtRegNote');
@@ -4492,11 +4474,11 @@ function renderShirtRegModule() {
     var actTd = (isAdmin || canMailShirtHere) ? ('<td data-label="Thao tác" class="py-2 px-2.5 text-center whitespace-nowrap space-x-1 mob-actions-wrap">' + (actBtns.join('') || '<span class="text-stone-300">—</span>') + '</td>') : '';
 
     var photoCellHtml = pUrl
-      ? ('<button type="button" onclick="openCamperIdCardPreviewModal(\'' + esc(rowKey) + '\')" class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg bg-sky-50 hover:bg-sky-100 border border-sky-200 text-sky-800 font-extrabold text-[10.5px]">' +
+      ? ('<button type="button" onclick="openCamperPortraitModal(\'' + esc(rowKey) + '\')" class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg bg-sky-50 hover:bg-sky-100 border border-sky-200 text-sky-800 font-extrabold text-[10.5px]">' +
           '<span class="w-6 h-7 rounded overflow-hidden inline-block border border-sky-300 shrink-0">' + resolveDisplayPortraitImgHtml_(pUrl, r.HoTen, 'w-full h-full object-cover') + '</span>' +
-          '<span>Xem thẻ</span>' +
+          '<span>Xem ảnh</span>' +
         '</button>')
-      : ('<button type="button" onclick="openCamperIdCardPreviewModal(\'' + esc(rowKey) + '\')" class="px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 text-[10px] font-bold">Thiếu ảnh</button>');
+      : ('<button type="button" onclick="openCamperPortraitModal(\'' + esc(rowKey) + '\')" class="px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 text-[10px] font-bold">Thiếu ảnh</button>');
 
     var statusPillHtml = (szVal && pUrl)
       ? '<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-extrabold">✓ Đủ Size &amp; Ảnh</span>'
@@ -7347,7 +7329,7 @@ function renderStudentsModule() {
       '<td data-label="Số ĐT" class="py-2 px-2.5 whitespace-nowrap">' + esc(sdt) + '</td>' +
       '<td data-label="Size & Ảnh thẻ" class="py-2 px-2.5 text-center">' +
         (r.SizeAo ? ('<span class="font-extrabold text-red-700">Size ' + esc(r.SizeAo) + '</span>') : '<span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 font-bold">Chưa Size</span>') +
-        (pUrlRow ? (' <button type="button" onclick="openCamperIdCardPreviewModal(\'' + esc(r.MSSV || r.Email) + '\')" class="ml-1 px-1.5 py-0.5 rounded bg-sky-100 hover:bg-sky-200 text-sky-800 text-[10px] font-extrabold">🪪 Thẻ</button>') : ' <span class="ml-1 text-[10px] text-stone-400">• Thiếu ảnh</span>') +
+        (pUrlRow ? (' <button type="button" onclick="openCamperPortraitModal(\'' + esc(r.MSSV || r.Email) + '\')" class="ml-1 px-1.5 py-0.5 rounded bg-sky-100 hover:bg-sky-200 text-sky-800 text-[10px] font-extrabold">📷 Ảnh</button>') : ' <span class="ml-1 text-[10px] text-stone-400">• Thiếu ảnh</span>') +
       '</td>' +
       '<td data-label="TT Mail ĐK" class="py-2 px-2.5"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold ' + (mailOk ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800') + '">' + esc(r.TrangThaiMail || 'Chưa gửi') + '</span></td>' +
       adminActionsTd +
@@ -11546,6 +11528,1364 @@ function dispatchMeetingEmailsRequest_(meetingScope, campCode, formFields, recip
   renderCurrentAndGlobal();
   showToast('Đã phát hành ' + cleanRecipients.length + ' Email thông báo ' + (meetingScope === 'whole' ? 'Họp toàn trại' : 'Họp tiểu trại') + ' thành công!');
 }
+
+// ============================================================================
+// PHÂN HỆ QUẢN LÝ & NỘP BÁO CÁO TIỂU TRẠI (V6.7)
+// Phân quyền:
+//  - Trại sinh (trai_sinh) & CTV: KHÔNG hiển thị menu, KHÔNG truy cập được.
+//  - Admin & Thường trực BTC: Tạo yêu cầu nộp báo cáo mới (có ghi chú & tải file mẫu),
+//    chỉnh sửa/khóa/xóa yêu cầu, theo dõi tiến độ 15 Tiểu trại, nhận xét/duyệt & xuất Excel.
+//  - Trại trưởng, Trại phó & Thành viên BTC phụ trách trại: Chỉ nộp & cập nhật báo cáo
+//    (gồm Ghi chú + Tải file lên Google Drive) cho đúng Tiểu trại mình phụ trách.
+// ============================================================================
+var REPORT_MAX_FILE_BYTES = 15 * 1024 * 1024; // 15 MB
+var PENDING_REPORT_TEMPLATE_UPLOAD = null; // { name, mimeType, sizeBytes, sizeKB, dataUrl }
+var PENDING_REPORT_SUBMIT_UPLOAD = null;   // { name, mimeType, sizeBytes, sizeKB, dataUrl }
+var EXPANDED_REPORT_REQ_CARDS = {};
+
+var REPORT_REQUEST_PRESETS = [
+  {
+    label: '1. Danh sách BĐH & Phân công trại',
+    title: 'Báo cáo danh sách Ban Điều hành & phân công nhân sự Tiểu trại',
+    note: 'Đề nghị Tiểu trại gửi danh sách chính thức Trại trưởng, các Trại phó, Thủ quỹ và phân công phụ trách từng mảng hoạt động (dựng trại, văn nghệ, trò chơi lớn, hậu cần, PCCC).'
+  },
+  {
+    label: '2. Thiết kế Cổng trại & Báo tường',
+    title: 'Báo cáo bản vẽ thiết kế Cổng trại, Báo tường A0 & phương án an toàn PCCC',
+    note: 'Đính kèm file hình ảnh/PDF phác thảo cổng trại, bố cục báo tường A0 và danh mục vật dụng điện/nhiệt sử dụng tại khu vực Tiểu trại.'
+  },
+  {
+    label: '3. Đăng ký Tiết mục & Dân vũ',
+    title: 'Báo cáo đăng ký tiết mục Văn nghệ, Trang phục dân tộc & Hóa trang sắc xuân',
+    note: 'Ghi rõ tên tiết mục, số lượng trại sinh tham gia, yêu cầu âm thanh/ánh sáng và đính kèm file nhạc nền hoặc kịch bản tóm tắt.'
+  },
+  {
+    label: '4. Thực đơn Phiên chợ quê',
+    title: 'Báo cáo thực đơn gian hàng Phiên chợ quê & cam kết an toàn thực phẩm',
+    note: 'Liệt kê danh sách món ăn/thức uống dự kiến bán tại gian hàng, mức giá phiếu đề xuất và danh sách nhân sự trực gian hàng.'
+  },
+  {
+    label: '5. Tổng kết Tiểu trại',
+    title: 'Báo cáo tổng kết quân số tham gia & quyết toán thu chi Tiểu trại',
+    note: 'Tổng hợp quân số thực tế qua các đợt điểm danh, đánh giá ưu/nhược điểm và đính kèm bảng tổng hợp thu chi nội bộ Tiểu trại.'
+  }
+];
+
+function canManageReportRequests(uObj) {
+  var u = uObj || APP.user;
+  if (!u || isCamperRoleUser(u)) return false;
+  return u.role === 'admin' || u.role === 'thuong_truc_btc';
+}
+
+function canAccessReportsModule(uObj) {
+  var u = uObj || APP.user;
+  if (!u || isCamperRoleUser(u)) return false;
+  return ['admin', 'thuong_truc_btc', 'thanh_vien_btc', 'trai_truong', 'trai_pho'].indexOf(u.role) !== -1;
+}
+
+function getReportSubmittableCamps(uObj) {
+  var u = uObj || APP.user;
+  if (!canAccessReportsModule(u)) return [];
+  if (canManageReportRequests(u)) {
+    return (DB && Array.isArray(DB.camps) ? DB.camps : []).map(function (c) { return c.MaTrai; });
+  }
+  var allowed = getAllowedCampsForUser();
+  if (Array.isArray(allowed)) return allowed.slice();
+  return [];
+}
+
+function canUserSubmitReportForCamp(maTrai, uObj) {
+  var u = uObj || APP.user;
+  if (!maTrai || !canAccessReportsModule(u)) return false;
+  if (canManageReportRequests(u)) return true;
+  var myCamps = getReportSubmittableCamps(u);
+  return myCamps.indexOf(maTrai) !== -1;
+}
+
+function parseReportTargetCamps(phamViStr) {
+  var allCodes = (DB && Array.isArray(DB.camps) ? DB.camps : []).map(function (c) { return c.MaTrai; });
+  var raw = String(phamViStr || 'ALL').trim();
+  if (!raw || raw.toUpperCase() === 'ALL') return allCodes;
+  var parts = raw.split(/[,;|\s]+/).map(function (s) { return s.trim().toUpperCase(); }).filter(Boolean);
+  var valid = parts.filter(function (code) { return allCodes.indexOf(code) !== -1; });
+  return valid.length ? valid : allCodes;
+}
+
+function isReportRequestApplicableToCamps(reqObj, campCodes) {
+  if (!reqObj) return false;
+  var targets = parseReportTargetCamps(reqObj.PhamViTrai);
+  if (!Array.isArray(campCodes) || !campCodes.length) return false;
+  for (var i = 0; i < campCodes.length; i++) {
+    if (targets.indexOf(campCodes[i]) !== -1) return true;
+  }
+  return false;
+}
+
+function formatReportDeadlineDisplay(hanNopRaw) {
+  var s = String(hanNopRaw || '').trim();
+  if (!s) return 'Không giới hạn';
+  if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(s)) {
+    var parts = s.split('T');
+    var dParts = parts[0].split('-');
+    return parts[1].slice(0, 5) + ' • ' + dParts[2] + '/' + dParts[1] + '/' + dParts[0];
+  }
+  return s;
+}
+
+function isReportRequestPastDeadline(reqObj) {
+  if (!reqObj || !reqObj.HanNop) return false;
+  return isPastDeadline(reqObj.HanNop);
+}
+
+function formatFileSizeKbLabel(kbVal) {
+  var kb = Number(kbVal) || 0;
+  if (kb <= 0) return '';
+  if (kb >= 1024) return (kb / 1024).toFixed(2) + ' MB';
+  return Math.round(kb) + ' KB';
+}
+
+function findCampSubmissionForRequest(maYeuCau, maTrai) {
+  var subs = (DB && Array.isArray(DB.reportSubmissions)) ? DB.reportSubmissions : [];
+  return subs.find(function (s) {
+    return String(s.MaYeuCau || '') === String(maYeuCau || '') && String(s.MaTrai || '') === String(maTrai || '');
+  }) || null;
+}
+
+function updateReportsNavBadge() {
+  var badge = document.getElementById('navBadgeReports');
+  if (!badge) return;
+  if (!canAccessReportsModule()) {
+    badge.innerText = '0';
+    return;
+  }
+  var reqs = (DB && Array.isArray(DB.reportRequests)) ? DB.reportRequests : [];
+  var isManager = canManageReportRequests();
+  if (isManager) {
+    var openCnt = reqs.filter(function (r) { return String(r.TrangThai || 'Đang mở') !== 'Đã khóa'; }).length;
+    badge.innerText = reqs.length ? (openCnt + ' đợt') : '0 đợt';
+    badge.className = 'text-[10px] px-1.5 py-0.5 rounded-full font-extrabold shrink-0 ' +
+      (openCnt > 0 ? 'bg-red-100 text-red-800' : 'bg-stone-200 text-stone-700');
+  } else {
+    var myCamps = getReportSubmittableCamps();
+    var missingCnt = 0;
+    reqs.forEach(function (req) {
+      if (String(req.TrangThai || 'Đang mở') === 'Đã khóa') return;
+      var targets = parseReportTargetCamps(req.PhamViTrai);
+      myCamps.forEach(function (mc) {
+        if (targets.indexOf(mc) === -1) return;
+        var sub = findCampSubmissionForRequest(req.MaYeuCau, mc);
+        if (!sub || sub.TrangThaiNop === 'Cần bổ sung') missingCnt++;
+      });
+    });
+    badge.innerText = missingCnt > 0 ? (missingCnt + ' cần nộp') : 'Đủ';
+    badge.className = 'text-[10px] px-1.5 py-0.5 rounded-full font-extrabold shrink-0 ' +
+      (missingCnt > 0 ? 'bg-red-100 text-red-800' : 'bg-emerald-100 text-emerald-800');
+  }
+}
+
+function reloadReportsFromServer() {
+  if (!isGasRuntime() || !APP.user) {
+    renderReportsModule();
+    showToast('Đã làm mới danh sách yêu cầu & bài nộp báo cáo.');
+    return;
+  }
+  showToast('Đang đồng bộ dữ liệu báo cáo mới nhất từ máy chủ...', 'info');
+  callGasWithRetry('loadWebAppDbForUserGas', [JSON.stringify(buildClientUserContext())], function (res) {
+    if (res && res.success) {
+      applyLoadedGasDb(res);
+      renderCurrentAndGlobal();
+      showToast('✓ Đã cập nhật dữ liệu nộp báo cáo mới nhất!');
+    } else {
+      showToast((res && res.message) || 'Không tải được dữ liệu báo cáo!', 'error');
+    }
+  }, function (err) {
+    showToast('Lỗi kết nối máy chủ: ' + (err && err.message ? err.message : err), 'error');
+  }, 1);
+}
+window.reloadReportsFromServer = reloadReportsFromServer;
+
+function toggleExpandReportReqCard(maYeuCau) {
+  EXPANDED_REPORT_REQ_CARDS[maYeuCau] = !EXPANDED_REPORT_REQ_CARDS[maYeuCau];
+  renderReportsModule();
+}
+window.toggleExpandReportReqCard = toggleExpandReportReqCard;
+
+function renderReportsModule() {
+  if (!canAccessReportsModule()) return;
+  updateReportsNavBadge();
+
+  var u = APP.user || {};
+  var isManager = canManageReportRequests(u);
+  var myCamps = getReportSubmittableCamps(u);
+  var campMap = {};
+  (DB.camps || []).forEach(function (c) { campMap[c.MaTrai] = c; });
+
+  var btnCreate = document.getElementById('btnCreateReportReq');
+  if (btnCreate) btnCreate.classList.toggle('hidden', !isManager);
+
+  var roleBanner = document.getElementById('reportsRoleBanner');
+  var roleSub = document.getElementById('reportsRoleSubtitle');
+  if (isManager) {
+    if (roleSub) {
+      roleSub.innerText = 'Tạo đợt yêu cầu nộp báo cáo mới (kèm ghi chú hướng dẫn & tệp biểu mẫu), theo dõi tiến độ nộp của 15 Tiểu trại theo thời gian thực và duyệt hồ sơ.';
+    }
+    if (roleBanner) {
+      roleBanner.innerHTML =
+        '<span>👑 <b>Quyền điều phối (' + esc(u.roleName || 'Admin / Thường trực BTC') + '):</b> Bạn có toàn quyền <b>Tạo yêu cầu nộp báo cáo mới</b>, đính kèm biểu mẫu, xem/tải file báo cáo của tất cả <b>15 Tiểu trại</b> và ghi nhận xét phản hồi.</span>' +
+        '<span class="text-[11px] font-bold text-red-800">Thư mục lưu trữ tự động: Google Drive / BaoCao_HoiTraiXuan2027</span>';
+    }
+  } else {
+    var myCampNames = myCamps.length
+      ? myCamps.map(function (mc) { return campMap[mc] ? (mc + ' – ' + campMap[mc].TenTrai) : mc; }).join('; ')
+      : 'Chưa được phân công Tiểu trại';
+    if (roleSub) {
+      roleSub.innerText = 'Xem yêu cầu từ Ban Tổ chức, nhập ghi chú báo cáo và tải tệp đính kèm trực tiếp cho Tiểu trại bạn phụ trách.';
+    }
+    if (roleBanner) {
+      roleBanner.innerHTML =
+        '<span>⛺ <b>Quyền nộp báo cáo Tiểu trại (' + esc(u.roleName || u.role) + '):</b> Tài khoản <b>' + esc(u.fullName || u.username) + '</b> được nộp và cập nhật báo cáo cho: <b class="text-red-800">' + esc(myCampNames) + '</b>.</span>';
+    }
+  }
+
+  // Dropdown lọc Tiểu trại
+  var selCamp = document.getElementById('fltReportCamp');
+  var prevCamp = selCamp ? selCamp.value : '';
+  if (selCamp) {
+    if (isManager) {
+      selCamp.innerHTML = '<option value="">Tất cả 15 Tiểu trại</option>' + (DB.camps || []).map(function (c) {
+        return '<option value="' + esc(c.MaTrai) + '" ' + (c.MaTrai === prevCamp ? 'selected' : '') + '>' + esc(c.MaTrai + ' - ' + c.TenTrai) + '</option>';
+      }).join('');
+    } else if (myCamps.length <= 1) {
+      var onlyMc = myCamps[0] || '';
+      selCamp.innerHTML = onlyMc
+        ? ('<option value="' + esc(onlyMc) + '">' + esc((campMap[onlyMc] && campMap[onlyMc].TenTrai) || onlyMc) + ' (Trại của bạn)</option>')
+        : '<option value="__NONE__">Chưa gán Tiểu trại</option>';
+      selCamp.value = onlyMc || '__NONE__';
+    } else {
+      selCamp.innerHTML = '<option value="">Các trại phụ trách (' + myCamps.length + ')</option>' + myCamps.map(function (mc) {
+        var cObj = campMap[mc] || { MaTrai: mc, TenTrai: mc };
+        return '<option value="' + esc(mc) + '" ' + (mc === prevCamp ? 'selected' : '') + '>' + esc(mc + ' - ' + cObj.TenTrai) + '</option>';
+      }).join('');
+    }
+  }
+
+  var allReqs = Array.isArray(DB.reportRequests) ? DB.reportRequests.slice() : [];
+  var scopedReqs = isManager
+    ? allReqs
+    : allReqs.filter(function (req) { return isReportRequestApplicableToCamps(req, myCamps); });
+
+  // Tính toán KPI
+  var openReqsCount = 0;
+  var totalSlots = 0;
+  var submittedSlots = 0;
+  scopedReqs.forEach(function (req) {
+    var isLocked = String(req.TrangThai || 'Đang mở') === 'Đã khóa';
+    if (!isLocked) openReqsCount++;
+    var targets = parseReportTargetCamps(req.PhamViTrai);
+    var relevantCamps = isManager
+      ? targets
+      : targets.filter(function (mc) { return myCamps.indexOf(mc) !== -1; });
+    relevantCamps.forEach(function (mc) {
+      totalSlots++;
+      if (findCampSubmissionForRequest(req.MaYeuCau, mc)) submittedSlots++;
+    });
+  });
+
+  var missingSlots = Math.max(0, totalSlots - submittedSlots);
+  var elTotal = document.getElementById('kpiRepTotalReqs');
+  var elOpenSub = document.getElementById('kpiRepOpenReqsSub');
+  var elSubm = document.getElementById('kpiRepSubmitted');
+  var elSubmTitle = document.getElementById('lblKpiRepSubmittedTitle');
+  var elSubmSub = document.getElementById('kpiRepSubmittedSub');
+  var elPend = document.getElementById('kpiRepPending');
+  var elPendTitle = document.getElementById('lblKpiRepPendingTitle');
+  var elScope = document.getElementById('kpiRepScopeLabel');
+  var elScopeSub = document.getElementById('kpiRepScopeSub');
+
+  if (elTotal) elTotal.innerText = scopedReqs.length;
+  if (elOpenSub) elOpenSub.innerText = openReqsCount + ' đợt đang mở nhận bài';
+  if (elSubmTitle) elSubmTitle.innerText = isManager ? 'Tổng lượt trại đã nộp' : 'Báo cáo trại đã nộp';
+  if (elSubm) elSubm.innerText = submittedSlots + '/' + totalSlots;
+  if (elSubmSub) {
+    var pct = totalSlots > 0 ? Math.round((submittedSlots * 100) / totalSlots) : 0;
+    elSubmSub.innerText = 'Đạt ' + pct + '% tiến độ yêu cầu';
+  }
+  if (elPendTitle) elPendTitle.innerText = isManager ? 'Lượt trại chưa nộp' : 'Báo cáo cần nộp';
+  if (elPend) elPend.innerText = missingSlots;
+  if (elScope) {
+    elScope.innerText = isManager ? 'Toàn bộ 15 Tiểu trại' : (myCamps.length ? myCamps.join(', ') : 'Chưa gán trại');
+  }
+  if (elScopeSub) {
+    elScopeSub.innerText = isManager ? 'Tạo yêu cầu & duyệt bài nộp' : 'Chỉ nộp cho Tiểu trại phụ trách';
+  }
+
+  // Áp dụng bộ lọc tìm kiếm
+  var q = String((document.getElementById('fltReportQuery') || {}).value || '').trim().toLowerCase();
+  var campFlt = selCamp ? selCamp.value : '';
+  if (campFlt === '__NONE__') campFlt = '';
+  var stFlt = (document.getElementById('fltReportStatus') || {}).value || 'all';
+
+  var filteredReqs = scopedReqs.filter(function (req) {
+    var isLocked = String(req.TrangThai || 'Đang mở') === 'Đã khóa';
+    var targets = parseReportTargetCamps(req.PhamViTrai);
+    var checkCamps = isManager
+      ? (campFlt ? targets.filter(function (c) { return c === campFlt; }) : targets)
+      : targets.filter(function (c) { return myCamps.indexOf(c) !== -1 && (!campFlt || c === campFlt); });
+
+    if (campFlt && !checkCamps.length) return false;
+
+    var doneForCheck = 0;
+    checkCamps.forEach(function (mc) {
+      if (findCampSubmissionForRequest(req.MaYeuCau, mc)) doneForCheck++;
+    });
+    var allDone = checkCamps.length > 0 && doneForCheck === checkCamps.length;
+
+    if (stFlt === 'open' && isLocked) return false;
+    if (stFlt === 'closed' && !isLocked) return false;
+    if (stFlt === 'missing' && allDone) return false;
+    if (stFlt === 'done' && !allDone) return false;
+
+    if (q) {
+      var hay = (req.MaYeuCau + ' ' + req.TieuDe + ' ' + (req.GhiChuYeuCau || '') + ' ' + (req.TenFileMau || '') + ' ' + (req.NguoiTao || '')).toLowerCase();
+      var subMatch = checkCamps.some(function (mc) {
+        var sb = findCampSubmissionForRequest(req.MaYeuCau, mc);
+        if (!sb) return false;
+        var shay = (sb.MaTrai + ' ' + (sb.TenTrai || '') + ' ' + (sb.GhiChu || '') + ' ' + (sb.TenFile || '') + ' ' + (sb.NguoiNop || '') + ' ' + (sb.NhanXetBTC || '')).toLowerCase();
+        return shay.indexOf(q) !== -1;
+      });
+      if (hay.indexOf(q) === -1 && !subMatch) return false;
+    }
+    return true;
+  });
+
+  var container = document.getElementById('reportsRequestsContainer');
+  if (!container) return;
+
+  if (!isManager && myCamps.length === 0) {
+    container.innerHTML =
+      '<div class="rounded-2xl border border-amber-300 bg-amber-50 p-6 text-center space-y-2">' +
+        '<div class="text-sm font-extrabold text-amber-950">Tài khoản của bạn chưa được gán Mã Tiểu trại phụ trách</div>' +
+        '<p class="text-xs text-amber-900">Vui lòng liên hệ Admin hoặc Thường trực Ban Tổ chức cập nhật Tiểu trại phụ trách trong mục Quản lý tài khoản hoặc Bảng phân công 15 Tiểu trại.</p>' +
+      '</div>';
+    refreshIcons();
+    return;
+  }
+
+  if (!filteredReqs.length) {
+    container.innerHTML =
+      '<div class="rounded-2xl border-2 border-dashed border-stone-300 bg-white p-8 text-center space-y-2.5">' +
+        '<div class="w-12 h-12 rounded-2xl bg-amber-100 text-red-800 mx-auto flex items-center justify-center"><i data-lucide="inbox" class="w-6 h-6"></i></div>' +
+        '<div class="text-sm font-extrabold text-slate-800">' +
+          (scopedReqs.length === 0 ? 'Hiện chưa có đợt yêu cầu nộp báo cáo nào từ Ban Tổ chức' : 'Không có yêu cầu báo cáo nào khớp bộ lọc tìm kiếm') +
+        '</div>' +
+        '<p class="text-xs text-stone-500 max-w-md mx-auto">' +
+          (isManager
+            ? 'Hãy bấm nút "Tạo yêu cầu nộp báo cáo mới" ở góc trên bên phải để phát hành đợt thu báo cáo cho 15 Tiểu trại.'
+            : 'Khi Admin hoặc Thường trực BTC tạo yêu cầu nộp báo cáo mới cho Tiểu trại của bạn, nội dung và nút tải file nộp sẽ hiển thị ngay tại đây.') +
+        '</p>' +
+        (isManager && scopedReqs.length === 0
+          ? '<div class="pt-1"><button type="button" onclick="openReportRequestModal(\'\')" class="px-4 py-2 rounded-xl bg-red-700 hover:bg-red-800 text-white text-xs font-extrabold shadow">+ Tạo yêu cầu nộp báo cáo đầu tiên</button></div>'
+          : '') +
+      '</div>';
+    refreshIcons();
+    return;
+  }
+
+  container.innerHTML = filteredReqs.map(function (req, idx) {
+    var isLocked = String(req.TrangThai || 'Đang mở') === 'Đã khóa';
+    var pastDl = isReportRequestPastDeadline(req);
+    var allowLate = String(req.ChoPhepNopTre || 'TRUE').toUpperCase() !== 'FALSE';
+    var canStillSubmit = !isLocked && (!pastDl || allowLate);
+
+    var targets = parseReportTargetCamps(req.PhamViTrai);
+    var displayCamps = isManager
+      ? (campFlt ? targets.filter(function (c) { return c === campFlt; }) : targets)
+      : targets.filter(function (c) { return myCamps.indexOf(c) !== -1 && (!campFlt || c === campFlt); });
+
+    var submittedInTarget = 0;
+    var missingCampCodes = [];
+    targets.forEach(function (mc) {
+      if (findCampSubmissionForRequest(req.MaYeuCau, mc)) submittedInTarget++;
+      else missingCampCodes.push(mc);
+    });
+
+    var statusPill = isLocked
+      ? '<span class="px-2.5 py-0.5 rounded-full bg-stone-200 text-stone-700 text-[11px] font-extrabold">🔒 Đã khóa nhận bài</span>'
+      : (pastDl
+        ? (allowLate
+          ? '<span class="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 text-[11px] font-extrabold">⏰ Quá hạn (Cho nộp trễ)</span>'
+          : '<span class="px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-800 text-[11px] font-extrabold">⛔ Đã hết hạn nộp</span>')
+        : '<span class="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[11px] font-extrabold">🟢 Đang mở nhận bài</span>');
+
+    var templateAttachmentHtml = req.LinkFileMau
+      ? ('<div class="mt-2.5 inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-blue-50 border border-blue-200 text-blue-900 text-xs">' +
+          '<i data-lucide="paperclip" class="w-3.5 h-3.5 text-blue-700 shrink-0"></i>' +
+          '<span class="font-semibold">Tài liệu / Biểu mẫu đính kèm từ BTC:</span>' +
+          '<a href="' + esc(req.LinkFileMau) + '" target="_blank" rel="noopener noreferrer" class="font-extrabold text-blue-700 hover:underline">' + esc(req.TenFileMau || 'Tải biểu mẫu ↗') + '</a>' +
+        '</div>')
+      : '';
+
+    var managerActionBtns = isManager
+      ? ('<div class="flex items-center gap-1.5 flex-wrap">' +
+          '<button type="button" onclick="openReportRequestModal(\'' + esc(req.MaYeuCau) + '\')" class="px-2.5 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-300 text-amber-950 text-[11px] font-extrabold">✏️ Sửa yêu cầu</button>' +
+          '<button type="button" onclick="toggleLockReportRequest(\'' + esc(req.MaYeuCau) + '\')" class="px-2.5 py-1.5 rounded-xl bg-stone-100 hover:bg-stone-200 border border-stone-300 text-slate-700 text-[11px] font-bold">' + (isLocked ? '🔓 Mở lại' : '🔒 Khóa nộp') + '</button>' +
+          '<button type="button" onclick="deleteReportRequest(\'' + esc(req.MaYeuCau) + '\')" class="px-2.5 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 text-[11px] font-bold">🗑️ Xóa</button>' +
+        '</div>')
+      : '';
+
+    var bodyHtml = '';
+    if (isManager) {
+      var isExpanded = EXPANDED_REPORT_REQ_CARDS[req.MaYeuCau] !== undefined
+        ? !!EXPANDED_REPORT_REQ_CARDS[req.MaYeuCau]
+        : (idx === 0 || filteredReqs.length <= 3);
+      var pctDone = targets.length > 0 ? Math.round((submittedInTarget * 100) / targets.length) : 0;
+
+      var rowsHtml = displayCamps.map(function (mc, rIdx) {
+        var cObj = campMap[mc] || { MaTrai: mc, TenTrai: mc, MaMauAo: '#b91c1c' };
+        var sub = findCampSubmissionForRequest(req.MaYeuCau, mc);
+        var stBadge = '<span class="px-2 py-0.5 rounded-full bg-amber-100 text-red-800 text-[10.5px] font-extrabold">Chưa nộp</span>';
+        if (sub) {
+          if (sub.TrangThaiNop === 'Đã duyệt') {
+            stBadge = '<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10.5px] font-extrabold">✓ Đã duyệt</span>';
+          } else if (sub.TrangThaiNop === 'Cần bổ sung') {
+            stBadge = '<span class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 text-[10.5px] font-extrabold">⚠ Cần bổ sung</span>';
+          } else if (sub.TrangThaiNop === 'Nộp trễ') {
+            stBadge = '<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 text-[10.5px] font-extrabold">⏰ Nộp trễ</span>';
+          } else {
+            stBadge = '<span class="px-2 py-0.5 rounded-full bg-sky-100 text-sky-800 text-[10.5px] font-extrabold">✓ Đã nộp</span>';
+          }
+        }
+        var fileCell = (sub && sub.LinkFile)
+          ? ('<a href="' + esc(sub.LinkFile) + '" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 border border-blue-200 text-blue-800 font-extrabold text-[11px] break-all">' +
+              '<span>📎 ' + esc(sub.TenFile || 'Mở file báo cáo') + '</span>' +
+              (sub.DungLuongKB ? ('<span class="text-[10px] text-blue-600 font-semibold">(' + esc(formatFileSizeKbLabel(sub.DungLuongKB)) + ')</span>') : '') +
+            '</a>')
+          : '<span class="text-stone-400 text-[11px]">Chưa có file</span>';
+
+        var noteCell = (sub && sub.GhiChu)
+          ? ('<div class="text-slate-700 whitespace-pre-line leading-relaxed max-w-xs">' + esc(sub.GhiChu) + '</div>')
+          : '<span class="text-stone-400">—</span>';
+
+        var submitterCell = sub
+          ? ('<div class="font-bold text-slate-800">' + esc(sub.NguoiNop || '—') + '</div>' +
+             '<div class="text-[10.5px] text-stone-500">' + esc(sub.VaiTroNguoiNop || '') + (sub.ThoiGianNop ? (' • ' + esc(sub.ThoiGianNop)) : '') + '</div>')
+          : '<span class="text-stone-400">—</span>';
+
+        var reviewCell = (sub && sub.NhanXetBTC)
+          ? ('<div class="text-[11px] text-emerald-900 bg-emerald-50 border border-emerald-200 rounded-lg px-2 py-1 whitespace-pre-line">' + esc(sub.NhanXetBTC) + '</div>')
+          : '<span class="text-stone-400 text-[11px]">—</span>';
+
+        var rowActs =
+          '<div class="flex items-center justify-center gap-1 flex-wrap">' +
+            (sub
+              ? '<button type="button" onclick="openReviewCampReportModal(\'' + esc(req.MaYeuCau) + '\', \'' + esc(mc) + '\')" class="px-2 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 border border-emerald-300 text-emerald-900 text-[11px] font-extrabold">✔ Duyệt / Nhận xét</button>'
+              : '') +
+            '<button type="button" onclick="openSubmitCampReportModal(\'' + esc(req.MaYeuCau) + '\', \'' + esc(mc) + '\')" class="px-2 py-1 rounded-lg bg-red-50 hover:bg-red-100 border border-red-200 text-red-800 text-[11px] font-bold">' + (sub ? 'Cập nhật' : '+ Nộp hộ') + '</button>' +
+          '</div>';
+
+        return '<tr class="hover:bg-stone-50/80">' +
+          '<td data-label="STT" class="py-2 px-2.5 text-center text-stone-500">' + (rIdx + 1) + '</td>' +
+          '<td data-label="Tiểu trại" class="py-2 px-2.5 whitespace-nowrap">' +
+            '<span class="px-2 py-0.5 rounded text-white font-extrabold text-[11px] mr-1.5" style="background:' + esc(cObj.MaMauAo || '#b91c1c') + '">' + esc(mc) + '</span>' +
+            '<span class="font-bold text-slate-800">' + esc(cObj.TenTrai || mc) + '</span>' +
+          '</td>' +
+          '<td data-label="Trạng thái" class="py-2 px-2.5 text-center whitespace-nowrap">' + stBadge + '</td>' +
+          '<td data-label="Ghi chú báo cáo" class="py-2 px-2.5">' + noteCell + '</td>' +
+          '<td data-label="Tệp đính kèm" class="py-2 px-2.5">' + fileCell + '</td>' +
+          '<td data-label="Người nộp" class="py-2 px-2.5">' + submitterCell + '</td>' +
+          '<td data-label="Nhận xét BTC" class="py-2 px-2.5">' + reviewCell + '</td>' +
+          '<td data-label="Thao tác" class="py-2 px-2.5 text-center whitespace-nowrap mob-actions-wrap">' + rowActs + '</td>' +
+        '</tr>';
+      }).join('');
+
+      bodyHtml =
+        '<div class="mt-3 pt-3 border-t border-stone-200/90 space-y-3">' +
+          '<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">' +
+            '<div class="flex items-center gap-2 flex-wrap">' +
+              '<span class="font-extrabold text-slate-800">Tiến độ nộp: <span class="text-red-700">' + submittedInTarget + '/' + targets.length + ' Tiểu trại</span> (' + pctDone + '%)</span>' +
+              (missingCampCodes.length > 0
+                ? ('<span class="text-[11px] text-amber-900 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-lg">Chưa nộp: <b>' + esc(missingCampCodes.join(', ')) + '</b></span>')
+                : '<span class="text-[11px] text-emerald-800 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-lg font-bold">✓ Tất cả Tiểu trại trong phạm vi đã nộp đủ!</span>') +
+            '</div>' +
+            '<button type="button" onclick="toggleExpandReportReqCard(\'' + esc(req.MaYeuCau) + '\')" class="px-3 py-1.5 rounded-xl bg-stone-100 hover:bg-stone-200 text-slate-800 font-extrabold text-[11px] self-start sm:self-auto">' +
+              (isExpanded ? '▲ Thu gọn danh sách bài nộp' : ('▼ Xem chi tiết ' + displayCamps.length + ' Tiểu trại')) +
+            '</button>' +
+          '</div>' +
+          '<div class="w-full h-2 rounded-full bg-stone-200 overflow-hidden">' +
+            '<div class="h-full bg-gradient-to-r from-red-600 to-emerald-600 transition-all" style="width:' + pctDone + '%"></div>' +
+          '</div>' +
+          (isExpanded
+            ? ('<div class="overflow-x-auto rounded-xl border border-stone-200 bg-white">' +
+                '<table class="w-full text-xs text-left mobile-card-table">' +
+                  '<thead class="bg-stone-100 text-slate-700 font-extrabold uppercase text-[10.5px] border-b border-stone-200">' +
+                    '<tr>' +
+                      '<th class="py-2.5 px-2.5 text-center w-10">#</th>' +
+                      '<th class="py-2.5 px-2.5">Tiểu trại</th>' +
+                      '<th class="py-2.5 px-2.5 text-center">Trạng thái</th>' +
+                      '<th class="py-2.5 px-2.5">Ghi chú của Tiểu trại</th>' +
+                      '<th class="py-2.5 px-2.5">Tệp báo cáo đã tải lên</th>' +
+                      '<th class="py-2.5 px-2.5">Người nộp &amp; Thời gian</th>' +
+                      '<th class="py-2.5 px-2.5">Nhận xét từ BTC</th>' +
+                      '<th class="py-2.5 px-2.5 text-center">Thao tác</th>' +
+                    '</tr>' +
+                  '</thead>' +
+                  '<tbody class="divide-y divide-stone-200">' + rowsHtml + '</tbody>' +
+                '</table>' +
+              '</div>')
+            : '') +
+        '</div>';
+    } else {
+      // Giao diện dành cho Trại trưởng, Trại phó, Thành viên BTC phụ trách trại
+      var mySubmissionCards = displayCamps.map(function (mc) {
+        var cObj = campMap[mc] || { MaTrai: mc, TenTrai: mc, MaMauAo: '#b91c1c' };
+        var sub = findCampSubmissionForRequest(req.MaYeuCau, mc);
+        var btnDisabled = !canStillSubmit;
+        var submitBtnHtml = btnDisabled
+          ? '<span class="px-3 py-2 rounded-xl bg-stone-200 text-stone-500 text-xs font-bold cursor-not-allowed">🔒 Đã đóng nhận báo cáo</span>'
+          : ('<button type="button" onclick="openSubmitCampReportModal(\'' + esc(req.MaYeuCau) + '\', \'' + esc(mc) + '\')" class="px-4 py-2 rounded-xl ' +
+              (sub ? 'bg-amber-500 hover:bg-amber-600 text-white' : 'bg-gradient-to-r from-red-700 to-red-600 hover:from-red-800 hover:to-red-700 text-white') +
+              ' text-xs font-extrabold shadow-sm inline-flex items-center gap-1.5">' +
+              '<span>' + (sub ? '✏️ Cập nhật Ghi chú / Tải lại File' : '📤 Nộp báo cáo (Ghi chú & Tải file)') + '</span>' +
+            '</button>');
+
+        if (!sub) {
+          return (
+            '<div class="rounded-2xl border border-amber-300 bg-amber-50/70 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">' +
+              '<div class="space-y-1">' +
+                '<div class="flex items-center gap-2 flex-wrap">' +
+                  '<span class="px-2 py-0.5 rounded text-white font-extrabold text-[11px]" style="background:' + esc(cObj.MaMauAo || '#b91c1c') + '">' + esc(mc) + '</span>' +
+                  '<span class="font-extrabold text-slate-900 text-xs">' + esc(cObj.TenTrai || mc) + '</span>' +
+                  '<span class="px-2 py-0.5 rounded-full bg-red-100 text-red-800 text-[10.5px] font-extrabold">⚠ Chưa nộp báo cáo này</span>' +
+                '</div>' +
+                '<div class="text-[11.5px] text-amber-950">Bấm nút nộp báo cáo để điền ghi chú và tải tệp báo cáo của Tiểu trại lên hệ thống.</div>' +
+              '</div>' +
+              '<div class="shrink-0">' + submitBtnHtml + '</div>' +
+            '</div>'
+          );
+        }
+
+        var subBadge = sub.TrangThaiNop === 'Đã duyệt'
+          ? '<span class="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10.5px] font-extrabold">✓ BTC đã duyệt</span>'
+          : (sub.TrangThaiNop === 'Cần bổ sung'
+            ? '<span class="px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-800 text-[10.5px] font-extrabold">⚠ BTC yêu cầu bổ sung</span>'
+            : (sub.TrangThaiNop === 'Nộp trễ'
+              ? '<span class="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 text-[10.5px] font-extrabold">⏰ Đã nộp (Nộp trễ)</span>'
+              : '<span class="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10.5px] font-extrabold">✓ Đã nộp thành công</span>'));
+
+        return (
+          '<div class="rounded-2xl border border-emerald-300 bg-emerald-50/40 p-3.5 space-y-2.5">' +
+            '<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">' +
+              '<div class="flex items-center gap-2 flex-wrap">' +
+                '<span class="px-2 py-0.5 rounded text-white font-extrabold text-[11px]" style="background:' + esc(cObj.MaMauAo || '#b91c1c') + '">' + esc(mc) + '</span>' +
+                '<span class="font-extrabold text-slate-900 text-xs">' + esc(cObj.TenTrai || mc) + '</span>' +
+                subBadge +
+              '</div>' +
+              '<div class="shrink-0">' + submitBtnHtml + '</div>' +
+            '</div>' +
+            '<div class="grid grid-cols-1 md:grid-cols-12 gap-2.5 text-xs bg-white rounded-xl p-3 border border-stone-200">' +
+              '<div class="md:col-span-7 space-y-1">' +
+                '<div class="text-[10.5px] font-extrabold uppercase text-stone-500">📝 Ghi chú báo cáo đã gửi:</div>' +
+                '<div class="text-slate-800 whitespace-pre-line leading-relaxed">' + (sub.GhiChu ? esc(sub.GhiChu) : '<span class="text-stone-400 italic">Không có ghi chú văn bản</span>') + '</div>' +
+              '</div>' +
+              '<div class="md:col-span-5 space-y-1.5 md:border-l md:border-stone-200 md:pl-3">' +
+                '<div class="text-[10.5px] font-extrabold uppercase text-stone-500">📎 Tệp báo cáo đã tải lên:</div>' +
+                (sub.LinkFile
+                  ? ('<a href="' + esc(sub.LinkFile) + '" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 border border-blue-200 text-blue-800 font-extrabold text-xs break-all">' +
+                      '<span>' + esc(sub.TenFile || 'Xem tệp báo cáo trên Drive') + ' ↗</span>' +
+                      (sub.DungLuongKB ? ('<span class="text-[10px] text-blue-600">(' + esc(formatFileSizeKbLabel(sub.DungLuongKB)) + ')</span>') : '') +
+                    '</a>')
+                  : '<div class="text-stone-400">Không đính kèm tệp</div>') +
+                '<div class="text-[11px] text-stone-500">Người nộp: <b>' + esc(sub.NguoiNop || '—') + '</b> (' + esc(sub.VaiTroNguoiNop || '') + ') • Lúc: <b>' + esc(sub.ThoiGianNop || '—') + '</b></div>' +
+              '</div>' +
+            '</div>' +
+            (sub.NhanXetBTC
+              ? ('<div class="rounded-xl bg-amber-50 border border-amber-300 px-3 py-2 text-xs text-amber-950">' +
+                  '<b>💬 Phản hồi / Nhận xét từ Ban Tổ chức:</b> ' + esc(sub.NhanXetBTC) +
+                '</div>')
+              : '') +
+          '</div>'
+        );
+      }).join('');
+
+      bodyHtml = '<div class="mt-3 pt-3 border-t border-stone-200/90 space-y-2.5">' + mySubmissionCards + '</div>';
+    }
+
+    return (
+      '<div class="rounded-2xl bg-white border-2 ' + (isLocked ? 'border-stone-200 opacity-95' : 'border-amber-200/90 shadow-sm') + ' p-4 sm:p-5">' +
+        '<div class="flex flex-col lg:flex-row lg:items-start justify-between gap-3">' +
+          '<div class="space-y-1.5 flex-1 min-w-0">' +
+            '<div class="flex items-center gap-2 flex-wrap">' +
+              '<span class="px-2 py-0.5 rounded-md bg-red-800 text-amber-200 text-[10.5px] font-black">' + esc(req.MaYeuCau) + '</span>' +
+              statusPill +
+              '<span class="text-xs font-bold text-red-700 bg-red-50 border border-red-200 px-2.5 py-0.5 rounded-full">⏰ Hạn nộp: ' + esc(formatReportDeadlineDisplay(req.HanNop)) + '</span>' +
+              '<span class="text-[11px] text-stone-500">Phạm vi: <b>' + (String(req.PhamViTrai || 'ALL').toUpperCase() === 'ALL' ? 'Tất cả 15 Tiểu trại' : esc(req.PhamViTrai)) + '</b></span>' +
+            '</div>' +
+            '<h3 class="text-sm sm:text-base font-black text-slate-900 leading-snug">' + esc(req.TieuDe) + '</h3>' +
+            (req.GhiChuYeuCau
+              ? ('<div class="text-xs text-slate-700 bg-stone-50 border border-stone-200/90 rounded-xl p-3 whitespace-pre-line leading-relaxed">' + esc(req.GhiChuYeuCau) + '</div>')
+              : '') +
+            templateAttachmentHtml +
+            '<div class="text-[11px] text-stone-400 pt-0.5">Phát hành bởi: <b class="text-stone-600">' + esc(req.NguoiTao || 'Ban Tổ chức') + '</b>' + (req.ThoiGianTao ? (' • Lúc ' + esc(req.ThoiGianTao)) : '') + '</div>' +
+          '</div>' +
+          managerActionBtns +
+        '</div>' +
+        bodyHtml +
+      '</div>'
+    );
+  }).join('');
+
+  refreshIcons();
+}
+window.renderReportsModule = renderReportsModule;
+
+// --- ĐỌC FILE ĐÍNH KÈM BÁO CÁO BẰNG FILEREADER (TỐI ĐA 15MB) ---
+function readReportAttachmentInput_(fileInput, targetKind) {
+  if (!fileInput || !fileInput.files || !fileInput.files[0]) return;
+  var file = fileInput.files[0];
+  if (file.size > REPORT_MAX_FILE_BYTES) {
+    showToast('Dung lượng tệp vượt quá 15MB! Vui lòng nén nhỏ hơn hoặc dán Link Google Drive.', 'error');
+    fileInput.value = '';
+    return;
+  }
+  var sizeKB = Math.max(1, Math.round(file.size / 1024));
+  var lblId = targetKind === 'template' ? 'lblRepReqTemplateFileState' : 'lblRepSubFileState';
+  var clearBtnId = targetKind === 'template' ? 'btnClearRepReqTemplateFile' : 'btnClearRepSubFile';
+  var lblEl = document.getElementById(lblId);
+  if (lblEl) {
+    lblEl.innerHTML = '<span class="text-blue-700 font-bold">⏳ Đang đọc tệp "' + esc(file.name) + '" (' + formatFileSizeKbLabel(sizeKB) + ')...</span>';
+  }
+  var reader = new FileReader();
+  reader.onload = function (ev) {
+    var meta = {
+      name: file.name,
+      mimeType: file.type || 'application/octet-stream',
+      sizeBytes: file.size,
+      sizeKB: sizeKB,
+      dataUrl: String(ev.target.result || '')
+    };
+    if (targetKind === 'template') {
+      PENDING_REPORT_TEMPLATE_UPLOAD = meta;
+    } else {
+      PENDING_REPORT_SUBMIT_UPLOAD = meta;
+    }
+    if (lblEl) {
+      lblEl.innerHTML = '<span class="text-emerald-800 font-extrabold">✓ Đã chọn tệp: ' + esc(file.name) + '</span> <span class="text-stone-500">(' + formatFileSizeKbLabel(sizeKB) + ' – Sẵn sàng tải lên Google Drive)</span>';
+    }
+    var clearBtn = document.getElementById(clearBtnId);
+    if (clearBtn) clearBtn.classList.remove('hidden');
+  };
+  reader.onerror = function () {
+    showToast('Không đọc được tệp đã chọn, vui lòng thử lại!', 'error');
+    fileInput.value = '';
+  };
+  reader.readAsDataURL(file);
+}
+
+function onPickReportTemplateFile(inp) {
+  readReportAttachmentInput_(inp, 'template');
+}
+window.onPickReportTemplateFile = onPickReportTemplateFile;
+
+function clearPendingReportTemplateFile() {
+  PENDING_REPORT_TEMPLATE_UPLOAD = null;
+  var inp = document.getElementById('inpRepReqTemplateFile');
+  if (inp) inp.value = '';
+  var lbl = document.getElementById('lblRepReqTemplateFileState');
+  if (lbl) lbl.innerHTML = 'Chưa chọn tệp mới từ máy (Hỗ trợ PDF, Word, Excel, PowerPoint, Ảnh, ZIP tối đa 15MB).';
+  var btn = document.getElementById('btnClearRepReqTemplateFile');
+  if (btn) btn.classList.add('hidden');
+}
+window.clearPendingReportTemplateFile = clearPendingReportTemplateFile;
+
+function onPickReportSubmitFile(inp) {
+  readReportAttachmentInput_(inp, 'submit');
+}
+window.onPickReportSubmitFile = onPickReportSubmitFile;
+
+function clearPendingReportSubmitFile() {
+  PENDING_REPORT_SUBMIT_UPLOAD = null;
+  var inp = document.getElementById('inpRepSubFile');
+  if (inp) inp.value = '';
+  var lbl = document.getElementById('lblRepSubFileState');
+  if (lbl) lbl.innerHTML = 'Bấm vào khung này để chọn tệp báo cáo từ điện thoại hoặc máy tính (PDF, Word, Excel, PPT, Ảnh, ZIP... tối đa 15MB).';
+  var btn = document.getElementById('btnClearRepSubFile');
+  if (btn) btn.classList.add('hidden');
+}
+window.clearPendingReportSubmitFile = clearPendingReportSubmitFile;
+
+function applyReportRequestPreset(presetIdx) {
+  var p = REPORT_REQUEST_PRESETS[presetIdx];
+  if (!p) return;
+  var tEl = document.getElementById('inpRepReqTitle');
+  var nEl = document.getElementById('inpRepReqNote');
+  if (tEl) tEl.value = p.title;
+  if (nEl) nEl.value = p.note;
+}
+window.applyReportRequestPreset = applyReportRequestPreset;
+
+function toggleRepReqAllCampsCheckbox(checked) {
+  var wrap = document.getElementById('repReqSpecificCampsGrid');
+  if (!wrap) return;
+  wrap.classList.toggle('hidden', !!checked);
+}
+window.toggleRepReqAllCampsCheckbox = toggleRepReqAllCampsCheckbox;
+
+// --- MODAL TẠO / SỬA YÊU CẦU NỘP BÁO CÁO (CHỈ ADMIN & THƯỜNG TRỰC BTC) ---
+function openReportRequestModal(editMaYeuCau) {
+  if (!canManageReportRequests()) {
+    showToast('Chỉ Admin và Thường trực Ban Tổ chức mới có quyền tạo hoặc chỉnh sửa yêu cầu nộp báo cáo!', 'error');
+    return;
+  }
+  PENDING_REPORT_TEMPLATE_UPLOAD = null;
+  var existing = editMaYeuCau
+    ? (DB.reportRequests || []).find(function (r) { return r.MaYeuCau === editMaYeuCau; })
+    : null;
+
+  var isAllScope = !existing || !existing.PhamViTrai || String(existing.PhamViTrai).toUpperCase() === 'ALL';
+  var selectedSet = {};
+  if (existing && !isAllScope) {
+    parseReportTargetCamps(existing.PhamViTrai).forEach(function (c) { selectedSet[c] = true; });
+  }
+
+  var presetsHtml = !existing
+    ? ('<div class="space-y-1.5">' +
+        '<div class="text-[11px] font-extrabold text-stone-500 uppercase">⚡ Chọn nhanh mẫu yêu cầu báo cáo phổ biến (hoặc tự nhập bên dưới):</div>' +
+        '<div class="flex items-center gap-1.5 flex-wrap">' +
+          REPORT_REQUEST_PRESETS.map(function (p, idx) {
+            return '<button type="button" onclick="applyReportRequestPreset(' + idx + ')" class="px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 border border-amber-300 text-amber-950 text-[11px] font-bold">' + esc(p.label) + '</button>';
+          }).join('') +
+        '</div>' +
+      '</div>')
+    : '';
+
+  var campsCheckboxesHtml = (DB.camps || []).map(function (c) {
+    var chk = isAllScope || !!selectedSet[c.MaTrai];
+    return '<label class="flex items-center gap-1.5 p-2 rounded-xl border border-stone-200 bg-white text-[11.5px] font-semibold cursor-pointer hover:border-red-400">' +
+      '<input type="checkbox" name="chkRepReqCamp" value="' + esc(c.MaTrai) + '" ' + (chk ? 'checked' : '') + ' class="accent-red-700 w-3.5 h-3.5">' +
+      '<span class="truncate"><b>' + esc(c.MaTrai) + '</b> – ' + esc(c.TenTrai) + '</span>' +
+    '</label>';
+  }).join('');
+
+  var defaultDeadline = existing ? (existing.HanNop || '') : '2026-12-28T21:00';
+  var allowLateChecked = !existing || String(existing.ChoPhepNopTre || 'TRUE').toUpperCase() !== 'FALSE';
+  var isOpenStatus = !existing || String(existing.TrangThai || 'Đang mở') !== 'Đã khóa';
+
+  var bodyHtml =
+    '<div class="space-y-3.5 text-xs">' +
+      presetsHtml +
+      '<div>' +
+        '<label class="block font-extrabold text-slate-800 mb-1">1. Tiêu đề yêu cầu nộp báo cáo <span class="text-red-600">*</span></label>' +
+        '<input id="inpRepReqTitle" type="text" value="' + esc(existing ? existing.TieuDe : '') + '" placeholder="VD: Báo cáo danh sách nhân sự & phương án dựng cổng trại..." class="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 focus:border-red-600 focus:outline-none font-bold text-slate-900">' +
+      '</div>' +
+      '<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">' +
+        '<div>' +
+          '<label class="block font-extrabold text-slate-800 mb-1">2. Hạn chót nộp báo cáo</label>' +
+          '<input id="inpRepReqDeadline" type="datetime-local" value="' + esc(defaultDeadline) + '" class="w-full px-3 py-2 rounded-xl border border-stone-300 focus:border-red-600 focus:outline-none font-semibold text-slate-800">' +
+        '</div>' +
+        '<div class="space-y-1.5 pt-1 sm:pt-5">' +
+          '<label class="flex items-center gap-2 cursor-pointer font-bold text-slate-800">' +
+            '<input id="chkRepReqAllowLate" type="checkbox" ' + (allowLateChecked ? 'checked' : '') + ' class="w-4 h-4 accent-red-700">' +
+            '<span>Cho phép nộp bổ sung sau hạn chót (gắn nhãn Nộp trễ)</span>' +
+          '</label>' +
+          '<label class="flex items-center gap-2 cursor-pointer font-bold text-emerald-800">' +
+            '<input id="chkRepReqOpenStatus" type="checkbox" ' + (isOpenStatus ? 'checked' : '') + ' class="w-4 h-4 accent-emerald-600">' +
+            '<span>Mở cổng nhận bài nộp ngay</span>' +
+          '</label>' +
+        '</div>' +
+      '</div>' +
+      '<div>' +
+        '<label class="block font-extrabold text-slate-800 mb-1">3. Phạm vi Tiểu trại phải nộp báo cáo</label>' +
+        '<label class="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-amber-50 border border-amber-200 font-extrabold text-red-900 cursor-pointer">' +
+          '<input id="chkRepReqAllCamps" type="checkbox" ' + (isAllScope ? 'checked' : '') + ' onchange="toggleRepReqAllCampsCheckbox(this.checked)" class="w-4 h-4 accent-red-700">' +
+          '<span>Áp dụng cho toàn bộ 15 Tiểu trại (TT01 – TT15)</span>' +
+        '</label>' +
+        '<div id="repReqSpecificCampsGrid" class="' + (isAllScope ? 'hidden ' : '') + 'mt-2 grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-44 overflow-y-auto p-2 rounded-xl bg-stone-50 border border-stone-200">' +
+          campsCheckboxesHtml +
+        '</div>' +
+      '</div>' +
+      '<div>' +
+        '<label class="block font-extrabold text-slate-800 mb-1">4. Ghi chú / Hướng dẫn chi tiết của Ban Tổ chức</label>' +
+        '<textarea id="inpRepReqNote" rows="3" placeholder="Nhập yêu cầu nội dung báo cáo, định dạng tệp cần nộp, lưu ý cho Trại trưởng / Trại phó / Thành viên BTC phụ trách trại..." class="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 focus:border-red-600 focus:outline-none leading-relaxed">' + esc(existing ? (existing.GhiChuYeuCau || '') : '') + '</textarea>' +
+      '</div>' +
+      '<div class="space-y-2">' +
+        '<div class="flex items-center justify-between gap-2">' +
+          '<label class="font-extrabold text-slate-800">5. Đính kèm tệp biểu mẫu / hướng dẫn của BTC (tùy chọn)</label>' +
+          '<button type="button" id="btnClearRepReqTemplateFile" onclick="clearPendingReportTemplateFile()" class="hidden text-[11px] font-extrabold text-rose-700 hover:underline">✕ Bỏ tệp vừa chọn</button>' +
+        '</div>' +
+        (existing && existing.LinkFileMau
+          ? ('<div class="px-3 py-2 rounded-xl bg-blue-50 border border-blue-200 flex items-center justify-between gap-2">' +
+              '<span class="text-blue-900">Biểu mẫu hiện tại: <a href="' + esc(existing.LinkFileMau) + '" target="_blank" rel="noopener noreferrer" class="font-extrabold underline">' + esc(existing.TenFileMau || 'Mở tệp ↗') + '</a></span>' +
+            '</div>')
+          : '') +
+        '<label for="inpRepReqTemplateFile" class="report-file-dropzone block rounded-2xl p-3.5 text-center cursor-pointer">' +
+          '<input id="inpRepReqTemplateFile" type="file" accept=".pdf,.doc,.docx,.xls,.xlsx,.csv,.ppt,.pptx,.jpg,.jpeg,.png,.webp,.zip,.rar,.7z,.txt" onchange="onPickReportTemplateFile(this)" class="hidden">' +
+          '<div class="font-extrabold text-red-800">📎 Bấm để tải tệp biểu mẫu từ máy lên Google Drive</div>' +
+          '<div id="lblRepReqTemplateFileState" class="text-[11px] text-stone-600 mt-0.5">Chưa chọn tệp mới từ máy (Hỗ trợ PDF, Word, Excel, PowerPoint, Ảnh, ZIP tối đa 15MB).</div>' +
+        '</label>' +
+        '<input id="inpRepReqTemplateUrl" type="url" value="' + esc(existing && !existing.FileIdMau ? (existing.LinkFileMau || '') : '') + '" placeholder="Hoặc dán đường dẫn Google Drive / Google Docs biểu mẫu có sẵn (nếu không tải tệp từ máy)..." class="w-full px-3 py-2 rounded-xl border border-stone-300 focus:border-red-600 focus:outline-none text-xs">' +
+      '</div>' +
+    '</div>';
+
+  var footerHtml =
+    '<button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-stone-200 hover:bg-stone-300 text-slate-800 text-xs font-bold">Hủy</button>' +
+    '<button type="button" id="btnConfirmSaveRepReq" onclick="saveReportRequestModal(\'' + esc(existing ? existing.MaYeuCau : '') + '\')" class="px-5 py-2 rounded-xl bg-gradient-to-r from-red-700 to-red-600 hover:from-red-800 hover:to-red-700 text-white text-xs font-extrabold shadow-md">' +
+      (existing ? '💾 Lưu cập nhật yêu cầu' : '🚀 Phát hành yêu cầu nộp báo cáo') +
+    '</button>';
+
+  openModal(existing ? ('Chỉnh sửa Yêu cầu Báo cáo – ' + existing.MaYeuCau) : 'Tạo Yêu cầu Nộp Báo cáo mới (Admin / Thường trực BTC)', bodyHtml, footerHtml, 'max-w-2xl');
+  refreshIcons();
+}
+window.openReportRequestModal = openReportRequestModal;
+
+function saveReportRequestModal(editMaYeuCau) {
+  if (!canManageReportRequests()) return;
+  var title = String((document.getElementById('inpRepReqTitle') || {}).value || '').trim();
+  if (!title) {
+    showToast('Vui lòng nhập Tiêu đề yêu cầu nộp báo cáo!', 'error');
+    return;
+  }
+  var deadline = String((document.getElementById('inpRepReqDeadline') || {}).value || '').trim();
+  var allowLate = !!(document.getElementById('chkRepReqAllowLate') || {}).checked;
+  var isOpen = !!(document.getElementById('chkRepReqOpenStatus') || {}).checked;
+  var allCampsChecked = !!(document.getElementById('chkRepReqAllCamps') || {}).checked;
+  var phamVi = 'ALL';
+  if (!allCampsChecked) {
+    var picked = [];
+    document.querySelectorAll('input[name="chkRepReqCamp"]:checked').forEach(function (cb) {
+      picked.push(cb.value);
+    });
+    if (!picked.length) {
+      showToast('Vui lòng chọn ít nhất 01 Tiểu trại trong phạm vi nộp báo cáo!', 'error');
+      return;
+    }
+    phamVi = picked.length === (DB.camps || []).length ? 'ALL' : picked.join(',');
+  }
+  var note = String((document.getElementById('inpRepReqNote') || {}).value || '').trim();
+  var manualUrl = String((document.getElementById('inpRepReqTemplateUrl') || {}).value || '').trim();
+
+  var reqPayload = {
+    MaYeuCau: editMaYeuCau || '',
+    TieuDe: title,
+    GhiChuYeuCau: note,
+    HanNop: deadline,
+    PhamViTrai: phamVi,
+    TrangThai: isOpen ? 'Đang mở' : 'Đã khóa',
+    ChoPhepNopTre: allowLate ? 'TRUE' : 'FALSE',
+    ExternalLinkMau: manualUrl,
+    fileUpload: PENDING_REPORT_TEMPLATE_UPLOAD,
+    _userCtx: buildClientUserContext()
+  };
+
+  if (isGasRuntime()) {
+    var btn = document.getElementById('btnConfirmSaveRepReq');
+    if (btn) {
+      btn.disabled = true;
+      btn.innerText = PENDING_REPORT_TEMPLATE_UPLOAD ? 'Đang tải biểu mẫu lên Drive & lưu...' : 'Đang lưu yêu cầu...';
+    }
+    callGasWithRetry('saveReportRequestGas', [JSON.stringify(reqPayload)], function (res) {
+      if (btn) btn.disabled = false;
+      if (!res || !res.success) {
+        if (btn) btn.innerText = editMaYeuCau ? '💾 Lưu cập nhật yêu cầu' : '🚀 Phát hành yêu cầu nộp báo cáo';
+        showToast((res && res.message) || 'Không thể lưu yêu cầu nộp báo cáo!', 'error');
+        return;
+      }
+      PENDING_REPORT_TEMPLATE_UPLOAD = null;
+      if (res.db) applyLoadedGasDb({ db: res.db });
+      closeModal();
+      renderCurrentAndGlobal();
+      showToast(res.message || '✓ Đã lưu yêu cầu nộp báo cáo thành công!');
+    }, function (err) {
+      if (btn) {
+        btn.disabled = false;
+        btn.innerText = editMaYeuCau ? '💾 Lưu cập nhật yêu cầu' : '🚀 Phát hành yêu cầu nộp báo cáo';
+      }
+      showToast('Lỗi máy chủ khi lưu yêu cầu báo cáo: ' + (err && err.message ? err.message : err), 'error');
+    }, 0);
+    return;
+  }
+
+  // Chế độ mô phỏng cục bộ
+  if (!Array.isArray(DB.reportRequests)) DB.reportRequests = [];
+  var now = nowVNStr();
+  var actor = (APP.user && APP.user.fullName) || 'Ban Tổ chức';
+  var actorRole = (APP.user && (APP.user.roleName || APP.user.role)) || 'Admin';
+  if (editMaYeuCau) {
+    var hit = DB.reportRequests.find(function (r) { return r.MaYeuCau === editMaYeuCau; });
+    if (hit) {
+      hit.TieuDe = title;
+      hit.GhiChuYeuCau = note;
+      hit.HanNop = deadline;
+      hit.PhamViTrai = phamVi;
+      hit.TrangThai = isOpen ? 'Đang mở' : 'Đã khóa';
+      hit.ChoPhepNopTre = allowLate ? 'TRUE' : 'FALSE';
+      if (PENDING_REPORT_TEMPLATE_UPLOAD) {
+        hit.TenFileMau = PENDING_REPORT_TEMPLATE_UPLOAD.name;
+        hit.LinkFileMau = PENDING_REPORT_TEMPLATE_UPLOAD.dataUrl;
+      } else if (manualUrl) {
+        hit.TenFileMau = hit.TenFileMau || 'Tài liệu biểu mẫu BTC';
+        hit.LinkFileMau = manualUrl;
+      }
+    }
+  } else {
+    var newId = 'BC' + String(Date.now()).slice(-6);
+    DB.reportRequests.unshift({
+      MaYeuCau: newId,
+      TieuDe: title,
+      GhiChuYeuCau: note,
+      HanNop: deadline,
+      PhamViTrai: phamVi,
+      TrangThai: isOpen ? 'Đang mở' : 'Đã khóa',
+      ChoPhepNopTre: allowLate ? 'TRUE' : 'FALSE',
+      TenFileMau: PENDING_REPORT_TEMPLATE_UPLOAD ? PENDING_REPORT_TEMPLATE_UPLOAD.name : (manualUrl ? 'Tài liệu biểu mẫu BTC' : ''),
+      LinkFileMau: PENDING_REPORT_TEMPLATE_UPLOAD ? PENDING_REPORT_TEMPLATE_UPLOAD.dataUrl : manualUrl,
+      FileIdMau: '',
+      NguoiTao: actor,
+      VaiTroNguoiTao: actorRole,
+      ThoiGianTao: now
+    });
+  }
+  PENDING_REPORT_TEMPLATE_UPLOAD = null;
+  persistDb();
+  closeModal();
+  renderCurrentAndGlobal();
+  showToast('✓ Đã lưu yêu cầu nộp báo cáo!');
+}
+window.saveReportRequestModal = saveReportRequestModal;
+
+function toggleLockReportRequest(maYeuCau) {
+  if (!canManageReportRequests()) return;
+  var req = (DB.reportRequests || []).find(function (r) { return r.MaYeuCau === maYeuCau; });
+  if (!req) return;
+  var nextStatus = String(req.TrangThai || 'Đang mở') === 'Đã khóa' ? 'Đang mở' : 'Đã khóa';
+  var payload = {
+    MaYeuCau: req.MaYeuCau,
+    TieuDe: req.TieuDe,
+    GhiChuYeuCau: req.GhiChuYeuCau || '',
+    HanNop: req.HanNop || '',
+    PhamViTrai: req.PhamViTrai || 'ALL',
+    TrangThai: nextStatus,
+    ChoPhepNopTre: req.ChoPhepNopTre || 'TRUE',
+    KeepExistingFileMau: true,
+    _userCtx: buildClientUserContext()
+  };
+  if (isGasRuntime()) {
+    showToast('Đang cập nhật trạng thái đợt nộp báo cáo...', 'info');
+    callGasWithRetry('saveReportRequestGas', [JSON.stringify(payload)], function (res) {
+      if (!res || !res.success) {
+        showToast((res && res.message) || 'Không cập nhật được trạng thái!', 'error');
+        return;
+      }
+      if (res.db) applyLoadedGasDb({ db: res.db });
+      renderCurrentAndGlobal();
+      showToast('✓ Đã chuyển trạng thái yêu cầu sang: ' + nextStatus);
+    }, function (err) {
+      showToast('Lỗi máy chủ: ' + (err && err.message ? err.message : err), 'error');
+    }, 0);
+    return;
+  }
+  req.TrangThai = nextStatus;
+  persistDb();
+  renderCurrentAndGlobal();
+  showToast('✓ Đã chuyển trạng thái yêu cầu sang: ' + nextStatus);
+}
+window.toggleLockReportRequest = toggleLockReportRequest;
+
+function deleteReportRequest(maYeuCau) {
+  if (!canManageReportRequests()) return;
+  var req = (DB.reportRequests || []).find(function (r) { return r.MaYeuCau === maYeuCau; });
+  if (!req) return;
+  askActionConfirm(
+    'Xóa yêu cầu nộp báo cáo',
+    'Bạn có chắc chắn muốn xóa đợt yêu cầu <b>[' + esc(req.MaYeuCau) + '] ' + esc(req.TieuDe) + '</b> không? Dữ liệu bài nộp gắn với đợt này trên bảng tổng hợp cũng sẽ được gỡ bỏ.',
+    'Xác nhận xóa',
+    function () {
+      if (isGasRuntime()) {
+        callGasWithRetry('deleteReportRequestGas', [JSON.stringify({ MaYeuCau: maYeuCau, _userCtx: buildClientUserContext() })], function (res) {
+          if (!res || !res.success) {
+            showToast((res && res.message) || 'Không xóa được yêu cầu!', 'error');
+            return;
+          }
+          if (res.db) applyLoadedGasDb({ db: res.db });
+          renderCurrentAndGlobal();
+          showToast(res.message || '✓ Đã xóa yêu cầu nộp báo cáo!');
+        }, function (err) {
+          showToast('Lỗi máy chủ khi xóa yêu cầu: ' + (err && err.message ? err.message : err), 'error');
+        }, 0);
+        return;
+      }
+      DB.reportRequests = (DB.reportRequests || []).filter(function (r) { return r.MaYeuCau !== maYeuCau; });
+      DB.reportSubmissions = (DB.reportSubmissions || []).filter(function (s) { return s.MaYeuCau !== maYeuCau; });
+      persistDb();
+      renderCurrentAndGlobal();
+      showToast('✓ Đã xóa yêu cầu nộp báo cáo!');
+    }
+  );
+}
+window.deleteReportRequest = deleteReportRequest;
+
+// --- MODAL NỘP BÁO CÁO (TRẠI TRƯỞNG, TRẠI PHÓ, TV BTC PHỤ TRÁCH TRẠI, ADMIN, THƯỜNG TRỰC BTC) ---
+function openSubmitCampReportModal(maYeuCau, preselectedCamp) {
+  if (!canAccessReportsModule()) {
+    showToast('Tài khoản của bạn không có quyền nộp báo cáo!', 'error');
+    return;
+  }
+  var req = (DB.reportRequests || []).find(function (r) { return r.MaYeuCau === maYeuCau; });
+  if (!req) return;
+
+  var isManager = canManageReportRequests();
+  var targets = parseReportTargetCamps(req.PhamViTrai);
+  var mySubmittable = getReportSubmittableCamps().filter(function (mc) {
+    return targets.indexOf(mc) !== -1;
+  });
+
+  if (!mySubmittable.length) {
+    showToast('Yêu cầu báo cáo này không áp dụng cho Tiểu trại bạn phụ trách!', 'error');
+    return;
+  }
+
+  var chosenCamp = (preselectedCamp && mySubmittable.indexOf(preselectedCamp) !== -1)
+    ? preselectedCamp
+    : mySubmittable[0];
+
+  if (!isManager) {
+    var isLocked = String(req.TrangThai || 'Đang mở') === 'Đã khóa';
+    var pastDl = isReportRequestPastDeadline(req);
+    var allowLate = String(req.ChoPhepNopTre || 'TRUE').toUpperCase() !== 'FALSE';
+    if (isLocked || (pastDl && !allowLate)) {
+      showToast('Đợt yêu cầu báo cáo này hiện đã khóa hoặc hết hạn nộp!', 'error');
+      return;
+    }
+  }
+
+  PENDING_REPORT_SUBMIT_UPLOAD = null;
+  var campMap = {};
+  (DB.camps || []).forEach(function (c) { campMap[c.MaTrai] = c; });
+  var existingSub = findCampSubmissionForRequest(maYeuCau, chosenCamp);
+
+  var campOptionsHtml = mySubmittable.map(function (mc) {
+    var cObj = campMap[mc] || { MaTrai: mc, TenTrai: mc };
+    return '<option value="' + esc(mc) + '" ' + (mc === chosenCamp ? 'selected' : '') + '>' + esc(mc + ' – ' + cObj.TenTrai) + '</option>';
+  }).join('');
+
+  var bodyHtml =
+    '<div class="space-y-3.5 text-xs">' +
+      '<div class="rounded-2xl bg-amber-50/90 border border-amber-200 p-3 space-y-1">' +
+        '<div class="flex items-center justify-between gap-2 flex-wrap">' +
+          '<span class="px-2 py-0.5 rounded bg-red-800 text-amber-200 text-[10.5px] font-black">' + esc(req.MaYeuCau) + '</span>' +
+          '<span class="text-[11px] font-extrabold text-red-700">⏰ Hạn nộp: ' + esc(formatReportDeadlineDisplay(req.HanNop)) + '</span>' +
+        '</div>' +
+        '<div class="font-black text-slate-900 text-sm">' + esc(req.TieuDe) + '</div>' +
+        (req.GhiChuYeuCau ? ('<div class="text-slate-700 whitespace-pre-line pt-0.5">' + esc(req.GhiChuYeuCau) + '</div>') : '') +
+        (req.LinkFileMau
+          ? ('<div class="pt-1"><a href="' + esc(req.LinkFileMau) + '" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 text-blue-700 font-extrabold hover:underline">📥 Tải biểu mẫu đính kèm của BTC (' + esc(req.TenFileMau || 'Biểu mẫu') + ') ↗</a></div>')
+          : '') +
+      '</div>' +
+      '<div>' +
+        '<label class="block font-extrabold text-slate-800 mb-1">1. Tiểu trại nộp báo cáo <span class="text-red-600">*</span></label>' +
+        '<select id="selRepSubCamp" onchange="onSwitchCampInSubmitReportModal(\'' + esc(req.MaYeuCau) + '\', this.value)" ' + (mySubmittable.length <= 1 ? 'disabled ' : '') + 'class="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 bg-white font-extrabold text-slate-900">' +
+          campOptionsHtml +
+        '</select>' +
+      '</div>' +
+      '<div>' +
+        '<label class="block font-extrabold text-slate-800 mb-1">2. Ghi chú / Nội dung tóm tắt báo cáo gửi Ban Tổ chức</label>' +
+        '<textarea id="inpRepSubNote" rows="4" placeholder="Nhập ghi chú báo cáo, tóm tắt số liệu, tiến độ thực hiện hoặc kiến nghị của Tiểu trại gửi Ban Tổ chức..." class="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 focus:border-red-600 focus:outline-none leading-relaxed">' + esc(existingSub ? (existingSub.GhiChu || '') : '') + '</textarea>' +
+      '</div>' +
+      '<div class="space-y-2">' +
+        '<div class="flex items-center justify-between gap-2">' +
+          '<label class="font-extrabold text-slate-800">3. Tải tệp báo cáo đính kèm lên hệ thống</label>' +
+          '<button type="button" id="btnClearRepSubFile" onclick="clearPendingReportSubmitFile()" class="hidden text-[11px] font-extrabold text-rose-700 hover:underline">✕ Chọn lại tệp khác</button>' +
+        '</div>' +
+        (existingSub && existingSub.LinkFile
+          ? ('<div class="px-3 py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 flex items-center justify-between gap-2 flex-wrap">' +
+              '<span>✓ Tệp đã nộp hiện tại: <a href="' + esc(existingSub.LinkFile) + '" target="_blank" rel="noopener noreferrer" class="font-extrabold text-blue-700 underline">' + esc(existingSub.TenFile || 'Xem tệp đã nộp ↗') + '</a></span>' +
+              '<span class="text-[10.5px] text-stone-500">Chọn tệp mới bên dưới nếu muốn thay thế</span>' +
+            '</div>')
+          : '') +
+        '<label for="inpRepSubFile" class="report-file-dropzone block rounded-2xl p-4 text-center cursor-pointer">' +
+          '<input id="inpRepSubFile" type="file" accept=".pdf,.doc,.docx,.xls,.xlsx,.csv,.ppt,.pptx,.jpg,.jpeg,.png,.webp,.zip,.rar,.7z,.txt" onchange="onPickReportSubmitFile(this)" class="hidden">' +
+          '<div class="w-10 h-10 rounded-xl bg-red-100 text-red-700 mx-auto flex items-center justify-center mb-1.5"><i data-lucide="upload-cloud" class="w-5 h-5"></i></div>' +
+          '<div class="font-extrabold text-red-800 text-xs sm:text-sm">Bấm để chọn Tệp Báo cáo tải lên</div>' +
+          '<div id="lblRepSubFileState" class="text-[11px] text-stone-600 mt-1">Bấm vào khung này để chọn tệp báo cáo từ điện thoại hoặc máy tính (PDF, Word, Excel, PPT, Ảnh, ZIP... tối đa 15MB).</div>' +
+        '</label>' +
+        '<input id="inpRepSubExternalLink" type="url" value="' + esc(existingSub && !existingSub.FileId ? (existingSub.LinkFile || '') : '') + '" placeholder="Tùy chọn: Dán đường dẫn Google Drive / Docs ngoài (nếu nộp thư mục video/ảnh nặng > 15MB)..." class="w-full px-3 py-2 rounded-xl border border-stone-300 focus:border-red-600 focus:outline-none text-xs">' +
+      '</div>' +
+    '</div>';
+
+  var footerHtml =
+    '<button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-stone-200 hover:bg-stone-300 text-slate-800 text-xs font-bold">Hủy</button>' +
+    '<button type="button" id="btnConfirmSubmitCampReport" onclick="confirmSubmitCampReport(\'' + esc(req.MaYeuCau) + '\')" class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-red-700 to-red-600 hover:from-red-800 hover:to-red-700 text-white text-xs font-extrabold shadow-md">' +
+      (existingSub ? '💾 Cập nhật báo cáo Tiểu trại' : '📤 Xác nhận Nộp báo cáo') +
+    '</button>';
+
+  openModal('Nộp Báo cáo Tiểu trại – ' + chosenCamp, bodyHtml, footerHtml, 'max-w-xl');
+  refreshIcons();
+}
+window.openSubmitCampReportModal = openSubmitCampReportModal;
+
+function onSwitchCampInSubmitReportModal(maYeuCau, nextCamp) {
+  openSubmitCampReportModal(maYeuCau, nextCamp);
+}
+window.onSwitchCampInSubmitReportModal = onSwitchCampInSubmitReportModal;
+
+function confirmSubmitCampReport(maYeuCau) {
+  var req = (DB.reportRequests || []).find(function (r) { return r.MaYeuCau === maYeuCau; });
+  if (!req) return;
+  var maTrai = String((document.getElementById('selRepSubCamp') || {}).value || '').trim();
+  if (!canUserSubmitReportForCamp(maTrai)) {
+    showToast('Bạn chỉ được phép nộp báo cáo cho Tiểu trại mình phụ trách!', 'error');
+    return;
+  }
+  var note = String((document.getElementById('inpRepSubNote') || {}).value || '').trim();
+  var extLink = String((document.getElementById('inpRepSubExternalLink') || {}).value || '').trim();
+  var existingSub = findCampSubmissionForRequest(maYeuCau, maTrai);
+
+  if (!PENDING_REPORT_SUBMIT_UPLOAD && !extLink && !(existingSub && existingSub.LinkFile) && !note) {
+    showToast('Vui lòng tải lên tệp báo cáo hoặc nhập nội dung ghi chú báo cáo trước khi nộp!', 'error');
+    return;
+  }
+
+  var payload = {
+    MaYeuCau: maYeuCau,
+    MaTrai: maTrai,
+    GhiChu: note,
+    ExternalLink: extLink,
+    fileUpload: PENDING_REPORT_SUBMIT_UPLOAD,
+    _userCtx: buildClientUserContext()
+  };
+
+  if (isGasRuntime()) {
+    var btn = document.getElementById('btnConfirmSubmitCampReport');
+    if (btn) {
+      btn.disabled = true;
+      btn.innerText = PENDING_REPORT_SUBMIT_UPLOAD
+        ? ('Đang tải tệp (' + formatFileSizeKbLabel(PENDING_REPORT_SUBMIT_UPLOAD.sizeKB) + ') lên Google Drive...')
+        : 'Đang lưu báo cáo...';
+    }
+    callGasWithRetry('submitCampReportGas', [JSON.stringify(payload)], function (res) {
+      if (btn) btn.disabled = false;
+      if (!res || !res.success) {
+        if (btn) btn.innerText = existingSub ? '💾 Cập nhật báo cáo Tiểu trại' : '📤 Xác nhận Nộp báo cáo';
+        showToast((res && res.message) || 'Không thể nộp báo cáo, vui lòng thử lại!', 'error');
+        return;
+      }
+      PENDING_REPORT_SUBMIT_UPLOAD = null;
+      if (res.db) applyLoadedGasDb({ db: res.db });
+      closeModal();
+      renderCurrentAndGlobal();
+      showToast(res.message || ('✓ Đã nộp báo cáo của ' + maTrai + ' thành công!'));
+    }, function (err) {
+      if (btn) {
+        btn.disabled = false;
+        btn.innerText = existingSub ? '💾 Cập nhật báo cáo Tiểu trại' : '📤 Xác nhận Nộp báo cáo';
+      }
+      showToast('Lỗi kết nối khi tải báo cáo lên máy chủ: ' + (err && err.message ? err.message : err), 'error');
+    }, 0);
+    return;
+  }
+
+  // Chế độ mô phỏng cục bộ
+  if (!Array.isArray(DB.reportSubmissions)) DB.reportSubmissions = [];
+  var campObj = (DB.camps || []).find(function (c) { return c.MaTrai === maTrai; }) || { TenTrai: maTrai };
+  var isLate = isReportRequestPastDeadline(req);
+  var statusLabel = isLate ? 'Nộp trễ' : 'Đã nộp';
+  var now = nowVNStr();
+  var actorName = (APP.user && APP.user.fullName) || 'Ban điều hành trại';
+  var actorRole = (APP.user && (APP.user.roleName || APP.user.role)) || '';
+
+  var rec = existingSub || {
+    MaNop: 'SUB_' + maYeuCau + '_' + maTrai,
+    MaYeuCau: maYeuCau,
+    MaTrai: maTrai,
+    TenTrai: campObj.TenTrai || maTrai,
+    NhanXetBTC: ''
+  };
+  rec.GhiChu = note;
+  if (PENDING_REPORT_SUBMIT_UPLOAD) {
+    rec.TenFile = PENDING_REPORT_SUBMIT_UPLOAD.name;
+    rec.LinkFile = PENDING_REPORT_SUBMIT_UPLOAD.dataUrl;
+    rec.LoaiFile = PENDING_REPORT_SUBMIT_UPLOAD.mimeType;
+    rec.DungLuongKB = PENDING_REPORT_SUBMIT_UPLOAD.sizeKB;
+  } else if (extLink) {
+    rec.TenFile = rec.TenFile || 'Liên kết tài liệu báo cáo';
+    rec.LinkFile = extLink;
+  }
+  rec.TrangThaiNop = statusLabel;
+  rec.NguoiNop = actorName;
+  rec.VaiTroNguoiNop = actorRole;
+  rec.ThoiGianNop = now;
+
+  if (!existingSub) DB.reportSubmissions.unshift(rec);
+  PENDING_REPORT_SUBMIT_UPLOAD = null;
+  persistDb();
+  closeModal();
+  renderCurrentAndGlobal();
+  showToast('✓ Đã nộp báo cáo của ' + maTrai + ' thành công!');
+}
+window.confirmSubmitCampReport = confirmSubmitCampReport;
+
+// --- MODAL DUYỆT & NHẬN XÉT BÁO CÁO (CHỈ ADMIN & THƯỜNG TRỰC BTC) ---
+function openReviewCampReportModal(maYeuCau, maTrai) {
+  if (!canManageReportRequests()) return;
+  var req = (DB.reportRequests || []).find(function (r) { return r.MaYeuCau === maYeuCau; });
+  var sub = findCampSubmissionForRequest(maYeuCau, maTrai);
+  if (!req || !sub) return;
+
+  var statuses = ['Đã duyệt', 'Đã nộp', 'Nộp trễ', 'Cần bổ sung'];
+  var statusOpts = statuses.map(function (st) {
+    return '<option value="' + esc(st) + '" ' + (sub.TrangThaiNop === st ? 'selected' : '') + '>' + esc(st) + '</option>';
+  }).join('');
+
+  var bodyHtml =
+    '<div class="space-y-3 text-xs">' +
+      '<div class="rounded-xl bg-stone-50 border border-stone-200 p-3 space-y-1">' +
+        '<div class="font-extrabold text-slate-900">' + esc(req.TieuDe) + '</div>' +
+        '<div>Tiểu trại: <b class="text-red-700">' + esc(sub.MaTrai + ' – ' + (sub.TenTrai || sub.MaTrai)) + '</b> • Người nộp: <b>' + esc(sub.NguoiNop || '—') + '</b> (' + esc(sub.ThoiGianNop || '') + ')</div>' +
+        (sub.GhiChu ? ('<div class="pt-1 text-slate-700 whitespace-pre-line"><b>Ghi chú của trại:</b> ' + esc(sub.GhiChu) + '</div>') : '') +
+        (sub.LinkFile ? ('<div class="pt-1"><a href="' + esc(sub.LinkFile) + '" target="_blank" rel="noopener noreferrer" class="font-extrabold text-blue-700 underline">📎 Mở tệp báo cáo đã nộp (' + esc(sub.TenFile || 'Tệp đính kèm') + ') ↗</a></div>') : '') +
+      '</div>' +
+      '<div>' +
+        '<label class="block font-extrabold text-slate-800 mb-1">Trạng thái thẩm định báo cáo</label>' +
+        '<select id="selRepReviewStatus" class="w-full px-3 py-2 rounded-xl border border-stone-300 bg-white font-extrabold text-slate-900">' + statusOpts + '</select>' +
+      '</div>' +
+      '<div>' +
+        '<label class="block font-extrabold text-slate-800 mb-1">Nhận xét / Phản hồi của Ban Tổ chức gửi Tiểu trại</label>' +
+        '<textarea id="inpRepReviewComment" rows="3" placeholder="VD: Hồ sơ đầy đủ, thống nhất phương án; hoặc đề nghị bổ sung sơ đồ bố trí bình chữa cháy..." class="w-full px-3.5 py-2 rounded-xl border border-stone-300 focus:border-red-600 focus:outline-none">' + esc(sub.NhanXetBTC || '') + '</textarea>' +
+      '</div>' +
+    '</div>';
+
+  var footerHtml =
+    '<button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-stone-200 hover:bg-stone-300 text-slate-800 text-xs font-bold">Đóng</button>' +
+    '<button type="button" id="btnSaveRepReview" onclick="saveReviewCampReportModal(\'' + esc(maYeuCau) + '\', \'' + esc(maTrai) + '\')" class="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-extrabold shadow">✔ Lưu kết quả duyệt</button>';
+
+  openModal('Duyệt & Nhận xét Báo cáo – ' + maTrai, bodyHtml, footerHtml, 'max-w-lg');
+}
+window.openReviewCampReportModal = openReviewCampReportModal;
+
+function saveReviewCampReportModal(maYeuCau, maTrai) {
+  if (!canManageReportRequests()) return;
+  var nextSt = String((document.getElementById('selRepReviewStatus') || {}).value || 'Đã duyệt').trim();
+  var comment = String((document.getElementById('inpRepReviewComment') || {}).value || '').trim();
+
+  if (isGasRuntime()) {
+    var btn = document.getElementById('btnSaveRepReview');
+    if (btn) { btn.disabled = true; btn.innerText = 'Đang lưu...'; }
+    callGasWithRetry('reviewCampReportGas', [JSON.stringify({
+      MaYeuCau: maYeuCau,
+      MaTrai: maTrai,
+      TrangThaiNop: nextSt,
+      NhanXetBTC: comment,
+      _userCtx: buildClientUserContext()
+    })], function (res) {
+      if (btn) btn.disabled = false;
+      if (!res || !res.success) {
+        if (btn) btn.innerText = '✔ Lưu kết quả duyệt';
+        showToast((res && res.message) || 'Không lưu được nhận xét!', 'error');
+        return;
+      }
+      if (res.db) applyLoadedGasDb({ db: res.db });
+      closeModal();
+      renderCurrentAndGlobal();
+      showToast(res.message || '✓ Đã lưu nhận xét & trạng thái báo cáo!');
+    }, function (err) {
+      if (btn) { btn.disabled = false; btn.innerText = '✔ Lưu kết quả duyệt'; }
+      showToast('Lỗi máy chủ: ' + (err && err.message ? err.message : err), 'error');
+    }, 0);
+    return;
+  }
+
+  var sub = findCampSubmissionForRequest(maYeuCau, maTrai);
+  if (sub) {
+    sub.TrangThaiNop = nextSt;
+    sub.NhanXetBTC = comment;
+    persistDb();
+  }
+  closeModal();
+  renderCurrentAndGlobal();
+  showToast('✓ Đã lưu nhận xét & trạng thái báo cáo!');
+}
+window.saveReviewCampReportModal = saveReviewCampReportModal;
+
+// --- XUẤT EXCEL TỔNG HỢP TIẾN ĐỘ NỘP BÁO CÁO ---
+function exportReportsSummaryExcel() {
+  if (!canAccessReportsModule()) return;
+  if (typeof XLSX === 'undefined') {
+    showToast('Thư viện xuất Excel đang tải, vui lòng thử lại sau giây lát!', 'error');
+    return;
+  }
+  var isManager = canManageReportRequests();
+  var myCamps = getReportSubmittableCamps();
+  var campMap = {};
+  (DB.camps || []).forEach(function (c) { campMap[c.MaTrai] = c; });
+
+  var reqs = (DB.reportRequests || []).filter(function (req) {
+    return isManager || isReportRequestApplicableToCamps(req, myCamps);
+  });
+  if (!reqs.length) {
+    showToast('Chưa có dữ liệu yêu cầu nộp báo cáo để xuất Excel!', 'info');
+    return;
+  }
+
+  var summaryRows = reqs.map(function (req, idx) {
+    var targets = parseReportTargetCamps(req.PhamViTrai);
+    var checkCamps = isManager ? targets : targets.filter(function (c) { return myCamps.indexOf(c) !== -1; });
+    var doneCnt = 0;
+    checkCamps.forEach(function (mc) {
+      if (findCampSubmissionForRequest(req.MaYeuCau, mc)) doneCnt++;
+    });
+    return {
+      'STT': idx + 1,
+      'Mã yêu cầu': req.MaYeuCau,
+      'Tiêu đề yêu cầu báo cáo': req.TieuDe,
+      'Hạn nộp': formatReportDeadlineDisplay(req.HanNop),
+      'Trạng thái': req.TrangThai || 'Đang mở',
+      'Phạm vi Tiểu trại': req.PhamViTrai || 'ALL',
+      'Đã nộp': doneCnt,
+      'Cần nộp': checkCamps.length,
+      'Còn thiếu': Math.max(0, checkCamps.length - doneCnt),
+      'Link biểu mẫu BTC': req.LinkFileMau || '',
+      'Người tạo': req.NguoiTao || '',
+      'Thời gian tạo': req.ThoiGianTao || ''
+    };
+  });
+
+  var detailRows = [];
+  var stt = 1;
+  reqs.forEach(function (req) {
+    var targets = parseReportTargetCamps(req.PhamViTrai);
+    var checkCamps = isManager ? targets : targets.filter(function (c) { return myCamps.indexOf(c) !== -1; });
+    checkCamps.forEach(function (mc) {
+      var cObj = campMap[mc] || { TenTrai: mc };
+      var sub = findCampSubmissionForRequest(req.MaYeuCau, mc);
+      detailRows.push({
+        'STT': stt++,
+        'Mã yêu cầu': req.MaYeuCau,
+        'Tiêu đề báo cáo': req.TieuDe,
+        'Hạn nộp': formatReportDeadlineDisplay(req.HanNop),
+        'Mã trại': mc,
+        'Tên Tiểu trại': cObj.TenTrai || mc,
+        'Trạng thái nộp': sub ? (sub.TrangThaiNop || 'Đã nộp') : 'Chưa nộp',
+        'Ghi chú báo cáo': sub ? (sub.GhiChu || '') : '',
+        'Tên tệp đính kèm': sub ? (sub.TenFile || '') : '',
+        'Link tệp trên Google Drive': sub ? (sub.LinkFile || '') : '',
+        'Dung lượng (KB)': sub ? (sub.DungLuongKB || '') : '',
+        'Người nộp': sub ? (sub.NguoiNop || '') : '',
+        'Vai trò người nộp': sub ? (sub.VaiTroNguoiNop || '') : '',
+        'Thời gian nộp': sub ? (sub.ThoiGianNop || '') : '',
+        'Nhận xét từ BTC': sub ? (sub.NhanXetBTC || '') : ''
+      });
+    });
+  });
+
+  var wb = XLSX.utils.book_new();
+  var ws1 = XLSX.utils.json_to_sheet(summaryRows);
+  var ws2 = XLSX.utils.json_to_sheet(detailRows);
+  XLSX.utils.book_append_sheet(wb, ws1, 'TongHopDotBaoCao');
+  XLSX.utils.book_append_sheet(wb, ws2, 'ChiTietBaiNop');
+  XLSX.writeFile(wb, 'BaoCao_HoiTraiXuan2027_' + (isManager ? '15TieuTrai' : (myCamps.join('_') || 'TieuTrai')) + '.xlsx');
+  showToast('✓ Đã xuất file Excel tổng hợp tình hình nộp báo cáo!');
+}
+window.exportReportsSummaryExcel = exportReportsSummaryExcel;
+
 if (document.readyState === 'loading') {
   document.addEventListener('DOMContentLoaded', bootApp);
 } else {

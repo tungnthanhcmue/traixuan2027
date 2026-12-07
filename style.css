@@ -294,13 +294,18 @@ button, a, select, input, textarea, label, [onclick] {
 }
 
 
-/* Thẻ Trại Xuân 2027 & Khung tải Ảnh chân dung (V6.5) */
-.camp-id-badge-card {
-  background:
-    radial-gradient(circle at 90% 12%, rgba(251, 191, 36, 0.20) 0%, transparent 42%),
-    linear-gradient(165deg, #ffffff 0%, #fff9f2 65%, #fef2f2 100%);
-  border: 1.5px solid #f2d3b1;
-  box-shadow: 0 12px 28px -10px rgba(136, 19, 19, 0.18);
+/* Khung tải Ảnh chân dung & Tệp đính kèm Báo cáo (V6.7) */
+.report-file-dropzone {
+  border: 2px dashed #f59e0b;
+  background: linear-gradient(180deg, #fffdf7 0%, #fff7ed 100%);
+  transition: border-color 0.16s ease, background-color 0.16s ease, transform 0.12s ease;
+}
+.report-file-dropzone:hover {
+  border-color: #b91c1c;
+  background: #fef2f2;
+}
+.report-file-dropzone:active {
+  transform: scale(0.995);
 }
 .portrait-dropzone {
   border: 2px dashed #fca5a5;
