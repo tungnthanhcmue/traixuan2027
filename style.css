@@ -1,0 +1,345 @@
+/* ==========================================================================
+ * HỘI TRẠI XUÂN ĐINH MÙI 2027 – KÝ TÚC XÁ TRƯỜNG ĐH SƯ PHẠM TP.HCM (HCMUE)
+ * File: style.css (Giao diện chuẩn Mobile-First & Desktop cho GitHub / Cloudflare Pages)
+ * ========================================================================== */
+
+:root {
+  --tet-crimson: #881313;
+  --tet-red: #dc2626;
+  --tet-gold: #f59e0b;
+  --tet-cream: #fffaf2;
+}
+* { box-sizing: border-box; }
+body {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  background:
+    radial-gradient(circle at 8% 12%, rgba(254, 240, 138, 0.42) 0%, transparent 34%),
+    radial-gradient(circle at 92% 10%, rgba(251, 207, 232, 0.42) 0%, transparent 34%),
+    linear-gradient(180deg, #fff9f0 0%, #fdf5ea 50%, #f8efe2 100%);
+  color: #1e293b;
+  margin: 0;
+  min-height: 100vh;
+  min-height: 100dvh;
+  overflow-x: hidden;
+  -webkit-text-size-adjust: 100%;
+}
+button, a, select, input, textarea, label, [onclick] {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.overflow-x-auto, .overflow-y-auto {
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
+}
+::-webkit-scrollbar { width: 7px; height: 7px; }
+::-webkit-scrollbar-track { background: #f5ebe0; }
+::-webkit-scrollbar-thumb { background: #d6bfa9; border-radius: 999px; }
+::-webkit-scrollbar-thumb:hover { background: #b49377; }
+
+.tet-gradient {
+  background:
+    radial-gradient(circle at 15% 20%, rgba(251, 191, 36, 0.18) 0%, transparent 40%),
+    radial-gradient(circle at 88% 80%, rgba(244, 114, 182, 0.16) 0%, transparent 40%),
+    linear-gradient(125deg, #6b0f12 0%, #991b1b 45%, #c81e1e 82%, #b91c1c 100%);
+}
+.tet-login-backdrop {
+  background:
+    radial-gradient(circle at 12% 18%, rgba(253, 224, 71, 0.26) 0%, transparent 38%),
+    radial-gradient(circle at 88% 16%, rgba(249, 168, 212, 0.28) 0%, transparent 38%),
+    radial-gradient(circle at 50% 95%, rgba(251, 191, 36, 0.22) 0%, transparent 45%),
+    linear-gradient(135deg, #5c0a0e 0%, #8b1318 48%, #6d0f15 100%);
+}
+.gold-gradient {
+  background: linear-gradient(135deg, #fbbf24 0%, #f59e0b 55%, #d97706 100%);
+}
+.glass-card {
+  background: rgba(255, 255, 255, 0.96);
+  border: 1px solid #f0dfc8;
+  box-shadow: 0 8px 28px -8px rgba(136, 19, 19, 0.09);
+}
+.nav-item-btn {
+  transition: all 0.16s ease;
+}
+.nav-item-btn.active {
+  background: linear-gradient(135deg, #991b1b 0%, #dc2626 100%);
+  color: #ffffff;
+  box-shadow: 0 6px 16px -3px rgba(185, 28, 28, 0.38);
+}
+.nav-item-btn:not(.active):hover {
+  background: #fff1f2;
+  color: #b91c1c;
+}
+.subtab-btn.active {
+  background: linear-gradient(135deg, #991b1b 0%, #b91c1c 100%);
+  color: #fff;
+  border-color: #991b1b;
+}
+.camp-booth {
+  transition: transform 0.18s ease, box-shadow 0.18s ease;
+}
+.camp-booth:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 12px 24px -6px rgba(153, 27, 27, 0.18);
+}
+.otp-box {
+  letter-spacing: 0.6rem;
+  font-variant-numeric: tabular-nums;
+}
+@keyframes pulseGlow {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.45); }
+  50% { box-shadow: 0 0 0 8px rgba(245, 158, 11, 0); }
+}
+.live-pulse { animation: pulseGlow 2s infinite; }
+
+@keyframes swayLantern {
+  0%, 100% { transform: rotate(-3deg); }
+  50% { transform: rotate(3deg); }
+}
+.lantern-sway {
+  transform-origin: top center;
+  animation: swayLantern 4.2s ease-in-out infinite;
+}
+@keyframes petalFloat {
+  0% { transform: translateY(-10vh) translateX(0) rotate(0deg); opacity: 0; }
+  15% { opacity: 0.82; }
+  85% { opacity: 0.72; }
+  100% { transform: translateY(105vh) translateX(35px) rotate(320deg); opacity: 0; }
+}
+.spring-petal {
+  position: fixed;
+  top: -24px;
+  pointer-events: none;
+  z-index: 40;
+  animation: petalFloat linear infinite;
+}
+
+/* =====================================================================
+   TỐI ƯU HIỆU NĂNG 60FPS & TRẢI NGHIỆM MƯỢT TRÊN THIẾT BỊ DI ĐỘNG (V6.4)
+   ===================================================================== */
+.safe-top-header {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+.safe-bottom-bar {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+.safe-bottom-modal {
+  padding-bottom: calc(0.75rem + env(safe-area-inset-bottom, 0px));
+}
+.mobile-chip-scroll {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.mobile-chip-scroll::-webkit-scrollbar {
+  display: none;
+}
+.mob-nav-btn {
+  transition: color 0.15s ease, transform 0.12s ease;
+}
+.mob-nav-btn:active {
+  transform: scale(0.95);
+}
+.mob-nav-btn.active {
+  color: #b91c1c;
+  font-weight: 800;
+}
+.mob-nav-btn.active .mob-nav-pill {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spring-petal, .lantern-sway, .live-pulse {
+    animation: none !important;
+  }
+}
+
+@media (max-width: 767px) {
+  /* Ngăn iOS Safari / Zalo WebView tự động phóng to lệch khung khi chạm vào ô nhập */
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not(#gateOtpInput),
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+  /* Giảm tải GPU trên điện thoại tầm trung khi cuộn danh sách dài */
+  .spring-petal {
+    display: none !important;
+    animation: none !important;
+  }
+  .lantern-sway {
+    animation: none !important;
+  }
+  .glass-card {
+    background: #ffffff;
+    box-shadow: 0 3px 12px -4px rgba(136, 19, 19, 0.08);
+  }
+  .camp-booth:hover {
+    transform: none;
+  }
+  /* Thu gọn cột ghim trái trên bảng ma trận ngang để chừa không gian cuộn dữ liệu */
+  th.sticky.left-0, td.sticky.left-0 {
+    max-width: 132px;
+  }
+  #nd30LivePreview {
+    font-size: 11pt !important;
+    padding: 14px !important;
+  }
+  #nd30LivePreview table {
+    display: block;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+}
+
+/* Chế độ Thẻ Di Động thông minh cho các bảng tác nghiệp trên điện thoại (< 640px) */
+@media (max-width: 639px) {
+  body:not(.force-mobile-table) table.mobile-card-table,
+  body:not(.force-mobile-table) table.mobile-card-table tbody {
+    display: block;
+    width: 100%;
+  }
+  body:not(.force-mobile-table) table.mobile-card-table thead {
+    display: none;
+  }
+  body:not(.force-mobile-table) table.mobile-card-table tbody.divide-y > :not([hidden]) ~ :not([hidden]) {
+    border-top-width: 1px;
+  }
+  body:not(.force-mobile-table) table.mobile-card-table tbody tr {
+    display: block;
+    background: linear-gradient(180deg, #ffffff 0%, #fffdf9 100%);
+    border: 1px solid #ecdcc8;
+    border-left: 3.5px solid #dc2626;
+    border-radius: 16px;
+    padding: 11px 13px;
+    margin: 9px 10px;
+    box-shadow: 0 4px 14px -4px rgba(136, 19, 19, 0.08);
+  }
+  .mob-scroll-tabs {
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    overflow-x: auto !important;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    padding-bottom: 2px;
+  }
+  .mob-scroll-tabs::-webkit-scrollbar {
+    display: none;
+  }
+  .mob-scroll-tabs > * {
+    flex-shrink: 0 !important;
+    white-space: nowrap !important;
+  }
+  body:not(.force-mobile-table) table.mobile-card-table tbody td {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 5px 0 !important;
+    border-bottom: 1px dashed #f5f5f4;
+    text-align: right !important;
+    white-space: normal !important;
+  }
+  body:not(.force-mobile-table) table.mobile-card-table tbody td:last-child {
+    border-bottom: none;
+    padding-bottom: 2px !important;
+  }
+  body:not(.force-mobile-table) table.mobile-card-table tbody td[colspan] {
+    display: block;
+    text-align: center !important;
+    padding: 18px 8px !important;
+    border-bottom: none;
+  }
+  body:not(.force-mobile-table) table.mobile-card-table tbody td[data-label]::before {
+    content: attr(data-label);
+    font-weight: 700;
+    font-size: 11px;
+    color: #78716c;
+    text-align: left;
+    flex-shrink: 0;
+    max-width: 44%;
+  }
+  body:not(.force-mobile-table) table.mobile-card-table tbody td.mob-full-row {
+    display: block;
+    text-align: left !important;
+    padding-top: 7px !important;
+  }
+  body:not(.force-mobile-table) table.mobile-card-table tbody td.mob-full-row[data-label]::before {
+    display: block;
+    max-width: 100%;
+    margin-bottom: 5px;
+  }
+  body:not(.force-mobile-table) table.mobile-card-table tbody td.mob-att-actions {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+    padding-top: 8px !important;
+  }
+  body:not(.force-mobile-table) table.mobile-card-table tbody td.mob-att-actions::before {
+    display: none !important;
+  }
+  body:not(.force-mobile-table) table.mobile-card-table tbody td.mob-att-actions > button,
+  body:not(.force-mobile-table) table.mobile-card-table tbody td.mob-att-actions > span {
+    margin: 0 !important;
+    padding: 8px 6px !important;
+    font-size: 12px !important;
+    text-align: center;
+    justify-content: center;
+    border-radius: 10px;
+  }
+  body:not(.force-mobile-table) table.mobile-card-table tbody td.mob-actions-wrap {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 6px;
+    padding-top: 8px !important;
+  }
+}
+
+
+/* Thẻ Trại Xuân 2027 & Khung tải Ảnh chân dung (V6.5) */
+.camp-id-badge-card {
+  background:
+    radial-gradient(circle at 90% 12%, rgba(251, 191, 36, 0.20) 0%, transparent 42%),
+    linear-gradient(165deg, #ffffff 0%, #fff9f2 65%, #fef2f2 100%);
+  border: 1.5px solid #f2d3b1;
+  box-shadow: 0 12px 28px -10px rgba(136, 19, 19, 0.18);
+}
+.portrait-dropzone {
+  border: 2px dashed #fca5a5;
+  background: linear-gradient(180deg, #fffafa 0%, #fff7ed 100%);
+  transition: border-color 0.16s ease, background-color 0.16s ease, transform 0.12s ease;
+}
+.portrait-dropzone:hover {
+  border-color: #dc2626;
+  background: #fff1f2;
+}
+.portrait-dropzone:active {
+  transform: scale(0.99);
+}
+
+/* Chuẩn In ấn Nghị định 30/2020/NĐ-CP khổ A4 */
+#printMount { display: none; }
+@media print {
+  @page { size: A4 portrait; margin: 20mm 15mm 20mm 30mm; }
+  body { background: #ffffff !important; color: #000000 !important; }
+  #appShell, #gateLoginScreen, #springDecorOverlay, #modalBackdrop, #drawerMailBackdrop, #toastHost, #mobileBottomNav { display: none !important; }
+  #printMount {
+    display: block !important;
+    font-family: "Times New Roman", Times, serif !important;
+    font-size: 13pt !important;
+    line-height: 1.35 !important;
+    color: #000 !important;
+  }
+  #printMount table { width: 100%; border-collapse: collapse; margin-top: 8px; }
+  #printMount .nd30-tbl th, #printMount .nd30-tbl td {
+    border: 1px solid #000;
+    padding: 5px 6px;
+    font-size: 11pt;
+  }
+  #printMount .nd30-tbl th {
+    background: #f1f5f9 !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+    text-align: center;
+    font-weight: bold;
+  }
+  .no-break { page-break-inside: avoid; }
+}

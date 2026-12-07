@@ -1,0 +1,2508 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover">
+  <meta name="theme-color" content="#881313">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>Hội trại Xuân Đinh Mùi 2027 – Ký túc xá Trường Đại học Sư phạm TP.HCM</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
+  <meta name="description" content="Cổng thông tin quản lý, đăng ký tiểu trại, đăng ký size áo - thẻ trại và điểm toàn đoàn Hội trại Xuân Đinh Mùi 2027 – Ký túc xá Trường Đại học Sư phạm TP.HCM.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Hội trại Xuân Đinh Mùi 2027 – Ký túc xá Trường ĐH Sư phạm TP.HCM">
+  <meta property="og:description" content="Hệ thống đăng ký tham gia, chọn size áo - thẻ trại và điều hành Hội trại truyền thống Sinh viên Ký túc xá HCMUE.">
+  <meta name="format-detection" content="telephone=no">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body class="antialiased selection:bg-red-100 selection:text-red-900">
+
+
+<div id="springDecorOverlay" class="pointer-events-none fixed inset-0 z-40 overflow-hidden">
+  
+  <svg class="hidden sm:block fixed top-0 left-0 w-40 md:w-52 h-auto opacity-95 drop-shadow-md" viewBox="0 0 220 170" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <path d="M-10 18 C45 28, 88 55, 148 48 M52 33 C78 68, 102 95, 136 112 M22 25 C34 62, 26 98, 42 128" stroke="#5c2d16" stroke-width="4.5" stroke-linecap="round"/>
+    
+    <g class="lantern-sway">
+      <line x1="88" y1="50" x2="88" y2="74" stroke="#fbbf24" stroke-width="2"/>
+      <ellipse cx="88" cy="88" rx="14" ry="16" fill="#dc2626" stroke="#fde047" stroke-width="2"/>
+      <rect x="82" y="70" width="12" height="4" rx="1.5" fill="#fbbf24"/>
+      <rect x="82" y="102" width="12" height="4" rx="1.5" fill="#fbbf24"/>
+      <line x1="88" y1="106" x2="88" y2="122" stroke="#f59e0b" stroke-width="2.5"/>
+    </g>
+    
+    <g transform="translate(145,46)">
+      <circle cx="0" cy="-11" r="7.5" fill="#facc15"/><circle cx="10.5" cy="-3.5" r="7.5" fill="#fde047"/>
+      <circle cx="6.5" cy="9" r="7.5" fill="#eab308"/><circle cx="-6.5" cy="9" r="7.5" fill="#facc15"/>
+      <circle cx="-10.5" cy="-3.5" r="7.5" fill="#fde047"/><circle cx="0" cy="0" r="4.5" fill="#d97706"/>
+    </g>
+    <g transform="translate(55,34) scale(0.92)">
+      <circle cx="0" cy="-11" r="7.5" fill="#fde047"/><circle cx="10.5" cy="-3.5" r="7.5" fill="#facc15"/>
+      <circle cx="6.5" cy="9" r="7.5" fill="#fde047"/><circle cx="-6.5" cy="9" r="7.5" fill="#eab308"/>
+      <circle cx="-10.5" cy="-3.5" r="7.5" fill="#facc15"/><circle cx="0" cy="0" r="4.5" fill="#b45309"/>
+    </g>
+    <g transform="translate(132,110) scale(0.8)">
+      <circle cx="0" cy="-11" r="7.5" fill="#facc15"/><circle cx="10.5" cy="-3.5" r="7.5" fill="#fde047"/>
+      <circle cx="6.5" cy="9" r="7.5" fill="#facc15"/><circle cx="-6.5" cy="9" r="7.5" fill="#eab308"/>
+      <circle cx="-10.5" cy="-3.5" r="7.5" fill="#fde047"/><circle cx="0" cy="0" r="4.5" fill="#d97706"/>
+    </g>
+    <g transform="translate(38,108) scale(0.72)">
+      <circle cx="0" cy="-11" r="7.5" fill="#fde047"/><circle cx="10.5" cy="-3.5" r="7.5" fill="#facc15"/>
+      <circle cx="6.5" cy="9" r="7.5" fill="#fde047"/><circle cx="-6.5" cy="9" r="7.5" fill="#eab308"/>
+      <circle cx="-10.5" cy="-3.5" r="7.5" fill="#facc15"/><circle cx="0" cy="0" r="4.5" fill="#b45309"/>
+    </g>
+    <circle cx="166" cy="44" r="4" fill="#a3e635"/><circle cx="112" cy="42" r="4.5" fill="#fde047"/>
+  </svg>
+
+  
+  <svg class="hidden sm:block fixed top-0 right-0 w-40 md:w-52 h-auto opacity-95 drop-shadow-md" viewBox="0 0 220 170" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <path d="M230 16 C175 28, 132 54, 72 46 M168 32 C142 68, 118 94, 84 112 M196 24 C184 60, 192 96, 178 126" stroke="#4a2525" stroke-width="4.5" stroke-linecap="round"/>
+    
+    <g class="lantern-sway" style="animation-delay: -1.8s;">
+      <line x1="134" y1="48" x2="134" y2="72" stroke="#fbbf24" stroke-width="2"/>
+      <ellipse cx="134" cy="86" rx="14" ry="16" fill="#e11d48" stroke="#fde047" stroke-width="2"/>
+      <rect x="128" y="68" width="12" height="4" rx="1.5" fill="#fbbf24"/>
+      <rect x="128" y="100" width="12" height="4" rx="1.5" fill="#fbbf24"/>
+      <line x1="134" y1="104" x2="134" y2="120" stroke="#f59e0b" stroke-width="2.5"/>
+    </g>
+    
+    <g transform="translate(74,45)">
+      <circle cx="0" cy="-11" r="7.5" fill="#f472b6"/><circle cx="10.5" cy="-3.5" r="7.5" fill="#fbcfe8"/>
+      <circle cx="6.5" cy="9" r="7.5" fill="#f9a8d4"/><circle cx="-6.5" cy="9" r="7.5" fill="#f472b6"/>
+      <circle cx="-10.5" cy="-3.5" r="7.5" fill="#fbcfe8"/><circle cx="0" cy="0" r="4.5" fill="#be185d"/>
+    </g>
+    <g transform="translate(164,34) scale(0.9)">
+      <circle cx="0" cy="-11" r="7.5" fill="#fbcfe8"/><circle cx="10.5" cy="-3.5" r="7.5" fill="#f472b6"/>
+      <circle cx="6.5" cy="9" r="7.5" fill="#fbcfe8"/><circle cx="-6.5" cy="9" r="7.5" fill="#ec4899"/>
+      <circle cx="-10.5" cy="-3.5" r="7.5" fill="#f9a8d4"/><circle cx="0" cy="0" r="4.5" fill="#9d174d"/>
+    </g>
+    <g transform="translate(88,108) scale(0.78)">
+      <circle cx="0" cy="-11" r="7.5" fill="#f9a8d4"/><circle cx="10.5" cy="-3.5" r="7.5" fill="#f472b6"/>
+      <circle cx="6.5" cy="9" r="7.5" fill="#fbcfe8"/><circle cx="-6.5" cy="9" r="7.5" fill="#f472b6"/>
+      <circle cx="-10.5" cy="-3.5" r="7.5" fill="#fbcfe8"/><circle cx="0" cy="0" r="4.5" fill="#be185d"/>
+    </g>
+    <circle cx="54" cy="43" r="4" fill="#fda4af"/><circle cx="108" cy="40" r="4.5" fill="#f9a8d4"/>
+  </svg>
+
+  
+  <span class="spring-petal" style="left:7%; animation-duration:13s; animation-delay:0s; font-size:14px;">🌼</span>
+  <span class="spring-petal" style="left:23%; animation-duration:16s; animation-delay:4s; font-size:13px;">🌸</span>
+  <span class="spring-petal" style="left:54%; animation-duration:15s; animation-delay:2s; font-size:14px;">🌼</span>
+  <span class="spring-petal" style="left:78%; animation-duration:14s; animation-delay:6s; font-size:13px;">🌸</span>
+  <span class="spring-petal" style="left:91%; animation-duration:17s; animation-delay:1.5s; font-size:14px;">🌼</span>
+</div>
+
+
+<div id="gateLoginScreen" class="tet-login-backdrop min-h-[100dvh] flex items-center justify-center p-2.5 sm:p-5 relative">
+  <div class="w-full max-w-lg bg-white/95 backdrop-blur-md rounded-[28px] shadow-2xl border-2 border-amber-300/70 overflow-hidden relative z-10">
+    
+    <div class="relative h-40 sm:h-52 overflow-hidden border-b-4 border-amber-400">
+      <img id="gateBannerImg" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="Xuân Đinh Mùi 2027" class="w-full h-full object-cover">
+      <div class="absolute inset-0 bg-gradient-to-t from-red-950/95 via-red-950/55 to-red-950/25 flex flex-col items-center justify-end px-5 pb-4 text-center text-white">
+        <span id="uiLoginBadge" class="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-amber-400/25 border border-amber-300/60 text-[11px] font-extrabold uppercase tracking-wider text-amber-200 backdrop-blur-xs">
+          KÝ TÚC XÁ TRƯỜNG ĐẠI HỌC SƯ PHẠM TP.HCM
+        </span>
+        <h1 id="uiLoginTitle" class="text-xl sm:text-2xl font-black tracking-tight text-white drop-shadow mt-1.5">HỘI TRẠI XUÂN ĐINH MÙI 2027</h1>
+        <p id="uiLoginSubtitle" class="text-xs text-amber-100/95 mt-0.5 max-w-md leading-snug">Mừng Đảng quang vinh – Mừng Xuân Đinh Mùi • Cổng đăng ký & điều hành hội trại</p>
+      </div>
+    </div>
+
+    <div class="p-5 sm:p-6 space-y-4 text-xs bg-gradient-to-b from-amber-50/40 via-white to-red-50/20">
+      <div class="grid grid-cols-2 gap-1.5 bg-stone-100 p-1.5 rounded-2xl font-bold border border-stone-200/80">
+        <button type="button" id="gateTabStd" onclick="switchGateTab('student')" class="py-2.5 rounded-xl bg-red-700 text-white shadow-xs transition">🌸 Sinh viên</button>
+        <button type="button" id="gateTabStaff" onclick="switchGateTab('staff')" class="py-2.5 rounded-xl text-stone-600 hover:text-red-700 transition">🌼 Ban Tổ chức / Điều hành</button>
+      </div>
+
+      <div id="gateAlertBox" class="hidden p-3 rounded-xl font-semibold leading-relaxed"></div>
+
+      
+      <div id="gatePaneStd" class="space-y-3.5">
+        <form id="gateStepEmail" onsubmit="event.preventDefault(); gateRequestOtp(false);" class="space-y-3">
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">Địa chỉ Gmail sinh viên</label>
+            <input type="text" inputmode="email" id="gateStudentEmail" autocomplete="email" placeholder="Nhập địa chỉ Gmail đã đăng ký với KTX..." class="w-full border border-stone-300 rounded-xl px-3.5 py-2.5 text-xs font-semibold bg-white focus:outline-none focus:border-red-600">
+            <p class="text-[11px] text-stone-500 mt-1.5 leading-relaxed">Phải đăng nhập bằng Gmail của bạn đã đăng ký với KTX. Hệ thống tự động đối chiếu để xác định hồ sơ sinh viên và gửi mã OTP 6 chữ số về hộp thư cho bạn đăng nhập.</p>
+          </div>
+          <button type="button" id="btnGateSendOtp" onclick="gateRequestOtp(false)" class="w-full py-2.5 rounded-xl tet-gradient hover:opacity-95 text-white font-extrabold shadow-md transition disabled:opacity-60 disabled:cursor-wait">Gửi mã xác thực OTP về Gmail</button>
+        </form>
+
+        <form id="gateStepOtp" onsubmit="event.preventDefault(); gateVerifyOtp();" class="hidden p-4 rounded-2xl bg-amber-50 border border-amber-300 space-y-3">
+          <div class="flex items-center justify-between gap-2 flex-wrap text-xs">
+            <span class="text-amber-950 font-semibold">Mã OTP đã gửi tới: <b id="gateOtpTargetLbl" class="text-red-700"></b></span>
+            <div class="flex items-center gap-2.5">
+              <button type="button" onclick="gateRequestOtp(true)" class="text-red-700 font-extrabold hover:underline">Gửi lại mã mới</button>
+              <button type="button" onclick="gateBackToEmail()" class="text-blue-700 font-bold hover:underline">Đổi Gmail</button>
+            </div>
+          </div>
+          <input type="text" maxlength="8" inputmode="numeric" autocomplete="one-time-code" id="gateOtpInput" oninput="this.value = this.value.replace(/[^0-9]/g, '').slice(0, 6)" placeholder="000000" class="w-full border-2 border-red-400 rounded-xl py-2.5 text-center text-2xl font-black text-red-800 otp-box bg-white focus:outline-none">
+          <button type="button" id="btnGateVerifyOtp" onclick="gateVerifyOtp()" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold shadow-sm disabled:opacity-60 disabled:cursor-wait">Xác nhận OTP &amp; Đăng nhập</button>
+        </form>
+      </div>
+
+      
+      <form id="gatePaneStaff" onsubmit="event.preventDefault(); gateStaffLogin();" class="hidden space-y-3">
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">Tên đăng nhập (Username)</label>
+          <input type="text" id="gateStaffUser" autocomplete="username" placeholder="Nhập username (VD: admin, thuongtruc, tt01...)" class="w-full border border-stone-300 rounded-xl px-3.5 py-2.5 font-semibold bg-white focus:outline-none focus:border-red-600">
+        </div>
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">Mật khẩu</label>
+          <input type="password" id="gateStaffPass" autocomplete="current-password" placeholder="Nhập mật khẩu..." class="w-full border border-stone-300 rounded-xl px-3.5 py-2.5 font-semibold bg-white focus:outline-none focus:border-red-600">
+        </div>
+        <button type="button" id="btnGateStaffLogin" onclick="gateStaffLogin()" class="w-full py-2.5 rounded-xl tet-gradient hover:opacity-95 text-white font-extrabold shadow-md transition disabled:opacity-60 disabled:cursor-wait">Đăng nhập Quản trị / Điều hành</button>
+      </form>
+
+      
+      <div id="gatePreviewShortcut" class="pt-3 border-t border-stone-200 space-y-2">
+        <div class="text-[11px] font-bold text-stone-500 text-center">Trải nghiệm nhanh trên bản xem trước (tự ẩn trên link chạy thật):</div>
+        <div class="grid grid-cols-3 gap-1.5">
+          <button type="button" onclick="quickSwitchRole('admin')" class="py-1.5 px-2 rounded-xl bg-amber-50 hover:bg-red-50 text-red-800 font-bold border border-amber-200">Vào Admin</button>
+          <button type="button" onclick="quickSwitchRole('sv_nam')" class="py-1.5 px-2 rounded-xl bg-stone-100 hover:bg-blue-50 text-blue-800 font-bold border border-stone-200">SV Nam</button>
+          <button type="button" onclick="quickSwitchRole('trai_truong')" class="py-1.5 px-2 rounded-xl bg-stone-100 hover:bg-amber-50 text-amber-900 font-bold border border-stone-200">Trại trưởng</button>
+        </div>
+      </div>
+
+      <div class="pt-1 text-center space-y-0.5">
+        <div id="uiLoginFooter" class="text-[11px] font-semibold text-red-900/80">351A Đường Lạc Long Quân, Phường Hòa Bình, TP.HCM</div>
+        <div id="gateRuntimeInfo" class="text-[11px] text-stone-400">Đang kiểm tra kết nối hệ thống...</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+<div id="appShell" class="hidden min-h-screen flex-col relative z-10">
+
+  
+  <header class="tet-gradient safe-top-header text-white border-b-4 border-amber-400 sticky top-0 z-30 shadow-lg">
+    <div class="max-w-[1600px] mx-auto px-2.5 sm:px-5 py-2 sm:py-2.5 flex items-center justify-between gap-1.5 sm:gap-2 flex-nowrap sm:flex-wrap">
+      <div class="flex items-center gap-2 min-w-0 flex-1 sm:flex-initial">
+        <button type="button" id="btnMobileMenu" onclick="toggleMobileSidebar()" class="lg:hidden w-9 h-9 flex items-center justify-center rounded-xl bg-white/15 active:bg-white/25 text-white shrink-0" title="Mở danh mục">
+          <i data-lucide="menu" class="w-5 h-5"></i>
+        </button>
+        <div class="hidden sm:flex w-10 h-10 rounded-xl bg-amber-400/25 border border-amber-300/60 items-center justify-center text-amber-300 shrink-0 shadow-inner">
+          <span class="text-lg leading-none" title="Xuân Đinh Mùi 2027">🌼</span>
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2 min-w-0">
+            <h1 id="uiHeaderTitle" class="text-[13px] sm:text-base font-extrabold tracking-tight leading-tight text-amber-50 truncate">HỘI TRẠI XUÂN ĐINH MÙI 2027</h1>
+            <span id="uiHeaderTimeBadge" class="hidden md:inline-flex items-center gap-1 text-[11px] font-extrabold px-2.5 py-0.5 rounded-full bg-amber-400 text-red-950 shadow-xs shrink-0">
+              19g00 30/12 – 00g30 01/01/2027
+            </span>
+          </div>
+          <p id="uiHeaderSubtitle" class="hidden sm:block text-[11px] sm:text-xs text-amber-200/95 mt-0.5 font-medium truncate">Ký túc xá Trường Đại học Sư phạm TP.HCM (HCMUE)</p>
+        </div>
+      </div>
+
+      
+      <div class="flex items-center gap-1 sm:gap-2 shrink-0">
+        <div id="demoRoleHeaderWrap" class="hidden xl:flex items-center bg-black/20 border border-white/20 rounded-xl px-2.5 py-1 text-xs gap-1.5">
+          <i data-lucide="user-cog" class="w-3.5 h-3.5 text-amber-300"></i>
+          <span class="text-amber-100/90">Vai trò:</span>
+          <select id="selQuickRole" onchange="quickSwitchRole(this.value)" class="bg-transparent text-white font-semibold focus:outline-none cursor-pointer">
+            <option value="admin" class="text-slate-900">Admin (Toàn quyền)</option>
+            <option value="thuong_truc_btc" class="text-slate-900">Thường trực BTC</option>
+            <option value="thanh_vien_btc" class="text-slate-900">Thành viên BTC (TT01)</option>
+            <option value="trai_truong" class="text-slate-900">Trại trưởng (TT01)</option>
+            <option value="trai_pho" class="text-slate-900">Trại phó (TT01)</option>
+            <option value="ctv" class="text-slate-900">Cộng tác viên</option>
+            <option value="sv_nam" class="text-slate-900">Trại sinh Nam (SV mẫu)</option>
+            <option value="sv_nu" class="text-slate-900">Trại sinh Nữ (SV mẫu)</option>
+          </select>
+        </div>
+
+        <button type="button" id="btnHeaderMailQuota" onclick="refreshLiveMailQuota(false)" class="hidden inline-flex items-center gap-1 px-2 sm:px-2.5 py-1.5 min-h-[36px] rounded-xl bg-amber-400/20 hover:bg-amber-400/30 border border-amber-300/50 text-amber-100 text-[11px] sm:text-xs font-extrabold transition" title="Hạn mức gửi Gmail còn lại hôm nay (Bấm để cập nhật ngay)">
+          <i data-lucide="gauge" class="w-3.5 h-3.5 text-amber-300 shrink-0"></i>
+          <span class="hidden xl:inline">Hạn mức Mail:</span>
+          <span id="lblHeaderMailQuotaNum" data-mail-quota-num="1" class="px-1.5 py-0.5 rounded-md bg-emerald-500 text-slate-950 text-[10px] font-black tabular-nums">--</span>
+        </button>
+
+        <button type="button" id="btnTopMailDrawer" onclick="openMailDrawer()" class="relative inline-flex items-center gap-1.5 px-2 sm:px-2.5 py-1.5 min-h-[36px] rounded-xl bg-white/15 hover:bg-white/25 text-xs font-semibold transition" title="Nhật ký Email OTP & Xác nhận">
+          <i data-lucide="mail" class="w-4 h-4 text-amber-300"></i>
+          <span class="hidden md:inline">Hộp thư</span>
+          <span id="badgeMailCount" class="px-1.5 py-0.2 rounded-full bg-amber-400 text-red-950 text-[10px] font-extrabold">0</span>
+        </button>
+
+        <button type="button" id="btnTopSyncDsdk" onclick="triggerSyncDsdkCampList()" class="hidden inline-flex items-center justify-center gap-1.5 px-2 sm:px-3 py-1.5 min-h-[36px] rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-extrabold shadow-xs transition" title="Tự động đồng bộ từ sheet DSDK (Cột G..V dấu X) -> Data trại đã đăng ký (bù thông tin thiếu từ DataSinhVien, ghi TT01..TT15 vào Cột I) -> Trại sinh">
+          <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+          <span class="hidden md:inline">Đồng bộ DS trại</span>
+        </button>
+
+        <button type="button" onclick="triggerSyncData(false)" class="inline-flex items-center justify-center gap-1.5 px-2 sm:px-2.5 py-1.5 min-h-[36px] rounded-xl bg-white/15 hover:bg-white/25 text-xs font-semibold transition" title="Lưu & Đồng bộ dữ liệu ngay">
+          <i data-lucide="refresh-cw" class="w-4 h-4 sm:w-3.5 sm:h-3.5 text-emerald-300"></i>
+          <span id="lblSyncCountdown" class="hidden sm:inline tabular-nums">05:00</span>
+        </button>
+
+        <button type="button" onclick="openAuthModal()" class="inline-flex items-center gap-1.5 sm:gap-2 px-2 sm:px-3 py-1.5 min-h-[36px] rounded-xl bg-white text-red-800 hover:bg-amber-50 text-xs font-bold shadow-sm transition" title="Đổi tài khoản">
+          <i data-lucide="shield-check" class="w-4 h-4 text-red-700 shrink-0"></i>
+          <span id="lblActiveUser" class="hidden md:inline max-w-[140px] truncate">Quản trị hệ thống</span>
+          <span class="text-[10px] px-1.5 py-0.5 rounded bg-red-100 text-red-800 font-extrabold" id="lblActiveRoleBadge">Admin</span>
+        </button>
+        <button type="button" onclick="doLogoutApp()" class="inline-flex items-center justify-center gap-1 px-2.5 py-1.5 min-h-[36px] rounded-xl bg-amber-400 hover:bg-amber-300 text-red-950 text-xs font-extrabold shadow-xs transition" title="Đăng xuất">
+          <i data-lucide="log-out" class="w-4 h-4 sm:w-3.5 sm:h-3.5"></i>
+          <span class="hidden sm:inline">Thoát</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  
+  <div class="flex-1 max-w-[1600px] w-full mx-auto flex relative">
+
+    
+    <div id="mobileSidebarOverlay" onclick="toggleMobileSidebar(false)" class="fixed inset-0 bg-slate-950/55 z-40 hidden lg:hidden"></div>
+
+    
+    <aside id="mainSidebar" class="fixed lg:sticky top-0 lg:top-[60px] left-0 z-50 lg:z-20 w-[84vw] max-w-[300px] lg:w-64 h-[100dvh] lg:h-[calc(100vh-60px)] bg-white lg:bg-gradient-to-b lg:from-white/95 lg:via-amber-50/30 lg:to-rose-50/20 border-r border-amber-200/80 p-3 pb-24 lg:pb-3 flex flex-col justify-between overflow-y-auto shadow-2xl lg:shadow-none transition-transform duration-200 ease-out -translate-x-full lg:translate-x-0 shrink-0">
+      <div>
+        <div class="lg:hidden mb-3 pb-3 border-b border-amber-200/80 space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="w-8 h-8 rounded-xl tet-gradient text-amber-300 flex items-center justify-center shrink-0 shadow-xs">🌼</span>
+              <div class="min-w-0">
+                <div id="lblDrawerUser" class="text-xs font-extrabold text-slate-900 truncate">Quản trị hệ thống</div>
+                <div id="lblDrawerRole" class="text-[10px] font-bold text-red-700 truncate">Danh mục điều hướng</div>
+              </div>
+            </div>
+            <button type="button" onclick="toggleMobileSidebar(false)" class="w-8 h-8 rounded-xl bg-stone-100 active:bg-stone-200 text-slate-700 flex items-center justify-center shrink-0" title="Đóng danh mục">
+              <i data-lucide="x" class="w-4 h-4"></i>
+            </button>
+          </div>
+          <div class="sm:hidden flex items-center justify-between gap-2 bg-amber-50/90 border border-amber-200 rounded-xl px-2.5 py-1.5 text-[11px]">
+            <span class="font-bold text-amber-950">Hiển thị bảng ĐT:</span>
+            <button type="button" id="btnToggleMobTableMode" onclick="toggleMobileTableMode()" class="px-2.5 py-1 rounded-lg bg-white border border-amber-300 text-red-800 font-extrabold shadow-2xs">📱 Dạng thẻ gọn</button>
+          </div>
+          <div id="mobDrawerQuotaWrap" class="hidden flex items-center justify-between gap-2 bg-blue-50/90 border border-blue-200 rounded-xl px-2.5 py-1.5 text-[11px]">
+            <span class="font-bold text-blue-950">📧 Hạn mức Mail: <b data-mail-quota-text="1" class="text-blue-800">--</b></span>
+            <button type="button" onclick="refreshLiveMailQuota(false)" class="px-2 py-0.5 rounded-lg bg-white border border-blue-300 text-blue-800 font-extrabold">🔄 Cập nhật</button>
+          </div>
+        </div>
+        <nav id="sidebarNav" class="space-y-1">
+          <button type="button" data-tab="dashboard" onclick="switchTab('dashboard')" class="nav-item-btn active w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold text-slate-700">
+            <span class="flex items-center gap-2.5"><i data-lucide="layout-dashboard" class="w-4 h-4"></i> Tổng quan</span>
+          </button>
+          <button type="button" data-tab="portal" id="navBtnPortal" onclick="switchTab('portal')" class="nav-item-btn w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold text-slate-700">
+            <span class="flex items-center gap-2.5"><i data-lucide="user-plus" class="w-4 h-4"></i> Đăng ký trại</span>
+          </button>
+          <button type="button" data-tab="shirtreg" id="navBtnShirtReg" onclick="switchTab('shirtreg')" class="nav-item-btn w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold text-slate-700">
+            <span class="flex items-center gap-2.5 text-left"><i data-lucide="id-card" class="w-4 h-4 shrink-0"></i> <span>Đăng ký size áo - Thẻ trại</span></span>
+            <span id="navBadgeShirtReg" class="text-[10px] px-1.5 py-0.5 rounded-full bg-red-100 text-red-800 font-extrabold shrink-0">Mới</span>
+          </button>
+          <button type="button" data-tab="camps" onclick="switchTab('camps')" class="nav-item-btn w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold text-slate-700">
+            <span class="flex items-center gap-2.5"><i data-lucide="tent" class="w-4 h-4"></i> Tiểu trại</span>
+            <span id="navBadgeCampsCount" class="text-[10px] px-1.5 py-0.5 rounded-full bg-amber-100 text-red-800 font-extrabold">15</span>
+          </button>
+          <button type="button" data-tab="schedule" onclick="switchTab('schedule')" class="nav-item-btn w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold text-slate-700">
+            <span class="flex items-center gap-2.5"><i data-lucide="calendar-clock" class="w-4 h-4"></i> Chương trình</span>
+            <span id="navBadgeSchedule" class="text-[10px] px-1.5 py-0.5 rounded-full bg-blue-50 text-blue-700 font-bold">0/19</span>
+          </button>
+          <button type="button" data-tab="shirts" id="navBtnCampSpecs" onclick="switchTab('shirts')" class="nav-item-btn w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold text-slate-700">
+            <span class="flex items-center gap-2.5"><i data-lucide="sliders-horizontal" class="w-4 h-4"></i> Thông số trại</span>
+          </button>
+          <button type="button" data-tab="checkin" id="navBtnCheckin" onclick="switchTab('checkin')" class="nav-item-btn w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold text-slate-700">
+            <span class="flex items-center gap-2.5"><i data-lucide="clipboard-check" class="w-4 h-4"></i> Điểm danh</span>
+            <span id="navBadgeCheckinCount" class="text-[10px] px-1.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold">9 đợt</span>
+          </button>
+          <button type="button" data-tab="scoring" id="navBtnScoringRewards" onclick="switchTab('scoring')" class="nav-item-btn w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold text-slate-700">
+            <span class="flex items-center gap-2.5"><i data-lucide="trophy" class="w-4 h-4"></i> Điểm toàn đoàn</span>
+          </button>
+          <button type="button" data-tab="students" id="navBtnStudents" onclick="switchTab('students')" class="nav-item-btn w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold text-slate-700">
+            <span class="flex items-center gap-2.5"><i data-lucide="users" class="w-4 h-4"></i> Trại sinh</span>
+          </button>
+          <button type="button" data-tab="budget" id="navBtnBudget" onclick="switchTab('budget')" class="nav-item-btn w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold text-slate-700">
+            <span class="flex items-center gap-2.5"><i data-lucide="briefcase" class="w-4 h-4"></i> Ban tổ chức</span>
+          </button>
+
+          <div id="navMailSectionWrap" class="pt-2 mt-2 border-t border-amber-200/80 space-y-1">
+            <div class="px-3 py-1 text-[10px] font-extrabold uppercase tracking-wider text-red-800/80 flex items-center gap-1.5">
+              <i data-lucide="mail" class="w-3 h-3"></i> Thông báo Email
+            </div>
+            <button type="button" data-tab="mailshirt" id="navBtnMailShirt" onclick="switchTab('mailshirt')" class="nav-item-btn w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold text-slate-700">
+              <span class="flex items-center gap-2.5 text-left"><i data-lucide="shirt" class="w-4 h-4 text-rose-700 shrink-0"></i> <span>Mail Size áo - Thẻ trại</span></span>
+              <span id="navBadgeMailShirt" class="text-[10px] px-1.5 py-0.5 rounded-full bg-rose-100 text-rose-800 font-extrabold shrink-0">0</span>
+            </button>
+            <button type="button" data-tab="mailwhole" id="navBtnMailWholeMeeting" onclick="switchTab('mailwhole')" class="nav-item-btn w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold text-slate-700">
+              <span class="flex items-center gap-2.5"><i data-lucide="megaphone" class="w-4 h-4 text-red-700"></i> Họp toàn trại</span>
+              <span class="text-[10px] px-1.5 py-0.5 rounded-full bg-red-100 text-red-800 font-bold">BTC</span>
+            </button>
+            <button type="button" data-tab="mailsub" id="navBtnMailSubMeeting" onclick="switchTab('mailsub')" class="nav-item-btn w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold text-slate-700">
+              <span class="flex items-center gap-2.5"><i data-lucide="users-round" class="w-4 h-4 text-teal-700"></i> Họp tiểu trại</span>
+              <span id="navBadgeMailSubScope" class="text-[10px] px-1.5 py-0.5 rounded-full bg-teal-100 text-teal-800 font-bold">15 trại</span>
+            </button>
+          </div>
+
+          <button type="button" data-tab="admin" id="navBtnAdmin" onclick="switchTab('admin')" class="nav-item-btn w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold text-slate-700">
+            <span class="flex items-center gap-2.5"><i data-lucide="settings" class="w-4 h-4"></i> Cài đặt</span>
+          </button>
+        </nav>
+      </div>
+
+      
+      <div id="demoRoleSidebarWrap" class="mt-4 pt-3 border-t border-stone-200 xl:hidden">
+        <label class="block text-[11px] font-bold text-stone-500 mb-1">Chuyển nhanh vai trò kiểm thử:</label>
+        <select id="selQuickRoleMobile" onchange="quickSwitchRole(this.value)" class="w-full text-xs border border-stone-300 rounded-lg px-2 py-1.5 font-semibold bg-stone-50">
+          <option value="admin">Admin (Toàn quyền)</option>
+          <option value="thuong_truc_btc">Thường trực BTC</option>
+          <option value="thanh_vien_btc">Thành viên BTC (TT01)</option>
+          <option value="trai_truong">Trại trưởng TT01</option>
+          <option value="trai_pho">Trại phó TT01</option>
+          <option value="ctv">Cộng tác viên</option>
+          <option value="sv_nam">Trại sinh Nam (SV mẫu)</option>
+          <option value="sv_nu">Trại sinh Nữ (SV mẫu)</option>
+        </select>
+      </div>
+    </aside>
+
+    
+    <main class="flex-1 min-w-0 p-2.5 sm:p-5 lg:p-6 pb-24 lg:pb-6 space-y-4 sm:space-y-5">
+
+      
+      <div id="scopeBanner" class="hidden glass-card rounded-2xl p-3.5 border-l-4 border-l-amber-500 bg-amber-50/70 flex items-center justify-between gap-3 flex-wrap text-xs">
+        <div class="flex items-center gap-2 text-amber-950">
+          <i data-lucide="shield-alert" class="w-4 h-4 text-amber-600 shrink-0"></i>
+          <span id="scopeBannerText"></span>
+        </div>
+        <button type="button" id="btnScopeSwitchAdmin" onclick="quickSwitchRole('admin')" class="px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-semibold text-xs">Chuyển sang Admin để xem cả 15 trại</button>
+      </div>
+
+      
+      <section id="pane-dashboard" class="tab-pane space-y-5">
+        
+        <div class="relative rounded-2xl sm:rounded-3xl overflow-hidden shadow-xl border-2 border-amber-300/80">
+          <img id="mainHeroImage" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="Hội trại Xuân Đinh Mùi 2027 KTX HCMUE" class="absolute inset-0 w-full h-full object-cover">
+          <div class="relative z-10 min-h-[228px] sm:min-h-[272px] md:min-h-[304px] bg-gradient-to-b sm:bg-gradient-to-r from-red-950/90 via-red-950/75 to-red-950/55 sm:to-red-950/35 flex flex-col justify-between gap-3.5 p-3.5 sm:p-6 md:p-7 text-white">
+            <div class="flex items-start justify-between gap-3 flex-wrap">
+              <span class="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-amber-400/25 border border-amber-300/60 text-amber-200 text-xs font-extrabold backdrop-blur-sm">
+                <span>🌼</span> <span id="uiHeroBadgeText">SINH VIÊN & CỰU SINH VIÊN KÝ TÚC XÁ MỪNG XUÂN ĐINH MÙI 2027</span> <span>🌸</span>
+              </span>
+              <div class="flex items-center gap-2 flex-wrap">
+                <button type="button" id="btnHeroCustomizeShortcut" onclick="switchTab('admin')" class="hidden items-center gap-1.5 px-3 py-1.5 rounded-xl bg-black/40 hover:bg-black/60 border border-amber-300/50 text-amber-200 text-xs font-bold backdrop-blur-sm transition">
+                  <i data-lucide="image" class="w-3.5 h-3.5"></i> Đổi ảnh & Giao diện
+                </button>
+                <button type="button" onclick="celebrateTop1()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-red-950 text-xs font-extrabold shadow transition">
+                  <i data-lucide="party-popper" class="w-4 h-4"></i> Vinh danh Toàn đoàn
+                </button>
+                <button type="button" id="btnHeroPortalShortcut" onclick="switchTab('portal')" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 border border-white/30 text-white text-xs font-semibold backdrop-blur-sm transition">
+                  <i data-lucide="user-plus" class="w-4 h-4"></i> Đăng ký trại
+                </button>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-end">
+              <div class="lg:col-span-7 space-y-1.5">
+                <h2 class="text-xl sm:text-2xl md:text-3xl font-extrabold tracking-tight text-white drop-shadow" id="heroTitle">HỘI TRẠI XUÂN ĐINH MÙI – NĂM 2027</h2>
+                <p class="text-xs sm:text-sm text-amber-50/95 line-clamp-2 sm:line-clamp-3 leading-relaxed" id="heroDesc"></p>
+                <div class="flex items-center gap-4 flex-wrap text-xs text-amber-200/95 pt-1 font-medium">
+                  <span class="inline-flex items-center gap-1"><i data-lucide="calendar" class="w-3.5 h-3.5"></i> 19g00 30/12/2026 – 00g30 01/01/2027</span>
+                  <span class="inline-flex items-center gap-1"><i data-lucide="map-pin" class="w-3.5 h-3.5"></i> 351A Lạc Long Quân, P. Hòa Bình, TP.HCM</span>
+                </div>
+              </div>
+              
+              <div class="lg:col-span-5 flex lg:justify-end">
+                <div class="bg-black/40 backdrop-blur-md border border-amber-300/30 rounded-2xl px-4 py-2.5 text-center">
+                  <div class="text-[11px] uppercase tracking-wider text-amber-300 font-bold mb-1" id="lblCountdownTarget">Đếm ngược Khai hội (20g00 • 30/12/2026)</div>
+                  <div class="grid grid-cols-4 gap-2 text-white">
+                    <div class="bg-white/10 rounded-xl px-2.5 py-1"><div id="cdDays" class="text-lg sm:text-xl font-extrabold tabular-nums">28</div><div class="text-[10px] text-amber-100">Ngày</div></div>
+                    <div class="bg-white/10 rounded-xl px-2.5 py-1"><div id="cdHours" class="text-lg sm:text-xl font-extrabold tabular-nums">02</div><div class="text-[10px] text-amber-100">Giờ</div></div>
+                    <div class="bg-white/10 rounded-xl px-2.5 py-1"><div id="cdMins" class="text-lg sm:text-xl font-extrabold tabular-nums">50</div><div class="text-[10px] text-amber-100">Phút</div></div>
+                    <div class="bg-white/10 rounded-xl px-2.5 py-1"><div id="cdSecs" class="text-lg sm:text-xl font-extrabold tabular-nums text-amber-300">00</div><div class="text-[10px] text-amber-100">Giây</div></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        
+        <div id="dashKpiGrid" class="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-2.5 sm:gap-3.5">
+          <div id="dashKpiCardStudents" class="glass-card rounded-2xl p-3 sm:p-4">
+            <div class="flex items-center justify-between text-[11px] sm:text-xs text-stone-500 font-semibold gap-1">
+              <span class="truncate">Trại sinh ĐK</span>
+              <span class="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-red-50 text-red-700 flex items-center justify-center shrink-0"><i data-lucide="users" class="w-4 h-4"></i></span>
+            </div>
+            <div class="text-lg sm:text-2xl font-extrabold text-red-700 mt-1" id="kpiTotalStudents">0 / 560</div>
+            <div class="text-[10.5px] sm:text-[11px] text-stone-500 mt-0.5 truncate" id="kpiGenderSplit">Nam: 0 • Nữ: 0</div>
+          </div>
+
+          <div id="dashKpiCardSchedule" class="glass-card rounded-2xl p-3 sm:p-4">
+            <div class="flex items-center justify-between text-[11px] sm:text-xs text-stone-500 font-semibold gap-1">
+              <span class="truncate">Lịch trình</span>
+              <span class="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-blue-50 text-blue-700 flex items-center justify-center shrink-0"><i data-lucide="clock" class="w-4 h-4"></i></span>
+            </div>
+            <div class="text-lg sm:text-2xl font-extrabold text-blue-700 mt-1" id="kpiScheduleDone">0 / 19</div>
+            <div class="text-[10.5px] sm:text-[11px] text-stone-500 mt-0.5 truncate" id="kpiScheduleLive">Đang diễn ra: 0 mốc</div>
+          </div>
+
+          <div id="dashKpiCardBtcTask" class="glass-card rounded-2xl p-3 sm:p-4">
+            <div class="flex items-center justify-between text-[11px] sm:text-xs text-stone-500 font-semibold gap-1">
+              <span class="truncate">Chuẩn bị BTC</span>
+              <span class="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center shrink-0"><i data-lucide="check-circle-2" class="w-4 h-4"></i></span>
+            </div>
+            <div class="text-lg sm:text-2xl font-extrabold text-emerald-700 mt-1" id="kpiTaskAvg">0%</div>
+            <div class="text-[10.5px] sm:text-[11px] text-stone-500 mt-0.5 truncate">Trung bình 7 tiểu ban</div>
+          </div>
+
+          <div id="dashKpiCardTop1" class="glass-card rounded-2xl p-3 sm:p-4">
+            <div class="flex items-center justify-between text-[11px] sm:text-xs text-stone-500 font-semibold gap-1">
+              <span class="truncate">Nhất Toàn đoàn</span>
+              <span class="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0"><i data-lucide="crown" class="w-4 h-4"></i></span>
+            </div>
+            <div class="text-base sm:text-lg font-extrabold text-amber-700 mt-1 truncate" id="kpiTopCamp">Tiểu trại 01</div>
+            <div class="text-[10.5px] sm:text-[11px] text-stone-500 mt-0.5 truncate" id="kpiTopScore">Tổng điểm: 0 đ</div>
+          </div>
+
+          <div id="dashKpiCardShirts" class="glass-card rounded-2xl p-3 sm:p-4">
+            <div class="flex items-center justify-between text-[11px] sm:text-xs text-stone-500 font-semibold gap-1">
+              <span class="truncate">Kéo co &amp; Áo</span>
+              <span class="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-purple-50 text-purple-700 flex items-center justify-center shrink-0"><i data-lucide="shirt" class="w-4 h-4"></i></span>
+            </div>
+            <div class="text-lg sm:text-2xl font-extrabold text-purple-700 mt-1" id="kpiShirtsCount">0 áo</div>
+            <div class="text-[10.5px] sm:text-[11px] text-stone-500 mt-0.5 truncate" id="kpiKeoCoReady">Kéo co đạt chuẩn: 0/15</div>
+          </div>
+
+          <div id="dashKpiCardSafety" class="glass-card rounded-2xl p-3 sm:p-4">
+            <div class="flex items-center justify-between text-[11px] sm:text-xs text-stone-500 font-semibold gap-1">
+              <span class="truncate">Điểm danh</span>
+              <span class="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-teal-50 text-teal-700 flex items-center justify-center shrink-0"><i data-lucide="clipboard-check" class="w-4 h-4"></i></span>
+            </div>
+            <div class="text-lg sm:text-2xl font-extrabold text-teal-700 mt-1" id="kpiSafetyOk">0 đợt</div>
+            <div class="text-[10.5px] sm:text-[11px] text-stone-500 mt-0.5 truncate" id="kpiCheckinRate">Hoạt động BTC &amp; Trại</div>
+          </div>
+        </div>
+
+        
+        <div id="podiumContainer" class="grid grid-cols-1 md:grid-cols-3 gap-3.5"></div>
+
+        
+        <div id="dashChartsSection" class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+          <div class="lg:col-span-7 glass-card rounded-2xl p-4">
+            <div class="flex items-center justify-between mb-3 flex-wrap gap-2">
+              <div>
+                <h3 class="text-sm font-bold text-slate-800">Biểu đồ Cơ cấu Điểm Giải Toàn đoàn (15 Tiểu trại)</h3>
+                <p class="text-xs text-stone-500">Tổng hợp từ Điểm Quá trình + Tập huấn + Truyền thông + 15 Môn Hội trại</p>
+              </div>
+              <button type="button" id="btnDashGoScoring" onclick="switchTab('scoring')" class="text-xs font-semibold text-red-700 hover:underline">Vào bảng chấm điểm →</button>
+            </div>
+            <div class="relative h-72 w-full">
+              <canvas id="chartScores"></canvas>
+            </div>
+          </div>
+
+          <div class="lg:col-span-5 glass-card rounded-2xl p-4">
+            <div class="flex items-center justify-between mb-3 flex-wrap gap-2">
+              <div>
+                <h3 class="text-sm font-bold text-slate-800">Phân bổ Quân số Nam / Nữ theo Tiểu trại</h3>
+                <p class="text-xs text-stone-500">Đối chiếu số lượng đăng ký thực tế theo giới tính</p>
+              </div>
+              <button type="button" id="btnDashGoCamps" onclick="switchTab('camps')" class="text-xs font-semibold text-red-700 hover:underline">Chi tiết 15 trại →</button>
+            </div>
+            <div class="relative h-72 w-full">
+              <canvas id="chartGender"></canvas>
+            </div>
+          </div>
+        </div>
+
+        
+        <div id="dashFullRankTableCard" class="glass-card rounded-2xl overflow-hidden">
+          <div class="p-4 border-b border-stone-200 flex items-center justify-between gap-3 flex-wrap">
+            <div>
+              <h3 class="text-sm sm:text-base font-extrabold text-red-900 flex items-center gap-2">
+                <i data-lucide="medal" class="w-5 h-5 text-amber-500"></i> BẢNG XẾP HẠNG GIẢI TOÀN ĐOÀN (15 TIỂU TRẠI)
+              </h3>
+              <p class="text-xs text-stone-500 mt-0.5">Tự động xử lý đồng hạng khi hai tiểu trại bằng tổng điểm</p>
+            </div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <input type="text" id="inpSearchRank" oninput="debouncedUiSearch('rank', renderDashboard)" placeholder="Tìm tiểu trại, trại trưởng..." class="w-full sm:w-56 text-xs border border-stone-300 rounded-xl px-3 py-1.5 focus:outline-none focus:border-red-600">
+              <button type="button" id="btnDashExportExcel" onclick="exportToanDoanExcel()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold">
+                <i data-lucide="file-spreadsheet" class="w-4 h-4"></i> Xuất Excel Toàn đoàn
+              </button>
+            </div>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-xs text-left">
+              <thead class="bg-stone-100/90 text-stone-600 uppercase font-bold border-b border-stone-200">
+                <tr>
+                  <th class="py-3 px-3 text-center">Hạng</th>
+                  <th class="py-3 px-3">Tiểu trại</th>
+                  <th class="py-3 px-3">Trại trưởng & Màu áo</th>
+                  <th class="py-3 px-3 text-center">Quân số</th>
+                  <th class="py-3 px-3 text-center">Quá trình</th>
+                  <th class="py-3 px-3 text-center">Tập huấn</th>
+                  <th class="py-3 px-3 text-center">Truyền thông</th>
+                  <th class="py-3 px-3 text-center">15 Môn Hội trại</th>
+                  <th class="py-3 px-3 text-center">TỔNG ĐIỂM</th>
+                </tr>
+              </thead>
+              <tbody id="tbodyDashboardRank" class="divide-y divide-stone-100"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      
+      <section id="pane-portal" class="tab-pane hidden space-y-5">
+        
+        <div id="portalAdminNotice" class="glass-card rounded-2xl p-4 bg-gradient-to-r from-amber-50 to-red-50 border border-amber-200 flex items-center justify-between gap-3 flex-wrap">
+          <div class="text-xs text-amber-950 space-y-0.5">
+            <div class="font-bold text-sm flex items-center gap-1.5"><i data-lucide="sparkles" class="w-4 h-4 text-red-700"></i> Chế độ Trải nghiệm Cổng Trại sinh Đăng ký Tiểu trại</div>
+            <p>Bạn đang đăng nhập bằng tài khoản Quản trị/BTC. Hãy chọn một sinh viên mẫu hoặc xác thực OTP Gmail để trải nghiệm quy trình chọn Tiểu trại và <b>Đăng ký size áo - Thẻ trại</b>!</p>
+          </div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <button type="button" onclick="quickSwitchRole('sv_nam')" class="px-3 py-1.5 rounded-xl bg-red-700 hover:bg-red-800 text-white text-xs font-bold">Thử vai Trại sinh Nam</button>
+            <button type="button" onclick="quickSwitchRole('sv_nu')" class="px-3 py-1.5 rounded-xl bg-pink-700 hover:bg-pink-800 text-white text-xs font-bold">Thử vai Trại sinh Nữ</button>
+            <button type="button" onclick="openAuthModal('student')" class="px-3 py-1.5 rounded-xl bg-white border border-red-300 text-red-800 text-xs font-bold">Xác thực Gmail OTP</button>
+          </div>
+        </div>
+
+        
+        <div id="portalStudentWorkspace" class="max-w-4xl mx-auto w-full">
+          <div class="glass-card rounded-2xl p-5 flex flex-col justify-between space-y-4">
+            <div>
+              <div class="flex items-center justify-between gap-2 flex-wrap mb-3">
+                <h3 class="text-sm sm:text-base font-extrabold text-red-900 flex items-center gap-2">
+                  <i data-lucide="user-check" class="w-5 h-5 text-emerald-600"></i> HỒ SƠ TRẠI SINH XÁC THỰC EMAIL
+                </h3>
+                <span id="portalStatePill" class="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800">Cổng đăng ký đang MỞ</span>
+              </div>
+              <div id="portalProfileGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs bg-stone-50 p-3.5 rounded-xl border border-stone-200"></div>
+            </div>
+
+            <div id="portalMyRegBox" class="p-4 rounded-2xl border border-stone-200 bg-white space-y-3"></div>
+          </div>
+        </div>
+
+        
+        <div id="portalChooseCampBar" class="flex items-center justify-between gap-3 flex-wrap glass-card rounded-2xl p-3.5">
+          <div class="text-xs sm:text-sm font-bold text-slate-800 flex items-center gap-2">
+            <i data-lucide="compass" class="w-4 h-4 text-red-700"></i> BƯỚC 1: CHỌN TIỂU TRẠI THAM GIA (PHÂN BIỆT CHỈ TIÊU NAM / NỮ)
+          </div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <button type="button" onclick="switchTab('shirtreg')" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-red-900 text-xs font-extrabold border border-amber-300">
+              <i data-lucide="id-card" class="w-3.5 h-3.5"></i> Bước 2: Sang mục Đăng ký size áo - Thẻ trại →
+            </button>
+            <select id="fltPortalAvail" onchange="renderStudentPortal()" class="text-xs border border-stone-300 rounded-xl px-3 py-1.5 bg-white">
+              <option value="all">Tất cả 15 tiểu trại</option>
+              <option value="available">Chỉ hiện trại còn chỗ</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="portalCampGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3.5"></div>
+      </section>
+
+      
+      <section id="pane-shirtreg" class="tab-pane hidden space-y-4">
+        <div class="glass-card rounded-2xl p-3.5 sm:p-4 bg-gradient-to-r from-red-50 via-amber-50 to-white border border-red-200 flex items-center justify-between gap-3 flex-wrap">
+          <div class="space-y-1">
+            <h2 class="text-sm sm:text-base font-extrabold text-red-900 flex items-center gap-2">
+              <i data-lucide="id-card" class="w-5 h-5 text-red-700 shrink-0"></i>
+              <span>ĐĂNG KÝ SIZE ÁO - THẺ TRẠI (CHỌN SIZE ÁO &amp; GỬI ẢNH CHÂN DUNG)</span>
+            </h2>
+            <p class="text-xs text-slate-700 leading-relaxed">
+              <b>Hướng dẫn:</b> Tất cả Trại sinh thực hiện chọn <b>Size áo đồng phục</b> và tải lên <b>01 file Ảnh chân dung rõ mặt (3×4 / 4×6)</b> để Ban Tổ chức in <b>Thẻ Trại Xuân 2027</b>. Ảnh được tự động nén nhẹ trên trình duyệt và lưu trực tiếp lên thư mục Google Drive theo từng Tiểu trại.
+            </p>
+          </div>
+          <div id="shirtRegAdminPreviewBar" class="flex items-center gap-2 flex-wrap text-xs w-full sm:w-auto">
+            <span class="font-semibold text-stone-600">Chọn Trại sinh thao tác:</span>
+            <select id="selPreviewShirtCamper" onchange="onChangePreviewShirtCamper(this.value)" class="border border-red-300 rounded-xl px-2.5 py-1.5 bg-white font-bold text-slate-800 flex-1 sm:max-w-xs"></select>
+          </div>
+        </div>
+
+        
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+          <div class="lg:col-span-7 glass-card rounded-2xl p-4 sm:p-5 space-y-4">
+            <div class="flex items-center justify-between gap-2 flex-wrap border-b border-stone-200 pb-3">
+              <div class="text-sm font-extrabold text-slate-900 flex items-center gap-2">
+                <i data-lucide="check-circle-2" class="w-4 h-4 text-red-700"></i> PHIẾU ĐĂNG KÝ SIZE ÁO - THẺ TRẠI CÁ NHÂN
+              </div>
+              <span id="shirtRegDeadlinePill" class="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800">Đang mở ĐK Size áo - Thẻ trại</span>
+            </div>
+
+            <div id="shirtRegCamperInfoBox" class="p-3.5 rounded-2xl bg-stone-50 border border-stone-200 text-xs space-y-1.5"></div>
+
+            <div id="shirtRegFormInteractive" class="space-y-4">
+              <div class="p-3 rounded-2xl bg-amber-50/80 border border-amber-200 space-y-2">
+                <div class="text-xs font-extrabold text-red-900">1. Gợi ý tự động Size áo theo Chiều cao &amp; Cân nặng:</div>
+                <div class="grid grid-cols-2 sm:grid-cols-12 gap-2 items-center text-xs">
+                  <div class="col-span-1 sm:col-span-4">
+                    <input type="number" id="inpAutoHeightCm" oninput="autoSuggestShirtSizeByBody()" placeholder="Cao (cm) VD: 165" min="130" max="210" class="w-full border border-amber-300 rounded-xl px-3 py-2 sm:py-1.5 bg-white font-semibold">
+                  </div>
+                  <div class="col-span-1 sm:col-span-4">
+                    <input type="number" id="inpAutoWeightKg" oninput="autoSuggestShirtSizeByBody()" placeholder="Nặng (kg) VD: 55" min="30" max="130" class="w-full border border-amber-300 rounded-xl px-3 py-2 sm:py-1.5 bg-white font-semibold">
+                  </div>
+                  <label class="col-span-2 sm:col-span-4 inline-flex items-center gap-1.5 cursor-pointer font-semibold text-amber-950">
+                    <input type="checkbox" id="chkPreferLooseFit" onchange="autoSuggestShirtSizeByBody()" class="w-4 h-4 accent-red-700 rounded">
+                    <span>Thích mặc rộng thoải mái</span>
+                  </label>
+                </div>
+                <div id="lblAutoSizeSuggestResult" class="text-[11px] text-stone-600">Nhập chiều cao (cm) hoặc cân nặng (kg) để hệ thống gợi ý Size áo phù hợp.</div>
+              </div>
+
+              <div>
+                <label class="block text-xs font-extrabold text-red-900 mb-2">2. Chọn Size áo đồng phục của bạn (S, M, L, XL, XXL):</label>
+                <div id="shirtSizeCardsGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-2.5"></div>
+              </div>
+
+              <!-- MỤC MỚI: TẢI LÊN FILE ẢNH CHÂN DUNG LÀM THẺ TRẠI -->
+              <div id="portraitDropzoneCard" class="portrait-dropzone rounded-2xl p-3.5 sm:p-4 space-y-2.5">
+                <div class="flex items-center justify-between gap-2 flex-wrap">
+                  <label class="text-xs font-extrabold text-red-900 flex items-center gap-1.5">
+                    <i data-lucide="camera" class="w-4 h-4 text-red-700"></i>
+                    <span>3. Tải lên File Ảnh chân dung làm Thẻ trại (3×4 hoặc 4×6 rõ mặt):</span>
+                  </label>
+                  <span id="badgePortraitUploadState" class="text-[10.5px] px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 font-extrabold">Chưa có ảnh thẻ</span>
+                </div>
+                <input type="file" id="inpCamperPortraitFile" accept="image/*" onchange="handleCamperPortraitSelected(this)" class="hidden">
+                <div class="flex items-center gap-3 flex-wrap sm:flex-nowrap">
+                  <div id="portraitMiniThumbBox" onclick="document.getElementById('inpCamperPortraitFile').click()" class="w-20 h-24 rounded-xl border-2 border-red-200 bg-white overflow-hidden flex flex-col items-center justify-center shrink-0 cursor-pointer shadow-2xs">
+                    <i data-lucide="user-round" class="w-7 h-7 text-stone-300"></i>
+                    <span class="text-[9px] font-bold text-stone-400 mt-0.5">Ảnh 3×4</span>
+                  </div>
+                  <div class="flex-1 min-w-[180px] space-y-2 text-xs">
+                    <div id="lblPortraitHelperInfo" class="text-[11.5px] text-slate-600 leading-relaxed">
+                      Chọn ảnh chân dung chính diện, rõ khuôn mặt từ thư viện điện thoại hoặc máy tính (hệ thống tự động tối ưu kích thước nhẹ &lt; 100KB giúp tải cực nhanh trên 4G).
+                    </div>
+                    <div class="flex items-center gap-2 flex-wrap">
+                      <button type="button" onclick="document.getElementById('inpCamperPortraitFile').click()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-red-700 hover:bg-red-800 text-white text-xs font-extrabold shadow-xs">
+                        <i data-lucide="upload" class="w-3.5 h-3.5"></i> Chọn / Chụp ảnh chân dung
+                      </button>
+                      <button type="button" id="btnClearPendingPortrait" onclick="clearPendingPortraitSelection()" class="hidden inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-stone-200 hover:bg-stone-300 text-slate-700 text-xs font-bold">
+                        ✕ Bỏ ảnh vừa chọn
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end pt-1">
+                <div class="sm:col-span-7">
+                  <label class="block text-xs font-semibold text-stone-600 mb-1">Ghi chú thêm (nếu có)</label>
+                  <input type="text" id="inpShirtRegNote" placeholder="VD: Thích mặc form rộng thoải mái khi vận động..." class="w-full border border-stone-300 rounded-xl px-3 py-2 text-xs bg-white">
+                </div>
+                <div class="sm:col-span-5">
+                  <button type="button" id="btnSubmitMyShirtReg" onclick="submitMyShirtRegistration()" class="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-red-700 to-red-600 hover:from-red-800 hover:to-red-700 text-white text-xs font-extrabold shadow-md">
+                    Xác nhận Size áo &amp; Thẻ trại
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          
+          <div class="lg:col-span-5 glass-card rounded-2xl p-4 sm:p-5 bg-gradient-to-br from-amber-50/70 via-white to-red-50/40 border border-amber-200 flex flex-col justify-between space-y-3.5">
+            <!-- XEM TRƯỚC THẺ TRẠI TRỰC QUAN -->
+            <div class="space-y-2">
+              <div class="text-xs font-extrabold uppercase tracking-wider text-red-800 flex items-center justify-between gap-1.5">
+                <span class="flex items-center gap-1.5"><i data-lucide="id-card" class="w-4 h-4"></i> Xem trước Thẻ Trại Xuân 2027</span>
+                <span class="text-[10px] font-bold text-amber-800 bg-amber-100 px-2 py-0.5 rounded-full">Tự động cập nhật</span>
+              </div>
+              <div id="campIdCardPreview" class="camp-id-badge-card rounded-2xl overflow-hidden"></div>
+            </div>
+
+            <div class="space-y-2">
+              <div class="text-xs font-extrabold uppercase tracking-wider text-red-800 flex items-center gap-1.5">
+                <i data-lucide="ruler" class="w-4 h-4"></i> Bảng thông số Size áo Hội trại chuẩn
+              </div>
+              <div class="overflow-x-auto rounded-xl border-2 border-slate-800 bg-white shadow-xs">
+                <table class="w-full text-xs text-center">
+                  <thead class="bg-slate-900 text-white font-black uppercase tracking-wide">
+                    <tr>
+                      <th class="py-2 px-2.5 border-r border-slate-700">SIZE</th>
+                      <th class="py-2 px-2.5 border-r border-slate-700">CHIỀU CAO (CM)</th>
+                      <th class="py-2 px-2.5">CÂN NẶNG (KG)</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-stone-200 text-slate-900 font-bold">
+                    <tr class="hover:bg-amber-50/60"><td class="py-1.5 px-2.5 font-black text-red-700 border-r border-stone-200 text-sm">S</td><td class="py-1.5 px-2.5 border-r border-stone-200">150 - 160</td><td class="py-1.5 px-2.5">40 - 45</td></tr>
+                    <tr class="hover:bg-amber-50/60"><td class="py-1.5 px-2.5 font-black text-red-700 border-r border-stone-200 text-sm">M</td><td class="py-1.5 px-2.5 border-r border-stone-200">160 - 165</td><td class="py-1.5 px-2.5">45 - 55</td></tr>
+                    <tr class="hover:bg-amber-50/60"><td class="py-1.5 px-2.5 font-black text-red-700 border-r border-stone-200 text-sm">L</td><td class="py-1.5 px-2.5 border-r border-stone-200">165 - 170</td><td class="py-1.5 px-2.5">55 - 65</td></tr>
+                    <tr class="hover:bg-amber-50/60"><td class="py-1.5 px-2.5 font-black text-red-700 border-r border-stone-200 text-sm">XL</td><td class="py-1.5 px-2.5 border-r border-stone-200">165 - 170</td><td class="py-1.5 px-2.5">65 - 75</td></tr>
+                    <tr class="hover:bg-amber-50/60"><td class="py-1.5 px-2.5 font-black text-red-700 border-r border-stone-200 text-sm">XXL</td><td class="py-1.5 px-2.5 border-r border-stone-200">175 - 185</td><td class="py-1.5 px-2.5">75 - 85</td></tr>
+                  </tbody>
+                </table>
+                <div class="bg-slate-900 text-white text-[10px] font-bold uppercase leading-snug px-3 py-1.5 text-center tracking-tight">
+                  Bảng size tương đối theo phom áo đồng phục Hội trại.
+                </div>
+              </div>
+            </div>
+            <div id="shirtRegMyReceiptCard" class="p-3.5 rounded-2xl bg-white border border-stone-200 text-xs"></div>
+          </div>
+        </div>
+
+        
+        <div id="shirtRegManageSection" class="space-y-3.5">
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3 text-xs">
+            <div class="glass-card rounded-2xl p-3 sm:p-3.5 border-l-4 border-l-slate-700">
+              <div class="text-stone-500 font-bold uppercase text-[10.5px] sm:text-xs">TỔNG TRẠI SINH PHẠM VI</div>
+              <div class="text-lg sm:text-xl font-black text-slate-900 mt-0.5"><span id="kpiShirtTotalCampers">0</span> TS</div>
+              <div class="text-[10.5px] text-stone-500 mt-0.5">Cần ĐK Size áo &amp; Ảnh thẻ</div>
+            </div>
+            <div class="glass-card rounded-2xl p-3 sm:p-3.5 border-l-4 border-l-emerald-600">
+              <div class="text-stone-500 font-bold uppercase text-[10.5px] sm:text-xs">ĐÃ ĐĂNG KÝ SIZE ÁO</div>
+              <div class="text-lg sm:text-xl font-black text-emerald-700 mt-0.5"><span id="kpiShirtRegistered">0</span> TS</div>
+              <div class="text-[10.5px] text-stone-500 mt-0.5">Lưu trên <code>DangKySizeAo</code></div>
+            </div>
+            <div class="glass-card rounded-2xl p-3 sm:p-3.5 border-l-4 border-l-sky-600">
+              <div class="text-stone-500 font-bold uppercase text-[10.5px] sm:text-xs">ĐÃ TẢI ẢNH THẺ TRẠI</div>
+              <div class="text-lg sm:text-xl font-black text-sky-700 mt-0.5"><span id="kpiShirtPhotoUploaded">0</span> TS</div>
+              <div class="text-[10.5px] text-stone-500 mt-0.5">Đã có ảnh chân dung Drive</div>
+            </div>
+            <div class="glass-card rounded-2xl p-3 sm:p-3.5 border-l-4 border-l-amber-500 flex items-center justify-between gap-2">
+              <div>
+                <div class="text-stone-500 font-bold uppercase text-[10.5px] sm:text-xs">THIẾU SIZE / ẢNH THẺ</div>
+                <div class="text-lg sm:text-xl font-black text-red-700 mt-0.5"><span id="kpiShirtMissing">0</span> TS</div>
+                <div id="lblKpiShirtMissingDetail" class="text-[10.5px] text-stone-500 mt-0.5">Cần nhắc hoàn tất</div>
+              </div>
+              <button type="button" onclick="document.getElementById('fltShirtRegStatus').value='missing_any'; renderShirtRegModule();" class="px-2.5 py-1.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-950 font-bold shrink-0 text-[11px]">Lọc thiếu</button>
+            </div>
+          </div>
+
+          <div class="glass-card rounded-2xl overflow-hidden">
+            <div class="p-3.5 sm:p-4 border-b border-stone-200 flex items-center justify-between gap-2 flex-wrap text-xs">
+              <div class="flex items-center gap-2 flex-wrap w-full sm:w-auto">
+                <select id="fltShirtRegCamp" onchange="APP.expandFullTable.shirtreg=false; renderShirtRegModule()" class="font-semibold border border-stone-300 rounded-xl px-3 py-1.5 bg-white flex-1 sm:flex-initial"></select>
+                <select id="fltShirtRegStatus" onchange="APP.expandFullTable.shirtreg=false; renderShirtRegModule()" class="font-semibold border border-stone-300 rounded-xl px-3 py-1.5 bg-white flex-1 sm:flex-initial">
+                  <option value="all">Tất cả trạng thái Size &amp; Ảnh thẻ</option>
+                  <option value="missing_any">Thiếu Size áo hoặc Ảnh thẻ</option>
+                  <option value="missing">Chưa đăng ký Size áo</option>
+                  <option value="missing_photo">Chưa tải Ảnh chân dung</option>
+                  <option value="done_both">Đã đủ cả Size áo &amp; Ảnh thẻ</option>
+                  <option value="done">Đã đăng ký Size áo</option>
+                </select>
+                <select id="fltShirtRegSize" onchange="APP.expandFullTable.shirtreg=false; renderShirtRegModule()" class="border border-stone-300 rounded-xl px-3 py-1.5 bg-white"></select>
+                <input type="text" id="fltShirtRegQuery" oninput="APP.expandFullTable.shirtreg=false; debouncedUiSearch('shirtreg', renderShirtRegModule)" placeholder="Tìm MSSV, họ tên, SĐT, phòng..." class="border border-stone-300 rounded-xl px-3 py-1.5 bg-white w-full sm:w-56">
+              </div>
+              <div class="flex items-center gap-2 flex-wrap">
+                <button type="button" id="btnGoMailShirtInvite" onclick="openShirtMailCenter('invite')" class="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold inline-flex items-center gap-1">
+                  <i data-lucide="mail-plus" class="w-3.5 h-3.5"></i> Gửi mail ĐK Size - Thẻ
+                </button>
+                <button type="button" id="btnGoMailShirtRemind" onclick="openShirtMailCenter('remind')" class="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-red-950 font-extrabold inline-flex items-center gap-1">
+                  <i data-lucide="bell-ring" class="w-3.5 h-3.5"></i> Gửi mail nhắc ĐK
+                </button>
+                <button type="button" id="btnAdminQuickShirtMssv" onclick="openAdminQuickShirtModal('')" class="px-3 py-1.5 rounded-xl bg-red-700 hover:bg-red-800 text-white font-extrabold">+ Admin Cập nhật Size / Ảnh</button>
+                <button type="button" onclick="exportShirtRegSheetExcel()" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold">Xuất Excel ĐK Size &amp; Ảnh thẻ</button>
+              </div>
+            </div>
+
+            <div class="overflow-x-auto">
+              <table class="w-full text-xs text-left mobile-card-table">
+                <thead class="bg-stone-100 text-stone-700 font-bold border-b border-stone-200">
+                  <tr>
+                    <th class="py-2.5 px-2.5">#</th>
+                    <th class="py-2.5 px-2.5">Tiểu trại</th>
+                    <th class="py-2.5 px-2.5">MSSV</th>
+                    <th class="py-2.5 px-2.5">Họ và tên Trại sinh</th>
+                    <th class="py-2.5 px-2.5 text-center">GT</th>
+                    <th class="py-2.5 px-2.5">SĐT / Phòng</th>
+                    <th class="py-2.5 px-2.5 text-center">Ảnh Thẻ trại</th>
+                    <th class="py-2.5 px-2.5 text-center">Size áo</th>
+                    <th class="py-2.5 px-2.5 text-center">Trạng thái Hồ sơ</th>
+                    <th class="py-2.5 px-2.5">Cập nhật lúc</th>
+                    <th id="thShirtRegAct" class="py-2.5 px-2.5 text-center">Thao tác</th>
+                  </tr>
+                </thead>
+                <tbody id="tbodyShirtRegList" class="divide-y divide-stone-100"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      
+      <section id="pane-camps" class="tab-pane hidden space-y-4">
+        
+        <div id="campsCamperOwnView" class="hidden"></div>
+
+        <div id="campsTopHeaderCard" class="glass-card rounded-2xl p-4 flex items-center justify-between gap-3 flex-wrap">
+          <div>
+            <h2 id="lblCampsPaneTitle" class="text-base font-extrabold text-red-900">15 TIỂU TRẠI, PHÂN CÔNG NHÂN SỰ & SƠ ĐỒ SÂN TRẠI</h2>
+            <p class="text-xs text-stone-500">Cơ cấu chuẩn mỗi tiểu trại: <b>01 Thầy/Cô</b>, <b>01 SV thực tập</b>, tối đa <b>03 TV BTC</b> • Ban điều hành: <b>01 Trại trưởng</b>, tối đa <b>03 Trại phó</b> và <b>01 Thủ quỹ</b></p>
+          </div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <div class="inline-flex rounded-xl border border-stone-200 p-1 bg-stone-100 text-xs font-semibold mob-scroll-tabs max-w-full">
+              <button type="button" id="btnViewCampsStaff" onclick="setCampsViewMode('staff')" class="px-3 py-1.5 rounded-lg bg-white text-red-800 shadow-sm font-bold">1. Phân công Nhân sự 15 Trại</button>
+              <button type="button" id="btnViewCampsMap" onclick="setCampsViewMode('map')" class="px-3 py-1.5 rounded-lg text-stone-600">2. Sơ đồ Sân trại KTX</button>
+              <button type="button" id="btnViewCampsTable" onclick="setCampsViewMode('table')" class="px-3 py-1.5 rounded-lg text-stone-600">3. Bảng tổng hợp & Zalo</button>
+            </div>
+            <button type="button" id="btnExportAllCampsTop" onclick="exportAllCampsMultiSheetExcel()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold">
+              <i data-lucide="download" class="w-4 h-4"></i> Xuất Excel 15 Tiểu trại
+            </button>
+          </div>
+        </div>
+
+        
+        <div id="campsStaffView" class="space-y-4">
+          <div id="campsStaffSummaryCards" class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+            <div class="glass-card rounded-2xl p-3.5 border-l-4 border-l-blue-600">
+              <div class="text-stone-500 font-semibold">Ban Phụ trách trại (1 GV + 1 SVTT)</div>
+              <div class="text-lg font-extrabold text-blue-800 mt-0.5" id="statStaffTeacher">14 / 15 tiểu trại</div>
+            </div>
+            <div class="glass-card rounded-2xl p-3.5 border-l-4 border-l-amber-500">
+              <div class="text-stone-500 font-semibold">Thành viên BTC phụ trách (Tối đa 3/trại)</div>
+              <div class="text-lg font-extrabold text-amber-800 mt-0.5" id="statStaffBTC">14 / 15 tiểu trại</div>
+            </div>
+            <div class="glass-card rounded-2xl p-3.5 border-l-4 border-l-red-700">
+              <div class="text-stone-500 font-semibold">Ban Điều hành trại (1 TT • Tối đa 3 TP • 1 Thủ quỹ)</div>
+              <div class="text-lg font-extrabold text-red-800 mt-0.5" id="statStaffExec">14 / 15 tiểu trại</div>
+            </div>
+          </div>
+
+          <div class="glass-card rounded-2xl overflow-hidden">
+            <div class="p-4 border-b border-stone-200 flex items-center justify-between gap-2 flex-wrap">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span id="lblCampStaffMatrixTitle" class="text-sm font-extrabold text-slate-800">BẢNG ĐIỀU PHỐI & PHÂN CÔNG NHÂN SỰ 15 TIỂU TRẠI</span>
+                <span id="badgeCampStaffViewOnly" class="hidden px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-300 text-[11px] font-extrabold">Chế độ Chỉ xem</span>
+                <input type="text" id="inpFilterCampStaff" oninput="debouncedUiSearch('campstaff', renderCampsModule)" placeholder="Tìm tiểu trại, thầy cô, trại trưởng, thủ quỹ..." class="text-xs border border-stone-300 rounded-xl px-3 py-1.5 w-full sm:w-64">
+              </div>
+              <div class="flex items-center gap-2 flex-wrap">
+                <button type="button" id="btnCampEthnicDraw" onclick="openCampEthnicDrawModal()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-purple-700 hover:bg-purple-800 text-white text-xs font-extrabold shadow-xs">
+                  <i data-lucide="sparkles" class="w-4 h-4"></i> Bốc thăm Trang phục Dân tộc
+                </button>
+                <button type="button" id="btnQuickRoleMssv" onclick="openQuickRoleByMssvModal('', 'TraiTruong', '')" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-red-950 text-xs font-extrabold shadow-xs">
+                  <i data-lucide="user-check" class="w-4 h-4"></i> Cập nhật TT / TP / BTC (MSSV & DS)
+                </button>
+                <button type="button" id="btnCampsSyncDsdk" onclick="triggerSyncDsdkCampList()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shadow-xs">
+                  <i data-lucide="refresh-cw" class="w-4 h-4"></i> Đồng bộ DS trại (DSDK)
+                </button>
+                <button type="button" id="btnQuickAdminRegFromCamps" onclick="openAdminRegisterCamperModal('', '')" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-xs">
+                  <i data-lucide="user-plus" class="w-4 h-4"></i> + ĐK Trại sinh (MSSV)
+                </button>
+                <button type="button" id="btnSaveAllCampStaff" onclick="saveAllCampStaffingBatch()" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-red-700 hover:bg-red-800 text-white text-xs font-extrabold shadow-xs">
+                  <i data-lucide="save" class="w-4 h-4"></i> Lưu phân công 15 tiểu trại
+                </button>
+                <button type="button" id="btnExportCampStaffing" onclick="exportCampStaffingExcel()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">
+                  <i data-lucide="file-spreadsheet" class="w-4 h-4"></i> Xuất Excel Nhân sự
+                </button>
+              </div>
+            </div>
+
+            <datalist id="dlMasterMssvLookup"></datalist><datalist id="dlDanTocVN"></datalist>
+            <div id="campStaffMssvTipBar" class="px-4 py-2 bg-amber-50/70 border-b border-amber-200/80 text-[11px] text-amber-950 flex items-center justify-between gap-2 flex-wrap">
+              <span><b>Mẹo nhập nhanh theo MSSV:</b> Tại các ô SVTT, BTC, Trại trưởng, Trại phó, Thủ quỹ — bạn chỉ cần <b>gõ MSSV</b> (VD: <code>4901104001</code> hoặc <code>49.01.104.001</code>) rồi nhấn <code>Enter</code>/<code>Tab</code>, hệ thống tự động tra từ <b>DataSinhVien</b> và điền đầy đủ họ tên + MSSV!</span>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-xs text-left">
+                <thead>
+                  <tr class="border-b border-stone-200 text-center font-extrabold uppercase text-[11px]">
+                    <th rowspan="2" class="py-2.5 px-2.5 bg-stone-100 text-left sticky left-0">Tiểu trại</th>
+                    <th rowspan="2" class="py-2.5 px-2 bg-purple-50 text-purple-900 border-l border-stone-200">Trang phục<br>Dân tộc</th>
+                    <th colspan="5" class="py-2 px-2 bg-blue-50 text-blue-900 border-l border-stone-200">Ban Phụ trách trại</th>
+                    <th colspan="6" class="py-2 px-2 bg-red-50 text-red-900 border-l border-stone-200">Ban Điều hành trại</th>
+                    <th rowspan="2" class="py-2.5 px-2 bg-stone-100 border-l border-stone-200">Chi tiết</th>
+                  </tr>
+                  <tr class="border-b border-stone-200 text-[11px] font-bold text-stone-700 text-center">
+                    <th class="py-2 px-1.5 bg-blue-50/60 border-l border-stone-200">1. Thầy/Cô (01)</th>
+                    <th class="py-2 px-1.5 bg-blue-50/60">2. SV Thực tập (01)</th>
+                    <th class="py-2 px-1.5 bg-blue-50/60">3. TV BTC 1</th>
+                    <th class="py-2 px-1.5 bg-blue-50/60">4. TV BTC 2</th>
+                    <th class="py-2 px-1.5 bg-blue-50/60">5. TV BTC 3</th>
+                    <th class="py-2 px-1.5 bg-red-50/60 border-l border-stone-200">6. Trại trưởng (01)</th>
+                    <th class="py-2 px-1.5 bg-red-50/60 text-red-900">SĐT Trại trưởng</th>
+                    <th class="py-2 px-1.5 bg-red-50/60">7. Trại phó 1</th>
+                    <th class="py-2 px-1.5 bg-red-50/60">8. Trại phó 2</th>
+                    <th class="py-2 px-1.5 bg-red-50/60">9. Trại phó 3</th>
+                    <th class="py-2 px-1.5 bg-amber-50/80 text-amber-950">10. Thủ quỹ (01)</th>
+                  </tr>
+                </thead>
+                <tbody id="tbodyCampStaffMatrix" class="divide-y divide-stone-100"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        
+        <div id="campsMapView" class="hidden glass-card rounded-2xl p-4 sm:p-6 space-y-4">
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-center text-xs font-bold">
+            <div class="p-3 rounded-2xl bg-stone-100 border border-stone-300 text-stone-700 flex items-center justify-center gap-2">
+              <i data-lucide="shield-plus" class="w-4 h-4 text-emerald-700"></i> CỔNG CHÍNH KTX (351A LẠC LONG QUÂN) & CHỐT Y TẾ – PCCC
+            </div>
+            <div class="p-3 rounded-2xl tet-gradient text-white shadow flex items-center justify-center gap-2">
+              <i data-lucide="mic-2" class="w-4 h-4 text-amber-300"></i> SÂN KHẤU CHÍNH ĐÊM HỘI XUÂN ĐINH MÙI 2027
+            </div>
+            <div class="p-3 rounded-2xl bg-amber-50 border border-amber-300 text-amber-900 flex items-center justify-center gap-2">
+              <i data-lucide="gavel" class="w-4 h-4 text-amber-700"></i> BÀN THƯỜNG TRỰC BTC – BAN GIÁM KHẢO & CÂN KÝ KÉO CO
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+            <div id="courtyardLeft" class="lg:col-span-5 grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+
+            <div class="lg:col-span-2 flex flex-col justify-between gap-3">
+              <div class="flex-1 rounded-2xl bg-gradient-to-b from-amber-50 via-orange-50 to-red-50 border-2 border-dashed border-amber-400 p-4 flex flex-col items-center justify-center text-center space-y-2">
+                <div class="w-14 h-14 rounded-full bg-gradient-to-tr from-red-600 to-amber-400 text-white flex items-center justify-center shadow-lg live-pulse">
+                  <i data-lucide="flame" class="w-8 h-8"></i>
+                </div>
+                <div class="text-xs font-extrabold text-red-900 uppercase">Quảng trường Lửa trại Trung tâm</div>
+                <p class="text-[11px] text-stone-600 leading-relaxed">Đồng diễn Semaphore, Dân vũ, Phiên chợ quê & Lửa trại Đón Năm Mới 2027</p>
+              </div>
+              
+              <div id="courtyardCenterAlumni"></div>
+            </div>
+
+            <div id="courtyardRight" class="lg:col-span-5 grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+          </div>
+        </div>
+
+        
+        <div id="campsTableView" class="hidden glass-card rounded-2xl overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="w-full text-xs text-left">
+              <thead class="bg-stone-100 text-stone-700 uppercase font-bold border-b border-stone-200">
+                <tr>
+                  <th class="py-3 px-2.5 text-center">Mã</th>
+                  <th class="py-3 px-2.5">Tên Tiểu trại & Khu vực</th>
+                  <th class="py-3 px-2.5 text-center">Trang phục Dân tộc</th>
+                  <th class="py-3 px-2.5">Ban Phụ trách trại</th>
+                  <th class="py-3 px-2.5">Ban Điều hành trại</th>
+                  <th class="py-3 px-2.5 text-center">Màu áo</th>
+                  <th class="py-3 px-2.5 text-center">Nam</th>
+                  <th class="py-3 px-2.5 text-center">Nữ</th>
+                  <th class="py-3 px-2.5 text-center">Zalo</th>
+                  <th class="py-3 px-2.5 text-center">Thao tác</th>
+                </tr>
+              </thead>
+              <tbody id="tbodyCampsList" class="divide-y divide-stone-100"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      
+      <section id="pane-schedule" class="tab-pane hidden space-y-4">
+        
+        <div id="liveStageBanner" class="glass-card rounded-2xl p-4 bg-gradient-to-r from-red-900 to-red-700 text-white flex items-center justify-between gap-3 flex-wrap"></div>
+
+        
+        <div class="glass-card rounded-2xl p-4 flex items-center justify-between gap-3 flex-wrap">
+          <div class="flex items-center gap-2 flex-wrap">
+            <button type="button" id="btnSchViewTimeline" onclick="switchScheduleSubView('timeline')" class="subtab-btn active px-3.5 py-1.5 rounded-xl border border-stone-300 text-xs font-extrabold">1. Chương trình Hoạt động (30/12 – 01/01/2027)</button>
+            <button type="button" id="btnSchViewRules" onclick="switchScheduleSubView('rules')" class="subtab-btn px-3.5 py-1.5 rounded-xl border border-stone-300 text-xs font-extrabold">2. Thể lệ 13 Phần thi & Mốc chuẩn bị</button>
+          </div>
+          <div class="flex items-center gap-2 flex-wrap">
+
+            <button type="button" id="btnAddSchedule" onclick="openScheduleModal()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-red-700 hover:bg-red-800 text-white text-xs font-bold">
+              <i data-lucide="plus" class="w-4 h-4"></i> Thêm mốc chương trình
+            </button>
+          </div>
+        </div>
+
+        
+        <div id="schTimelineWrap" class="space-y-4">
+          
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+            <div class="glass-card rounded-2xl p-3.5 border-l-4 border-l-red-600">
+              <div class="font-extrabold text-red-800">📌 Trước 17g00 • 10/12/2026</div>
+              <p class="text-stone-600 mt-0.5">Hạn chót nộp <b>Bản thiết kế cổng trại</b> (tên các loài hoa) & <b>Logo trại</b> về BTC duyệt trước khi thực hiện.</p>
+            </div>
+            <div class="glass-card rounded-2xl p-3.5 border-l-4 border-l-amber-500">
+              <div class="font-extrabold text-amber-800">🎋 15g00 • 29/12/2026</div>
+              <p class="text-stone-600 mt-0.5">Mỗi tiểu trại cử <b>04 sinh viên nam</b> nhận vật dụng trại (khung chữ A có sẵn; tre các trại tự chuẩn bị).</p>
+            </div>
+            <div class="glass-card rounded-2xl p-3.5 border-l-4 border-l-emerald-600">
+              <div class="font-extrabold text-emerald-800">📋 Lịch BGK Chấm điểm trại (3 Đợt)</div>
+              <p class="text-stone-600 mt-0.5">Đợt 1: <b>09g00–10g30</b> (31/12) • Đợt 2: <b>21g30–22g00</b> (31/12) • Đợt 3: <b>01g00–01g30</b> (01/01 dọn trại).</p>
+            </div>
+          </div>
+
+          <div class="glass-card rounded-2xl p-3.5 flex items-center justify-between gap-2 flex-wrap">
+            <div class="flex items-center gap-2 flex-wrap">
+              <select id="fltScheduleDay" onchange="renderSchedule()" class="text-xs font-semibold border border-stone-300 rounded-xl px-3 py-1.5 bg-white">
+                <option value="ALL">Toàn bộ chương trình (30/12/2026 – 01/01/2027)</option>
+                <option value="30/12">I. Ngày 30/12/2026 (19g00 – 22g00: Nhập trại & Tổng duyệt)</option>
+                <option value="31/12">II. Ngày 31/12/2026 (07g00 – 23g59: Chính hội & Lửa trại)</option>
+                <option value="01/01">III. Rạng sáng 01/01/2027 (00g00 – 01g30: Đón năm mới, Trao thưởng & Dọn trại)</option>
+              </select>
+              <select id="fltScheduleStatus" onchange="renderSchedule()" class="text-xs border border-stone-300 rounded-xl px-3 py-1.5 bg-white">
+                <option value="ALL">Mọi trạng thái</option>
+                <option value="Đang diễn ra">Đang diễn ra</option>
+                <option value="Hoàn thành">Hoàn thành</option>
+                <option value="Chưa chạy">Chưa chạy</option>
+              </select>
+            </div>
+            <span class="text-[11px] font-semibold text-stone-500">Chủ đề: <b class="text-red-800">SINH VIÊN KÝ TÚC XÁ MỪNG XUÂN ĐINH MÙI NĂM 2027</b></span>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+            <div class="lg:col-span-5 space-y-4">
+              <div class="glass-card rounded-2xl overflow-hidden">
+                <div class="px-4 py-3 tet-gradient text-white font-bold text-xs sm:text-sm flex items-center justify-between">
+                  <span>I. TỐI 30/12/2026 (19g00 – 22g00)</span>
+                  <span id="cntSch30" class="px-2 py-0.5 rounded-full bg-white/20 text-[11px]">2 mốc</span>
+                </div>
+                <div id="listSch30" class="divide-y divide-stone-100"></div>
+              </div>
+
+              <div class="glass-card rounded-2xl overflow-hidden">
+                <div class="px-4 py-3 bg-gradient-to-r from-emerald-800 to-teal-700 text-white font-bold text-xs sm:text-sm flex items-center justify-between">
+                  <span>III. RẠNG SÁNG 01/01/2027 (ĐÓN NĂM MỚI & TRAO GIẢI)</span>
+                  <span id="cntSch01" class="px-2 py-0.5 rounded-full bg-white/20 text-[11px]">3 mốc</span>
+                </div>
+                <div id="listSch01" class="divide-y divide-stone-100"></div>
+              </div>
+            </div>
+
+            <div class="lg:col-span-7 glass-card rounded-2xl overflow-hidden">
+              <div class="px-4 py-3 gold-gradient text-red-950 font-extrabold text-xs sm:text-sm flex items-center justify-between">
+                <span>II. NGÀY 31/12/2026 – NGÀY HỘI CHÍNH & LỬA TRẠI (07g00 – 23g59)</span>
+                <span id="cntSch31" class="px-2 py-0.5 rounded-full bg-black/10 text-[11px]">14 mốc</span>
+              </div>
+              <div id="listSch31" class="divide-y divide-stone-100"></div>
+            </div>
+          </div>
+        </div>
+
+        
+        <div id="schRulesWrap" class="hidden space-y-4">
+          <div class="glass-card rounded-2xl p-4 flex items-center justify-between gap-2 flex-wrap">
+            <div>
+              <h3 class="text-sm font-extrabold text-red-900">B. THỂ LỆ CHI TIẾT CÁC PHẦN THI & KỶ LUẬT HỘI TRẠI XUÂN 2027</h3>
+              <p class="text-xs text-stone-500">Cập nhật đầy đủ theo Dự thảo Chương trình và Thể lệ Trại Xuân 2027 của Ban Tổ chức</p>
+            </div>
+            <input type="text" id="inpSearchRules" oninput="debouncedUiSearch('rules', renderRulesCards)" placeholder="Tìm nhanh thể lệ (VD: dân vũ, chợ quê, cổng trại...)" class="text-xs border border-stone-300 rounded-xl px-3 py-1.5 w-full sm:w-64">
+          </div>
+          <div id="rulesGridContainer" class="grid grid-cols-1 md:grid-cols-2 gap-3.5"></div>
+        </div>
+      </section>
+
+      
+      <section id="pane-scoring" class="tab-pane hidden space-y-4">
+        <div id="scoringRoleNoticeBanner" class="glass-card rounded-2xl px-4 py-3 text-xs font-semibold border"></div>
+        <div class="glass-card rounded-2xl p-4 flex items-center justify-between gap-3 flex-wrap">
+          <div>
+            <h2 class="text-base font-extrabold text-red-900">ĐIỂM TOÀN ĐOÀN – CHẤM ĐIỂM 15 TIỂU TRẠI</h2>
+            <p class="text-xs text-stone-500">Tổng hợp Điểm toàn đoàn của 15 Tiểu trại (16 môn hội trại, tập huấn, truyền thông &amp; điểm quá trình)</p>
+          </div>
+          <span class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-red-50 text-red-800 border border-red-200 text-xs font-extrabold">
+            <i data-lucide="trophy" class="w-4 h-4"></i> Bảng Điểm toàn đoàn (15 Tiểu trại)
+          </span>
+        </div>
+
+        
+        <div id="rewardsTeamWrap" class="space-y-4">
+          <div class="glass-card rounded-2xl p-4 space-y-3">
+            <div class="flex items-center justify-between gap-3 flex-wrap">
+              <div class="flex items-center gap-1.5 mob-scroll-tabs max-w-full" id="scoringSubTabs">
+                <button type="button" data-stab="quatrinh" onclick="switchScoringSubTab('quatrinh')" class="subtab-btn active px-3 py-1.5 rounded-xl border border-stone-300 text-xs font-semibold">1. Điểm Quá trình (7 mục)</button>
+                <button type="button" data-stab="taphuan" onclick="switchScoringSubTab('taphuan')" class="subtab-btn px-3 py-1.5 rounded-xl border border-stone-300 text-xs font-semibold">2. Tập huấn & Truyền thông</button>
+                <button type="button" data-stab="monthi1" onclick="switchScoringSubTab('monthi1')" class="subtab-btn px-3 py-1.5 rounded-xl border border-stone-300 text-xs font-semibold">3. Môn Hội trại (1–8)</button>
+                <button type="button" data-stab="monthi2" onclick="switchScoringSubTab('monthi2')" class="subtab-btn px-3 py-1.5 rounded-xl border border-stone-300 text-xs font-semibold">4. Môn Hội trại (9–16)</button>
+                <button type="button" data-stab="bgk100" onclick="switchScoringSubTab('bgk100')" class="subtab-btn px-3 py-1.5 rounded-xl border border-stone-300 text-xs font-semibold">5. Điểm chi tiết BGK (Thang 100)</button>
+                <button type="button" data-stab="cauhinh" id="btnSubTabScoreCfg" onclick="switchScoringSubTab('cauhinh')" class="subtab-btn px-3 py-1.5 rounded-xl border border-stone-300 text-xs font-semibold text-red-700">6. Cấu hình Thang điểm Giải</button>
+              </div>
+              <div class="flex items-center gap-2 flex-wrap">
+                <button type="button" id="btnSaveBatchScores" onclick="saveCurrentScoringTab()" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-red-700 hover:bg-red-800 text-white text-xs font-bold shadow-sm">
+                  <i data-lucide="save" class="w-4 h-4"></i> Lưu bảng điểm đang mở
+                </button>
+                <button type="button" id="btnScoringExportToanDoan" onclick="exportToanDoanExcel()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold">
+                  <i data-lucide="file-spreadsheet" class="w-4 h-4"></i> Xuất Excel Toàn đoàn
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div id="scoringToolbarInfo" class="glass-card rounded-2xl px-4 py-2.5 text-xs text-stone-700 bg-amber-50/70 border border-amber-200 flex items-center justify-between gap-2 flex-wrap"></div>
+
+          <div class="glass-card rounded-2xl overflow-hidden">
+            <div class="overflow-x-auto">
+              <table id="tblScoringMain" class="w-full text-xs text-left"></table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      
+      <section id="pane-shirts" class="tab-pane hidden space-y-4">
+        <div class="glass-card rounded-2xl p-4 flex items-center justify-between gap-3 flex-wrap">
+          <div>
+            <h2 class="text-base font-extrabold text-red-900">THÔNG SỐ TRẠI (ÁO TRẠI • BỐC THĂM • KÉO CO & CÂN KÝ)</h2>
+            <p class="text-xs text-stone-500">Quản lý tập trung màu & size áo 15 tiểu trại, quay số bốc thăm 3 đợt và lập đội hình cân ký môn kéo co</p>
+          </div>
+          <div class="flex items-center gap-1.5 mob-scroll-tabs max-w-full">
+            <button type="button" id="btnSubShirt" onclick="switchCampSpecsSub('shirt')" class="subtab-btn active px-3.5 py-2 rounded-xl border border-stone-300 text-xs font-bold inline-flex items-center gap-1.5">
+              <i data-lucide="shirt" class="w-3.5 h-3.5"></i> 1. Áo trại & Size áo
+            </button>
+            <button type="button" id="btnSubDraw" onclick="switchCampSpecsSub('draw')" class="subtab-btn px-3.5 py-2 rounded-xl border border-stone-300 text-xs font-bold inline-flex items-center gap-1.5">
+              <i data-lucide="dices" class="w-3.5 h-3.5"></i> 2. Bốc thăm 3 đợt
+            </button>
+            <button type="button" id="btnKcTabWeigh" onclick="switchCampSpecsSub('weigh')" class="subtab-btn px-3.5 py-2 rounded-xl border border-stone-300 text-xs font-bold inline-flex items-center gap-1.5">
+              <i data-lucide="scale" class="w-3.5 h-3.5"></i> 3. Kéo co & Cân ký
+            </button>
+
+          </div>
+        </div>
+
+        
+        <div id="subPaneShirt" class="space-y-4">
+          <div id="adminShirtSizeBar" class="glass-card rounded-2xl p-4 flex items-center justify-between gap-3 flex-wrap">
+            <div class="space-y-1">
+              <div class="text-xs font-extrabold text-red-900">DANH SÁCH SIZE ÁO CHO PHÉP ĐĂNG KÝ</div>
+              <div id="shirtSizeChips" class="flex items-center gap-1.5 flex-wrap"></div>
+            </div>
+            <div class="flex items-center gap-2">
+              <input type="text" id="inpNewSizeCode" placeholder="VD: 3XL..." class="text-xs border border-stone-300 rounded-xl px-3 py-1.5 w-32">
+              <button type="button" onclick="addShirtSize()" class="px-3 py-1.5 rounded-xl bg-red-700 hover:bg-red-800 text-white text-xs font-bold">+ Thêm size</button>
+            </div>
+          </div>
+
+          <div class="glass-card rounded-2xl p-3.5 bg-amber-50/60 border border-amber-200 text-xs flex items-center justify-between gap-2 flex-wrap">
+            <div class="font-bold text-slate-800">
+              Thông số Size áo chuẩn:
+              <span class="inline-block ml-1 px-2 py-0.5 rounded bg-white border border-stone-200"><b>S:</b> 150-160cm • 40-45kg</span>
+              <span class="inline-block ml-1 px-2 py-0.5 rounded bg-white border border-stone-200"><b>M:</b> 160-165cm • 45-55kg</span>
+              <span class="inline-block ml-1 px-2 py-0.5 rounded bg-white border border-stone-200"><b>L:</b> 165-170cm • 55-65kg</span>
+              <span class="inline-block ml-1 px-2 py-0.5 rounded bg-white border border-stone-200"><b>XL:</b> 165-170cm • 65-75kg</span>
+              <span class="inline-block ml-1 px-2 py-0.5 rounded bg-white border border-stone-200"><b>XXL:</b> 175-185cm • 75-85kg</span>
+            </div>
+            <span class="text-[11px] text-stone-600 italic">Tùy phong cách mặc ôm body hay rộng thoải mái của mỗi người</span>
+          </div>
+
+          <div class="glass-card rounded-2xl overflow-hidden">
+            <div class="p-4 border-b border-stone-200 flex items-center justify-between gap-2 flex-wrap">
+              <h3 class="text-sm font-extrabold text-slate-800">MA TRẬN MÀU ÁO & SỐ LƯỢNG SIZE THEO 15 TIỂU TRẠI</h3>
+              <div class="flex items-center gap-2">
+                <button type="button" id="btnSaveColors" onclick="saveShirtColors()" class="px-3 py-1.5 rounded-xl bg-red-700 hover:bg-red-800 text-white text-xs font-bold">Lưu màu áo 15 trại</button>
+                <button type="button" onclick="exportShirtsExcel()" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">Xuất Excel Size áo</button>
+              </div>
+            </div>
+            <div class="overflow-x-auto">
+              <table id="tblShirtMatrix" class="w-full text-xs text-left"></table>
+            </div>
+          </div>
+        </div>
+
+        
+        <div id="subPaneDraw" class="hidden space-y-4">
+          <div class="glass-card rounded-2xl p-5 bg-gradient-to-r from-red-950 via-red-900 to-amber-950 text-white flex flex-col md:flex-row items-center justify-between gap-4">
+            <div class="space-y-1 text-center md:text-left">
+              <div class="text-xs font-bold uppercase tracking-wider text-amber-300">SÂN KHẤU BỐC THĂM NGẪU NHIÊN 15 TIỂU TRẠI</div>
+              <h3 class="text-lg font-extrabold">Quay số thứ tự thi đấu / trình diễn công khai</h3>
+              <p class="text-xs text-amber-100/90">Hệ thống xáo trộn ngẫu nhiên không trùng từ Số 01 đến Số 15 với hiệu ứng lật số trực tiếp</p>
+            </div>
+            <div class="flex items-center gap-2 flex-wrap justify-center">
+              <button type="button" onclick="animateLuckyDraw(1)" class="px-4 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-red-950 text-xs font-extrabold shadow">🎲 Quay số Đợt 1</button>
+              <button type="button" onclick="animateLuckyDraw(2)" class="px-4 py-2.5 rounded-xl bg-white/15 hover:bg-white/25 border border-white/30 text-white text-xs font-bold">🎲 Quay số Đợt 2</button>
+              <button type="button" onclick="animateLuckyDraw(3)" class="px-4 py-2.5 rounded-xl bg-white/15 hover:bg-white/25 border border-white/30 text-white text-xs font-bold">🎲 Quay số Đợt 3</button>
+            </div>
+          </div>
+
+          <div class="glass-card rounded-2xl overflow-hidden">
+            <div class="p-4 border-b border-stone-200 flex items-center justify-between gap-2 flex-wrap">
+              <span class="text-sm font-extrabold text-slate-800">BẢNG LƯU KẾT QUẢ BỐC THĂM ĐỢT 1 – ĐỢT 2 – ĐỢT 3</span>
+              <div class="flex items-center gap-2">
+                <button type="button" id="btnSaveBocThamAll" onclick="saveBocThamTable()" class="px-3 py-1.5 rounded-xl bg-red-700 hover:bg-red-800 text-white text-xs font-bold">Lưu kết quả bốc thăm</button>
+                <button type="button" onclick="exportBocThamExcel()" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">Xuất Excel Bốc thăm</button>
+              </div>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-xs text-left">
+                <thead class="bg-stone-100 text-stone-700 font-bold border-b border-stone-200 text-center">
+                  <tr>
+                    <th class="py-2.5 px-3 text-left">Tiểu trại</th>
+                    <th class="py-2.5 px-2 bg-red-50">Đợt 1 – Số TT</th>
+                    <th class="py-2.5 px-2 bg-red-50">Ghi chú Đợt 1</th>
+                    <th class="py-2.5 px-2 bg-blue-50">Đợt 2 – Số TT</th>
+                    <th class="py-2.5 px-2 bg-blue-50">Ghi chú Đợt 2</th>
+                    <th class="py-2.5 px-2 bg-emerald-50">Đợt 3 – Số TT</th>
+                    <th class="py-2.5 px-2 bg-emerald-50">Ghi chú Đợt 3</th>
+                    <th class="py-2.5 px-2">Cập nhật</th>
+                  </tr>
+                </thead>
+                <tbody id="tbodyBocTham" class="divide-y divide-stone-100"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        
+        <div id="subPaneKcWeigh" class="hidden space-y-4">
+          <div id="keoCoRuleCard" class="glass-card rounded-2xl p-4 flex items-center justify-between gap-3 flex-wrap">
+            <div class="text-xs font-bold text-red-900 flex items-center gap-2 flex-wrap">
+              <i data-lucide="scale" class="w-4 h-4"></i> QUY ĐỊNH HẠNG CÂN & SỐ LƯỢNG VĐV KÉO CO:
+              <span id="lblKcRuleSummary" class="px-2.5 py-1 rounded-full bg-red-50 text-red-800 border border-red-200"></span>
+            </div>
+            <div class="flex items-center gap-2 flex-wrap text-xs">
+              <div id="keoCoRuleInputs" class="flex items-center gap-2 flex-wrap">
+                <label class="font-semibold">Tổng kg tối đa:</label>
+                <input type="number" id="inpKcMaxKg" class="w-20 border border-stone-300 rounded-lg px-2 py-1 font-bold text-red-700 text-center" value="600">
+                <label class="font-semibold">Chính thức:</label>
+                <input type="number" id="inpKcMaxCT" class="w-16 border border-stone-300 rounded-lg px-2 py-1 font-bold text-center" value="8">
+                <label class="font-semibold">Dự bị:</label>
+                <input type="number" id="inpKcMaxDB" class="w-16 border border-stone-300 rounded-lg px-2 py-1 font-bold text-center" value="4">
+                <button type="button" onclick="saveKeoCoRules()" class="px-3 py-1.5 rounded-xl bg-red-700 hover:bg-red-800 text-white font-bold">Lưu luật</button>
+              </div>
+              <button type="button" onclick="exportKeoCoExcel()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">
+                <i data-lucide="file-spreadsheet" class="w-4 h-4"></i> Xuất Excel Kéo co
+              </button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 xl:grid-cols-12 gap-4">
+            <div class="xl:col-span-5 glass-card rounded-2xl overflow-hidden">
+              <div class="p-3.5 border-b border-stone-200 font-extrabold text-xs text-slate-800">TỔNG HỢP CÂN NẶNG 15 ĐỘI KÉO CO</div>
+              <div class="overflow-x-auto max-h-[540px]">
+                <table class="w-full text-xs text-center">
+                  <thead class="bg-stone-100 text-stone-600 font-bold sticky top-0">
+                    <tr>
+                      <th class="py-2.5 px-2 text-left">Tiểu trại</th>
+                      <th class="py-2.5 px-2">Chính thức</th>
+                      <th class="py-2.5 px-2">Tổng kg</th>
+                      <th class="py-2.5 px-2">Trạng thái</th>
+                    </tr>
+                  </thead>
+                  <tbody id="tbodyKeoCoSummary" class="divide-y divide-stone-100"></tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="xl:col-span-7 glass-card rounded-2xl overflow-hidden flex flex-col">
+              <div class="p-3.5 border-b border-stone-200 flex items-center justify-between gap-2 flex-wrap">
+                <div class="flex items-center gap-2">
+                  <span class="text-xs font-extrabold text-red-900">ĐỘI KÉO CO:</span>
+                  <select id="selKcCamp" onchange="renderKeoCoModule()" class="text-xs font-bold border border-stone-300 rounded-xl px-3 py-1.5 bg-white"></select>
+                </div>
+                <div class="flex items-center gap-2 flex-wrap">
+                  <span id="badgeKcLiveKg" class="px-3 py-1 rounded-full text-xs font-extrabold bg-emerald-100 text-emerald-800">0 / 600 kg</span>
+                  <span id="badgeKcRosterOnlyHint" class="hidden px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-100 text-amber-900 border border-amber-300">Chỉ lập danh sách VĐV (BTC cân ký)</span>
+                  <button type="button" id="btnSaveKcWeights" onclick="saveKeoCoWeightsBatch()" class="px-3 py-1.5 rounded-xl bg-red-700 hover:bg-red-800 text-white text-xs font-bold">Lưu cân ký</button>
+                </div>
+              </div>
+
+              <div id="formAddKcBox" class="p-3.5 bg-stone-50 border-b border-stone-200 grid grid-cols-1 sm:grid-cols-12 gap-2 items-end text-xs">
+                <div class="sm:col-span-4">
+                  <label class="block text-[11px] font-semibold text-stone-500 mb-0.5">Chọn nhanh SV của trại</label>
+                  <select id="selKcQuickStudent" onchange="pickKcStudent(this.value)" class="w-full border border-stone-300 rounded-lg px-2 py-1.5 bg-white"></select>
+                </div>
+                <div class="sm:col-span-2">
+                  <label class="block text-[11px] font-semibold text-stone-500 mb-0.5">Vai trò</label>
+                  <select id="inpKcRole" class="w-full border border-stone-300 rounded-lg px-2 py-1.5 bg-white font-semibold">
+                    <option value="Chính thức">Chính thức</option>
+                    <option value="Dự bị">Dự bị</option>
+                  </select>
+                </div>
+                <div class="sm:col-span-2">
+                  <label class="block text-[11px] font-semibold text-stone-500 mb-0.5">MSSV</label>
+                  <input type="text" id="inpKcMSSV" placeholder="MSSV" class="w-full border border-stone-300 rounded-lg px-2 py-1.5">
+                </div>
+                <div class="sm:col-span-2">
+                  <label class="block text-[11px] font-semibold text-stone-500 mb-0.5">Họ tên VĐV</label>
+                  <input type="text" id="inpKcName" placeholder="Họ tên" class="w-full border border-stone-300 rounded-lg px-2 py-1.5">
+                </div>
+                <div class="sm:col-span-2 flex gap-1">
+                  <select id="inpKcGender" class="w-16 border border-stone-300 rounded-lg px-1.5 py-1.5 bg-white">
+                    <option value="Nam">Nam</option>
+                    <option value="Nữ">Nữ</option>
+                  </select>
+                  <button type="button" onclick="addKeoCoAthlete()" class="flex-1 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-bold px-2 py-1.5">+ Thêm</button>
+                </div>
+              </div>
+
+              <div class="overflow-x-auto">
+                <table class="w-full text-xs text-left">
+                  <thead class="bg-stone-100 text-stone-600 font-bold">
+                    <tr>
+                      <th class="py-2.5 px-2.5 text-center">#</th>
+                      <th class="py-2.5 px-2.5">Loại</th>
+                      <th class="py-2.5 px-2.5">Họ và tên (MSSV)</th>
+                      <th class="py-2.5 px-2.5 text-center">GT</th>
+                      <th class="py-2.5 px-2.5 text-center">Cân nặng (kg)</th>
+                      <th class="py-2.5 px-2.5">Ghi chú</th>
+                      <th class="py-2.5 px-2.5 text-center">Xóa</th>
+                    </tr>
+                  </thead>
+                  <tbody id="tbodyKeoCoMembers" class="divide-y divide-stone-100"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </section>
+
+      
+      <section id="pane-checkin" class="tab-pane hidden space-y-4">
+        <div class="glass-card rounded-2xl p-4 space-y-3">
+          <div class="flex items-center justify-between gap-3 flex-wrap">
+            <div>
+              <h2 class="text-base font-extrabold text-red-900">HỆ THỐNG ĐIỂM DANH HOẠT ĐỘNG BAN TỔ CHỨC &amp; HOẠT ĐỘNG CỦA TRẠI</h2>
+              <p id="lblAttModuleSubtitle" class="text-xs text-stone-600 mt-0.5">Hoạt động của Trại: <b>Admin, Thường trực BTC, TV BTC phụ trách trại &amp; Trại trưởng</b> được xem, thêm mới, sửa, xóa; <b>Trại phó</b> chỉ xem.</p>
+            </div>
+            <div class="flex items-center gap-2 flex-wrap text-xs">
+              <button type="button" id="btnGoMailWholeFromCheckin" onclick="switchTab('mailwhole')" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-red-50 hover:bg-red-100 text-red-800 border border-red-200 font-extrabold">
+                <i data-lucide="megaphone" class="w-3.5 h-3.5"></i> Mail Họp toàn trại
+              </button>
+              <button type="button" id="btnGoMailSubFromCheckin" onclick="switchTab('mailsub')" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200 font-extrabold">
+                <i data-lucide="mail" class="w-3.5 h-3.5"></i> Mail Họp tiểu trại
+              </button>
+              <button type="button" id="btnCreateAttMenu" onclick="openCreateAttendanceMenuModal()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-red-700 hover:bg-red-800 text-white font-extrabold shadow-xs">
+                <i data-lucide="plus-circle" class="w-4 h-4"></i> <span id="lblBtnCreateAttMenu">+ Thêm hoạt động Trại</span>
+              </button>
+              <button type="button" onclick="exportAttendanceExcel()" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold">
+                <i data-lucide="file-spreadsheet" class="w-4 h-4"></i> Xuất Excel Điểm danh
+              </button>
+            </div>
+          </div>
+
+          
+          <div class="flex items-center justify-between gap-2 flex-wrap pt-2 border-t border-stone-200">
+            <div class="flex items-center gap-2 flex-wrap">
+              <button type="button" id="btnAttCat_hd_btc" onclick="switchAttendanceCategory('hd_btc')" class="subtab-btn px-3.5 py-2 rounded-xl border border-stone-300 text-xs font-extrabold inline-flex items-center gap-1.5">
+                <i data-lucide="shield" class="w-4 h-4"></i> I. Hoạt động của Ban Tổ chức ( <span id="cntAttCat_hd_btc">3</span> )
+              </button>
+              <button type="button" id="btnAttCat_hd_trai" onclick="switchAttendanceCategory('hd_trai')" class="subtab-btn active px-3.5 py-2 rounded-xl border border-stone-300 text-xs font-extrabold inline-flex items-center gap-1.5">
+                <i data-lucide="tent" class="w-4 h-4"></i> II. Hoạt động của Trại ( <span id="cntAttCat_hd_trai">9</span> )
+              </button>
+            </div>
+
+            
+            <div id="attSubCatFilterWrap" class="inline-flex items-center gap-1 bg-stone-100 p-1 rounded-xl border border-stone-200 text-[11px] font-bold flex-wrap"></div>
+          </div>
+
+          <div id="lblAttPermNotice" class="hidden text-xs font-semibold px-3.5 py-2 rounded-xl bg-amber-50 text-amber-950 border border-amber-300"></div>
+
+          
+          <div id="attendanceMenuTabs" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 pt-1"></div>
+        </div>
+
+        
+        <div id="subPaneAttendance" class="space-y-4">
+          
+          <div id="attCampCardsSection" class="glass-card rounded-2xl p-4 space-y-3">
+            <div class="flex items-center justify-between gap-2 flex-wrap text-xs">
+              <div class="font-extrabold text-slate-800 flex items-center gap-2">
+                <i data-lucide="flag" class="w-4 h-4 text-red-700"></i>
+                <span id="lblCampCheckinHeader">ĐIỂM DANH HOẠT ĐỘNG CỦA TRẠI THEO TỪNG TIỂU TRẠI:</span>
+              </div>
+              <span id="lblLeaderSignStatus" class="text-xs font-semibold text-stone-600">Chọn 1 Tiểu trại cụ thể ở trên để chốt biên bản điểm danh</span>
+            </div>
+            <div id="attCampCardsGrid" class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2 text-xs"></div>
+          </div>
+
+          
+          <div class="glass-card rounded-2xl p-4 space-y-3">
+            <div class="flex items-center gap-2 flex-wrap">
+              <select id="selAttSession" onchange="selectAttendanceSession(this.value)" class="text-xs font-bold border border-red-300 rounded-xl px-3 py-1.5 bg-red-50/70 text-red-900"></select>
+              <button type="button" id="btnEditAttMenu" onclick="openEditAttendanceMenuModal()" class="px-3 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 text-xs font-bold">Sửa hoạt động</button>
+              <button type="button" id="btnDeleteAttMenu" onclick="deleteCurrentAttendanceMenu()" class="px-3 py-1.5 rounded-xl bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 text-xs font-bold">Xóa hoạt động</button>
+              <select id="selAttCamp" onchange="renderCheckinModule()" class="text-xs border-2 border-blue-300 rounded-xl px-3 py-1.5 bg-white text-slate-900 font-extrabold"></select>
+            </div>
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <input type="text" id="inpAttSearch" oninput="debouncedUiSearch('att', renderCheckinModule)" placeholder="Tìm mã, họ tên, phòng..." class="text-xs border border-stone-300 rounded-xl px-3 py-1.5 w-full sm:w-56">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span id="lblAttSummary" class="text-xs font-bold text-emerald-800 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200"></span>
+                <button type="button" id="btnMarkAllPresent" onclick="markAllPresentFiltered()" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">✓ Có mặt cả danh sách</button>
+                <button type="button" id="btnClearAttFiltered" onclick="clearFilteredAttendance()" class="px-3 py-1.5 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-700 border border-stone-300 text-xs font-bold">Xóa ĐD danh sách này</button>
+                <button type="button" id="btnConfirmCampAtt" onclick="confirmCampLeaderAttendance()" class="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-red-950 text-xs font-extrabold shadow-xs">Chốt điểm danh Tiểu trại</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="glass-card rounded-2xl overflow-hidden">
+            <div class="overflow-x-auto">
+              <table class="w-full text-xs text-left mobile-card-table">
+                <thead class="bg-stone-100 text-stone-600 font-bold border-b border-stone-200">
+                  <tr>
+                    <th class="py-2.5 px-3">#</th>
+                    <th class="py-2.5 px-3" id="thAttUnitCol">Tiểu trại</th>
+                    <th class="py-2.5 px-3" id="thAttCodeCol">MSSV</th>
+                    <th class="py-2.5 px-3" id="thAttNameCol">Họ và tên Trại sinh</th>
+                    <th class="py-2.5 px-3" id="thAttSubCol">Phòng / SĐT</th>
+                    <th class="py-2.5 px-3 text-center">Trạng thái Điểm danh</th>
+                    <th class="py-2.5 px-3">Ghi chú (lý do vắng/trễ)</th>
+                  </tr>
+                </thead>
+                <tbody id="tbodyAttendance" class="divide-y divide-stone-100"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+      </section>
+
+      <section id="pane-students" class="tab-pane hidden space-y-4">
+        
+        <div id="studentsKpiGrid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3 text-xs">
+          <div id="cardStdCampers" class="glass-card rounded-2xl p-3.5 border-l-4 border-l-red-700 flex items-center justify-between gap-2">
+            <div>
+              <div id="lblCardCampersTitle" class="text-stone-500 font-semibold uppercase">DANH SÁCH TRẠI SINH (ĐÃ ĐĂNG KÝ)</div>
+              <div class="text-xl font-black text-red-800 mt-0.5"><span id="kpiCountCampers">0</span> trại sinh</div>
+              <div id="lblCardCampersSub" class="text-[11px] text-stone-500 mt-0.5">Bảng <code>DangKyTrai</code> • Sinh viên đã đăng ký tiểu trại</div>
+            </div>
+            <button type="button" id="btnTopAdminRegCamper" onclick="openAdminRegisterCamperModal('', '')" class="px-3 py-2 rounded-xl bg-red-700 hover:bg-red-800 text-white font-extrabold shadow-xs shrink-0">+ ĐK MSSV</button>
+          </div>
+
+          <div id="cardStdPreRegSync" class="glass-card rounded-2xl p-3.5 border-l-4 border-l-emerald-600 flex items-center justify-between gap-2">
+            <div>
+              <div class="text-stone-500 font-semibold uppercase">ĐỒNG BỘ DS TRẠI (DSDK → CỘT I)</div>
+              <div class="text-sm font-black text-emerald-800 mt-1"><code>DSDK</code> → <code>Data trại đã đăng ký</code></div>
+              <div class="text-[11px] text-stone-500 mt-0.5">Quét dấu X (G→V), bù hồ sơ từ MSSV &amp; ghi <code>TT01..TT15</code></div>
+            </div>
+            <button type="button" id="btnSyncPreRegCard" onclick="triggerSyncDsdkCampList()" class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold shadow-xs shrink-0">Đồng bộ DS trại</button>
+          </div>
+
+          <div id="cardStdMasterSv" class="glass-card rounded-2xl p-3.5 border-l-4 border-l-blue-600 flex items-center justify-between gap-2">
+            <div>
+              <div class="text-stone-500 font-semibold uppercase">KHO SINH VIÊN KTX (CHỈ ADMIN)</div>
+              <div class="text-xl font-black text-blue-800 mt-0.5"><span id="kpiCountMasterSv">0</span> sinh viên</div>
+              <div class="text-[11px] text-stone-500 mt-0.5">Bảng <code>DataSinhVien</code> độc lập (Đã ngừng ĐB mới từ <code>Data sv</code>)</div>
+            </div>
+            <span class="px-2.5 py-1 rounded-xl bg-blue-50 text-blue-800 border border-blue-200 font-extrabold text-[11px] shrink-0">⚡ Siêu nhẹ</span>
+            <button type="button" id="btnSyncDataSvNow" onclick="triggerSyncDataSvFromServer()" class="hidden">Đồng bộ Data sv</button>
+          </div>
+
+          <div id="cardStdUnregSv" class="glass-card rounded-2xl p-3.5 border-l-4 border-l-amber-500 flex items-center justify-between gap-2">
+            <div>
+              <div class="text-stone-500 font-semibold uppercase">SINH VIÊN CHƯA ĐĂNG KÝ TRẠI (ADMIN)</div>
+              <div class="text-xl font-black text-amber-800 mt-0.5"><span id="kpiCountUnregSv">0</span> sinh viên</div>
+              <div class="text-[11px] text-stone-500 mt-0.5">Chưa có trong danh sách Trại sinh các tiểu trại</div>
+            </div>
+            <button type="button" onclick="switchStudentsSub('unreg')" class="px-3 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-950 font-bold shrink-0">Xem SV chưa ĐK</button>
+          </div>
+        </div>
+
+        
+        <div id="studentsPortalControlCard" class="glass-card rounded-2xl p-4 space-y-3">
+          <div class="flex items-center justify-between gap-3 flex-wrap">
+            <label class="inline-flex items-center gap-2.5 cursor-pointer">
+              <input type="checkbox" id="chkPortalOpen" onchange="togglePortalOpen(this.checked)" class="w-4 h-4 accent-red-700 rounded">
+              <span class="text-xs sm:text-sm font-extrabold text-red-900">Mở cổng cho Sinh viên tự đăng ký thành Trại sinh & chọn Tiểu trại</span>
+            </label>
+            <div class="flex items-center gap-2 flex-wrap text-xs">
+              <button type="button" onclick="refreshLiveMailQuota(false)" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-blue-50 hover:bg-blue-100 text-blue-800 border border-blue-200 font-bold transition" title="Bấm để cập nhật ngay hạn mức gửi Mail hôm nay"><span id="lblQuotaInfo" data-mail-quota-full="1">Hạn mức Mail hôm nay: --</span> <i data-lucide="refresh-cw" class="w-3 h-3"></i></button>
+              <button type="button" onclick="openAdminRegisterCamperModal('', '')" class="px-3 py-1.5 rounded-xl bg-red-700 hover:bg-red-800 text-white font-extrabold">+ Admin Đăng ký Trại sinh mới (MSSV)</button>
+              <button type="button" id="btnPortalCtrlSyncDsdk" onclick="triggerSyncDsdkCampList()" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold">Đồng bộ DS trại (DSDK → Data trại đã ĐK)</button>
+              <button type="button" onclick="openQuickRoleByMssvModal('', 'TraiTruong', '')" class="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-red-950 font-extrabold">Cập nhật TT / TP / BTC (theo MSSV)</button>
+              <button type="button" onclick="openStudentMasterModal()" class="px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold">+ Thêm SV vào DataSinhVien</button>
+              <button type="button" onclick="openBulkImportModal()" class="px-3 py-1.5 rounded-xl bg-stone-700 hover:bg-stone-800 text-white font-bold">Nhập lô DataSinhVien</button>
+            </div>
+          </div>
+
+          <div id="deadlinesConfigRow" class="pt-2 border-t border-stone-200 flex items-center justify-between gap-2 flex-wrap text-xs">
+            <span class="font-bold text-stone-600">Thời hạn khóa cổng tự đăng ký (Trại sinh tự đổi tối đa 1 lần trại & 1 lần size áo; Admin đăng ký/điều chuyển mọi lúc):</span>
+            <div class="flex items-center gap-2 flex-wrap">
+              <label class="font-semibold">Hạn ĐK/đổi trại:</label>
+              <input type="datetime-local" id="inpDeadlineCamp" class="border border-stone-300 rounded-lg px-2 py-1">
+              <label class="font-semibold">Hạn đổi size áo:</label>
+              <input type="datetime-local" id="inpDeadlineSize" class="border border-stone-300 rounded-lg px-2 py-1">
+              <button type="button" onclick="saveDeadlines()" class="px-3 py-1.5 rounded-xl bg-red-700 hover:bg-red-800 text-white font-bold">Lưu thời hạn</button>
+            </div>
+          </div>
+        </div>
+
+        
+        <div id="studentsSubTabBar" class="flex items-center gap-2 mob-scroll-tabs max-w-full">
+          <button type="button" id="btnStdSubReg" onclick="switchStudentsSub('reg')" class="subtab-btn active px-4 py-2 rounded-xl border border-stone-300 text-xs font-bold">Danh sách Trại sinh (<span id="cntRegBadge">0</span>)</button>
+          <button type="button" id="btnStdSubMaster" onclick="switchStudentsSub('master')" class="subtab-btn px-4 py-2 rounded-xl border border-stone-300 text-xs font-bold">Kho Sinh viên KTX (<span id="cntMasterBadge">0</span>)</button>
+          <button type="button" id="btnStdSubUnreg" onclick="switchStudentsSub('unreg')" class="subtab-btn px-4 py-2 rounded-xl border border-stone-300 text-xs font-bold">Sinh viên chưa đăng ký trại (<span id="cntUnregBadge">0</span>)</button>
+          <button type="button" id="btnStdSubPreReg" onclick="switchStudentsSub('prereg')" class="subtab-btn px-4 py-2 rounded-xl border border-stone-300 text-xs font-bold">Đồng bộ DS Trại đã đăng ký trước</button>
+        </div>
+
+        
+        <div id="subPaneStdReg" class="glass-card rounded-2xl overflow-hidden">
+          <div class="p-4 border-b border-stone-200 flex items-center justify-between gap-2 flex-wrap">
+            <div class="flex items-center gap-2 flex-wrap">
+              <select id="fltStdCamp" onchange="renderStudentsModule()" class="text-xs font-semibold border border-stone-300 rounded-xl px-3 py-1.5 bg-white"></select>
+              <select id="fltStdGender" onchange="renderStudentsModule()" class="text-xs border border-stone-300 rounded-xl px-3 py-1.5 bg-white">
+                <option value="">Tất cả giới tính</option>
+                <option value="Nam">Nam</option>
+                <option value="Nữ">Nữ</option>
+              </select>
+              <input type="text" id="fltStdQuery" oninput="debouncedUiSearch('stdreg', renderStudentsModule)" placeholder="Tìm Trại sinh: MSSV, họ tên, SĐT, phòng, email..." class="text-xs border border-stone-300 rounded-xl px-3 py-1.5 w-full sm:w-64">
+            </div>
+
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <span id="badgeStudentsViewOnly" class="hidden px-2.5 py-1 rounded-full bg-amber-100 text-amber-900 border border-amber-300 text-[11px] font-extrabold">Chế độ Chỉ xem</span>
+              <button type="button" id="btnRegBarAdminAdd" onclick="openAdminRegisterCamperModal('', document.getElementById('fltStdCamp').value || '')" class="px-3 py-1.5 rounded-xl bg-red-700 hover:bg-red-800 text-white text-xs font-extrabold">+ Đăng ký Trại sinh mới (MSSV)</button>
+              <button type="button" id="btnRegBarResendFiltered" onclick="resendBulkEmails(false)" class="px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold">Gửi lại Mail bộ lọc</button>
+              <button type="button" id="btnRegBarResendUnsent" onclick="resendBulkEmails(true)" class="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-red-950 text-xs font-bold">Gửi mail chưa gửi</button>
+              <button type="button" id="btnStdExportExcel" onclick="exportFilteredRegsExcel()" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">Xuất Excel (.xlsx)</button>
+              <button type="button" id="btnStdExportCsv" onclick="exportFilteredRegsCSV()" class="px-3 py-1.5 rounded-xl bg-stone-600 hover:bg-stone-700 text-white text-xs font-bold">CSV</button>
+            </div>
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-xs text-left mobile-card-table">
+              <thead class="bg-stone-100 text-stone-700 font-bold border-b border-stone-200">
+                <tr>
+                  <th class="py-2.5 px-2.5">#</th>
+                  <th class="py-2.5 px-2.5">Tiểu trại</th>
+                  <th class="py-2.5 px-2.5">MSSV</th>
+                  <th class="py-2.5 px-2.5">Họ và tên Trại sinh</th>
+                  <th class="py-2.5 px-2.5 text-center">GT</th>
+                  <th class="py-2.5 px-2.5">Phòng KTX</th>
+                  <th class="py-2.5 px-2.5">Khoa / Ngành</th>
+                  <th class="py-2.5 px-2.5">SĐT</th>
+                  <th class="py-2.5 px-2.5 text-center">Size áo &amp; Ảnh thẻ</th>
+                  <th class="py-2.5 px-2.5">Trạng thái</th>
+                  <th id="thRegActionsCol" class="py-2.5 px-2.5 text-center">Thao tác</th>
+                </tr>
+              </thead>
+              <tbody id="tbodyRegStudents" class="divide-y divide-stone-100"></tbody>
+            </table>
+          </div>
+        </div>
+
+        
+        <div id="subPaneStdMaster" class="hidden glass-card rounded-2xl overflow-hidden">
+          <div class="p-3.5 bg-blue-50/60 border-b border-blue-200/80 flex items-center justify-between gap-2 flex-wrap text-xs">
+            <div id="lblMasterPaneBanner" class="text-slate-700 leading-relaxed">
+              <b>Phân quyền Admin • Kho Sinh viên KTX (DataSinhVien):</b> Vận hành độc lập (đã ngừng tự động đồng bộ danh sách mới từ sheet <b>Data sv</b> giúp hệ thống nhẹ và nhanh hơn).
+            </div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <select id="fltMasterStatus" onchange="APP.expandFullTable.stdmaster=false; renderStudentsModule()" class="border border-stone-300 rounded-xl px-2.5 py-1.5 bg-white font-semibold">
+                <option value="all">Tất cả Sinh viên KTX</option>
+                <option value="unreg">Chưa đăng ký trại</option>
+                <option value="reg">Đã đăng ký (Trại sinh)</option>
+              </select>
+              <input type="text" id="fltMasterQuery" oninput="APP.expandFullTable.stdmaster=false; debouncedUiSearch('stdmaster', renderStudentsModule)" placeholder="Tìm MSSV, họ tên, SĐT, phòng, lớp, khoa..." class="border border-stone-300 rounded-xl px-3 py-1.5 bg-white w-full sm:w-64">
+              <button type="button" onclick="triggerSyncDataSvFromServer()" class="hidden">Đồng bộ từ sheet Data sv</button>
+              <button type="button" onclick="exportMasterStudentsExcel()" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold">Xuất Excel</button>
+            </div>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-xs text-left mobile-card-table">
+              <thead class="bg-stone-100 text-stone-700 font-bold border-b border-stone-200">
+                <tr>
+                  <th class="py-2.5 px-2.5">#</th>
+                  <th class="py-2.5 px-2.5">MSSV</th>
+                  <th class="py-2.5 px-2.5">Họ và tên Sinh viên</th>
+                  <th class="py-2.5 px-2.5 text-center">GT</th>
+                  <th class="py-2.5 px-2.5">Ngày sinh / SĐT</th>
+                  <th class="py-2.5 px-2.5">Phòng KTX</th>
+                  <th class="py-2.5 px-2.5">Lớp / Khoa / Ngành</th>
+                  <th class="py-2.5 px-2.5">Email hệ thống</th>
+                  <th class="py-2.5 px-2.5 text-center">Trạng thái Trại sinh</th>
+                  <th class="py-2.5 px-2.5 text-center">Thao tác nhanh</th>
+                </tr>
+              </thead>
+              <tbody id="tbodyMasterStudents" class="divide-y divide-stone-100"></tbody>
+            </table>
+          </div>
+        </div>
+
+        
+        <div id="subPaneStdPreReg" class="hidden glass-card rounded-2xl p-4 sm:p-5 space-y-4 text-xs">
+          <div class="flex items-start justify-between gap-3 flex-wrap border-b border-stone-200 pb-3.5">
+            <div class="space-y-1">
+              <h3 class="text-sm font-extrabold text-red-900 uppercase">Đồng bộ tự động: Sheet DSDK (Cột G→V dấu X) → Data trại đã đăng ký (Cột I: TT01..TT15) → Trại sinh</h3>
+              <p class="text-stone-600 leading-relaxed">
+                • Tự động đọc sheet <b class="text-red-800">DSDK</b>: Quét từ <b>Cột G đến Cột V</b> (tương ứng Trại 1 đến Trại 15 ở <b>Hàng 1</b>); dấu <b>X</b> ở cột nào sẽ lấy tên trại ở Hàng 1 và quy đổi thành <code>TT01</code>..<code>TT15</code> ghi vào <b>Cột I</b> của sheet <b class="text-emerald-800">Data trại đã đăng ký</b>.<br>
+                • Mọi thông tin còn thiếu (Họ tên, Giới tính, SĐT, Email, Phòng ở, Ngành học) được hệ thống <b>tự động tra cứu bằng MSSV từ sheet DataSinhVien</b> và điền đầy đủ về sheet <b>Data trại đã đăng ký</b>.
+              </p>
+            </div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <button type="button" onclick="downloadPreRegTemplateExcel()" class="px-3 py-2 rounded-xl bg-stone-100 hover:bg-stone-200 text-slate-800 font-bold border border-stone-300">Tải file Excel mẫu</button>
+              <button type="button" id="btnRunPreRegSheetSync" onclick="triggerSyncDsdkCampList()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold shadow-sm">Đồng bộ DS trại ngay (DSDK → Data trại đã ĐK)</button>
+            </div>
+          </div>
+
+          <div class="flex items-center justify-between gap-3 flex-wrap bg-emerald-50/70 border border-emerald-200 rounded-xl px-3.5 py-2.5">
+            <label class="inline-flex items-center gap-2 cursor-pointer font-semibold text-emerald-950">
+              <input type="checkbox" id="chkPreRegOverwrite" checked class="w-4 h-4 accent-emerald-700 rounded">
+              <span>Nếu MSSV đã có trong Danh sách Trại sinh thì cập nhật lại Mã trại & Size áo theo danh sách nhập này</span>
+            </label>
+            <label class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-extrabold cursor-pointer">
+              <span>Tải lên file Excel (.xlsx / .csv) đã đăng ký trước</span>
+              <input type="file" accept=".xlsx,.xls,.csv" onchange="handleUploadPreRegExcel(this)" class="hidden">
+            </label>
+          </div>
+
+          <div class="space-y-2">
+            <div class="font-bold text-slate-800">Hoặc dán trực tiếp các dòng từ Excel / Google Sheets vào ô bên dưới để đồng bộ ngay (hỗ trợ Copy–Paste nhiều cột có Tab hoặc dấu phẩy):</div>
+            <textarea id="txtPreRegPaste" rows="6" placeholder="Ví dụ (mỗi dòng 1 trại sinh - chỉ cần MSSV và Mã trại, hoặc dán nguyên bảng từ Excel):&#10;4901104001&#9;TT01&#9;L&#10;5001901022&#9;TT02&#9;M&#10;4801101099&#9;15&#9;XL&#9;Nguyễn Văn Cựu&#9;Nam&#9;0909123456" class="w-full border border-stone-300 rounded-xl p-3 font-mono text-xs bg-white focus:outline-none focus:border-red-600"></textarea>
+            <div class="flex items-center justify-end gap-2">
+              <button type="button" onclick="document.getElementById('txtPreRegPaste').value=''" class="px-3 py-1.5 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-700 font-bold">Xóa ô dán</button>
+              <button type="button" onclick="processPastePreRegCampers()" class="px-4 py-2 rounded-xl bg-red-700 hover:bg-red-800 text-white font-extrabold">Đồng bộ dữ liệu vừa dán sang Trại sinh</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      
+      <section id="pane-budget" class="tab-pane hidden space-y-4">
+        <div class="glass-card rounded-2xl p-4 flex items-center justify-between gap-3 flex-wrap">
+          <div>
+            <h2 id="lblOrgPaneTitle" class="text-base font-extrabold text-red-900">BAN TỔ CHỨC (PHÂN CÔNG NHIỆM VỤ • KINH PHÍ • VĂN BẢN NGHỊ ĐỊNH 30)</h2>
+            <p id="lblOrgPaneSubtitle" class="text-xs text-stone-500">Điều phối tiến độ 7 Tiểu ban chuyên môn, quản lý dự trù – quyết toán ngân sách và xuất bản văn bản hành chính A4 chuẩn Nghị định 30/2020/NĐ-CP</p>
+          </div>
+          <div id="orgSubTabBtnGroup" class="inline-flex rounded-xl border border-stone-200 p-1 bg-stone-100 text-xs font-bold gap-1 mob-scroll-tabs max-w-full">
+            <button type="button" id="btnOrgTabTasks" onclick="switchOrgSubTab('tasks')" class="px-3.5 py-2 rounded-lg bg-red-700 text-white shadow-xs inline-flex items-center gap-1.5">
+              <i data-lucide="list-checks" class="w-4 h-4"></i> 1. Phân công BTC
+            </button>
+            <button type="button" id="btnOrgTabBudget" onclick="switchOrgSubTab('budget')" class="px-3.5 py-2 rounded-lg text-stone-600 hover:text-red-800 inline-flex items-center gap-1.5">
+              <i data-lucide="wallet" class="w-4 h-4"></i> 2. Kinh phí Hội trại
+            </button>
+            <button type="button" id="btnOrgTabPrint" onclick="switchOrgSubTab('print')" class="px-3.5 py-2 rounded-lg text-stone-600 hover:text-red-800 inline-flex items-center gap-1.5">
+              <i data-lucide="printer" class="w-4 h-4"></i> 3. In Nghị định 30 & Bằng khen
+            </button>
+          </div>
+        </div>
+
+        
+        <div id="orgTasksWrap" class="glass-card rounded-2xl overflow-hidden">
+          <div class="p-4 border-b border-stone-200 flex items-center justify-between gap-2 flex-wrap">
+            <div>
+              <h3 class="text-sm font-extrabold text-slate-800">PHÂN CÔNG NHIỆM VỤ BAN TỔ CHỨC & 7 TIỂU BAN CHUYÊN MÔN</h3>
+              <p class="text-xs text-stone-500">Kéo thanh trượt để cập nhật tiến độ chuẩn bị thực tế của từng tiểu ban</p>
+            </div>
+            <button type="button" id="btnAddTaskItem" onclick="openTaskModal()" class="px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold">+ Thêm hạng mục công việc</button>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-xs text-left mobile-card-table">
+              <thead class="bg-stone-100 text-stone-700 font-bold border-b border-stone-200">
+                <tr>
+                  <th class="py-2.5 px-3 text-center">#</th>
+                  <th class="py-2.5 px-3">Tiểu ban phụ trách</th>
+                  <th class="py-2.5 px-3">Đầu mối</th>
+                  <th class="py-2.5 px-3">Nhiệm vụ trọng tâm</th>
+                  <th class="py-2.5 px-3">Thời hạn</th>
+                  <th class="py-2.5 px-3 w-52">Tiến độ hoàn thành</th>
+                </tr>
+              </thead>
+              <tbody id="tbodyTasks" class="divide-y divide-stone-100"></tbody>
+            </table>
+          </div>
+        </div>
+
+        
+        <div id="budgetSectionWrap" class="hidden space-y-4">
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+            <div class="lg:col-span-8 glass-card rounded-2xl overflow-hidden">
+              <div class="p-4 border-b border-stone-200 flex items-center justify-between gap-2 flex-wrap">
+                <div>
+                  <h3 class="text-sm font-extrabold text-red-900">DỰ TRÙ & QUYẾT TOÁN KINH PHÍ HỘI TRẠI (15 TIỂU TRẠI)</h3>
+                  <p class="text-xs text-stone-500">Theo dõi chênh lệch dự trù và thực chi theo 5 nhóm hạng mục</p>
+                </div>
+                <div class="flex items-center gap-2">
+                  <button type="button" id="btnAddBudgetItem" onclick="openBudgetModal()" class="px-3 py-1.5 rounded-xl bg-red-700 hover:bg-red-800 text-white text-xs font-bold">+ Thêm khoản chi</button>
+                  <button type="button" onclick="exportBudgetExcel()" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">Xuất Excel</button>
+                </div>
+              </div>
+              <div class="overflow-x-auto">
+                <table class="w-full text-xs text-left">
+                  <thead class="bg-stone-100 text-stone-700 font-bold border-b border-stone-200">
+                    <tr>
+                      <th class="py-2.5 px-2.5 text-center">#</th>
+                      <th class="py-2.5 px-2.5">Nội dung khoản chi</th>
+                      <th class="py-2.5 px-2 text-center">ĐVT</th>
+                      <th class="py-2.5 px-2 text-center">SL</th>
+                      <th class="py-2.5 px-2.5 text-right">Dự trù (đ)</th>
+                      <th class="py-2.5 px-2.5 text-right">Thực chi (đ)</th>
+                      <th class="py-2.5 px-2.5 text-right">Chênh lệch</th>
+                      <th class="py-2.5 px-2 text-center">Sửa</th>
+                    </tr>
+                  </thead>
+                  <tbody id="tbodyBudget" class="divide-y divide-stone-100"></tbody>
+                  <tfoot id="tfootBudget" class="bg-stone-100 font-extrabold"></tfoot>
+                </table>
+              </div>
+            </div>
+
+            <div class="lg:col-span-4 glass-card rounded-2xl p-4 flex flex-col justify-between">
+              <div>
+                <h3 class="text-sm font-bold text-slate-800 mb-1">Cơ cấu Dự trù theo 5 Nhóm chi</h3>
+                <p class="text-xs text-stone-500 mb-3">Tỷ trọng phân bổ ngân sách Hội trại Xuân 2027</p>
+                <div class="relative h-64 w-full">
+                  <canvas id="chartBudget"></canvas>
+                </div>
+              </div>
+              <div id="budgetSummaryPills" class="mt-3 pt-3 border-t border-stone-200 space-y-1.5 text-xs"></div>
+            </div>
+          </div>
+        </div>
+
+        
+        <div id="orgPrintWrap" class="hidden space-y-4">
+          <div class="glass-card rounded-2xl p-4 flex items-center justify-between gap-3 flex-wrap">
+            <div>
+              <h3 class="text-sm font-extrabold text-red-900">XUẤT BẢN VĂN BẢN HÀNH CHÍNH CHUẨN NGHỊ ĐỊNH 30/2020/NĐ-CP & BẰNG KHEN</h3>
+              <p class="text-xs text-stone-500">Xem trước trực tiếp trên trang A4 chuẩn thể thức (Quốc hiệu, Tiêu ngữ, Times New Roman 13pt, lề chuẩn) trước khi bấm In / Lưu PDF</p>
+            </div>
+            <button type="button" onclick="triggerWindowPrint()" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-red-700 hover:bg-red-800 text-white text-xs font-extrabold shadow">
+              <i data-lucide="printer" class="w-4 h-4"></i> In ngay / Lưu PDF khổ A4
+            </button>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+            <div class="lg:col-span-4 space-y-2.5">
+              <button type="button" onclick="previewNd30Doc('kehoach')" class="w-full text-left glass-card hover:border-red-400 rounded-2xl p-3.5 transition">
+                <div class="font-extrabold text-xs text-red-800">1. Kế hoạch Tổ chức Hội trại Xuân 2027</div>
+                <p class="text-[11px] text-stone-500 mt-0.5">Đầy đủ Quốc hiệu, mục đích, quy mô 15 trại & chương trình 30–31/12/2026</p>
+              </button>
+              <button type="button" onclick="previewNd30Doc('ds_trai')" class="w-full text-left glass-card hover:border-red-400 rounded-2xl p-3.5 transition">
+                <div class="font-extrabold text-xs text-slate-800">2. Danh sách Nhân sự & Chỉ tiêu 15 Tiểu trại</div>
+                <p class="text-[11px] text-stone-500 mt-0.5">Bảng tổng hợp 9 vị trí phụ trách, điều hành & quân số từng tiểu trại</p>
+              </button>
+              <button type="button" onclick="previewNd30Doc('ds_traisinh')" class="w-full text-left glass-card hover:border-red-400 rounded-2xl p-3.5 transition">
+                <div class="font-extrabold text-xs text-slate-800">3. Danh sách Trại sinh đã đăng ký</div>
+                <p class="text-[11px] text-stone-500 mt-0.5">Danh sách trích ngang MSSV, Phòng KTX, Ngành học, Size áo</p>
+              </button>
+              <button type="button" onclick="previewNd30Doc('phieu_cham')" class="w-full text-left glass-card hover:border-red-400 rounded-2xl p-3.5 transition">
+                <div class="font-extrabold text-xs text-slate-800">4. Phiếu chấm điểm mẫu Ban Giám khảo</div>
+                <p class="text-[11px] text-stone-500 mt-0.5">Biểu mẫu chấm 15 tiểu trại có phần chữ ký Giám khảo</p>
+              </button>
+              <button type="button" onclick="previewNd30Doc('tonghop')" class="w-full text-left glass-card hover:border-red-400 rounded-2xl p-3.5 transition">
+                <div class="font-extrabold text-xs text-slate-800">5. Bảng Tổng hợp Điểm & Xếp hạng Toàn đoàn</div>
+                <p class="text-[11px] text-stone-500 mt-0.5">Biên bản kết quả chính thức trình Trưởng BTC & Giám đốc KTX</p>
+              </button>
+              <button type="button" id="btnNd30DocKinhPhi" onclick="previewNd30Doc('kinhphi')" class="w-full text-left glass-card hover:border-red-400 rounded-2xl p-3.5 transition">
+                <div class="font-extrabold text-xs text-slate-800">6. Bảng Dự trù & Quyết toán Kinh phí</div>
+                <p class="text-[11px] text-stone-500 mt-0.5">Tổng hợp 12 hạng mục chi kèm chữ ký Người lập, Kế toán, Ban Giám đốc</p>
+              </button>
+              <button type="button" onclick="previewNd30Doc('giaykhen')" class="w-full text-left glass-card hover:border-amber-500 bg-amber-50/50 rounded-2xl p-3.5 transition">
+                <div class="font-extrabold text-xs text-amber-900">7. Giấy Chứng nhận / Giấy khen Tập thể & Cá nhân</div>
+                <p class="text-[11px] text-stone-600 mt-0.5">Mẫu Giấy chứng nhận Giải Toàn đoàn & Danh hiệu Trại sinh tiêu biểu</p>
+              </button>
+            </div>
+
+            <div class="lg:col-span-8 glass-card rounded-2xl p-4 sm:p-6 bg-stone-200/70 overflow-x-auto">
+              <div id="nd30LivePreview" class="bg-white text-black shadow-xl mx-auto p-6 sm:p-10 rounded max-w-[794px] min-h-[600px]" style="font-family: 'Times New Roman', Times, serif; font-size: 12.5pt; line-height: 1.38;"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      
+      <section id="pane-admin" class="tab-pane hidden space-y-5">
+        
+        <div class="glass-card rounded-2xl overflow-hidden border-2 border-amber-300/80">
+          <div class="p-4 tet-gradient text-white flex items-center justify-between gap-3 flex-wrap">
+            <div>
+              <h3 class="text-sm sm:text-base font-extrabold flex items-center gap-2">
+                <span>🌼</span> TÙY CHỈNH GIAO DIỆN TRANG ĐĂNG NHẬP & GIAO DIỆN CHÍNH (XUÂN ĐINH MÙI 2027) <span>🌸</span>
+              </h3>
+              <p class="text-xs text-amber-100/90 mt-0.5">Chỉnh sửa tiêu đề, lời chào, bật/tắt hoa mai – hoa đào và thay đổi ảnh giao diện chính trực tiếp từ máy tính hoặc URL</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <button type="button" onclick="resetUiCustomizationDefault()" class="px-3 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 border border-white/30 text-white text-xs font-bold">Khôi phục mặc định</button>
+              <button type="button" onclick="saveUiCustomizationConfig()" class="px-4 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-red-950 text-xs font-extrabold shadow">Lưu & Áp dụng Giao diện</button>
+            </div>
+          </div>
+
+          <div class="p-5 grid grid-cols-1 lg:grid-cols-12 gap-5 text-xs bg-gradient-to-br from-amber-50/40 via-white to-rose-50/30">
+            
+            <div class="lg:col-span-4 space-y-3 p-4 rounded-2xl bg-white border border-amber-200/80 shadow-xs">
+              <div class="font-extrabold text-red-900 text-xs uppercase tracking-wider flex items-center gap-1.5">
+                <i data-lucide="log-in" class="w-4 h-4 text-red-700"></i> 1. Thông tin Trang Đăng nhập
+              </div>
+              <div>
+                <label class="block font-bold text-slate-700 mb-1">Dòng tên đơn vị (Badge phía trên)</label>
+                <input type="text" id="cfgUiLoginBadge" placeholder="KÝ TÚC XÁ TRƯỜNG ĐẠI HỌC SƯ PHẠM TP.HCM" class="w-full border border-stone-300 rounded-xl px-3 py-1.5 font-semibold">
+              </div>
+              <div>
+                <label class="block font-bold text-slate-700 mb-1">Tiêu đề lớn Trang Đăng nhập</label>
+                <input type="text" id="cfgUiLoginTitle" placeholder="HỘI TRẠI XUÂN ĐINH MÙI 2027" class="w-full border border-stone-300 rounded-xl px-3 py-1.5 font-bold text-red-800">
+              </div>
+              <div>
+                <label class="block font-bold text-slate-700 mb-1">Lời chào / Mô tả Trang Đăng nhập</label>
+                <input type="text" id="cfgUiLoginSubtitle" placeholder="Mừng Đảng quang vinh – Mừng Xuân Đinh Mùi..." class="w-full border border-stone-300 rounded-xl px-3 py-1.5">
+              </div>
+              <div>
+                <label class="block font-bold text-slate-700 mb-1">Địa chỉ / Chân trang Đăng nhập</label>
+                <input type="text" id="cfgUiLoginFooter" placeholder="351A Đường Lạc Long Quân, Phường Hòa Bình, TP.HCM" class="w-full border border-stone-300 rounded-xl px-3 py-1.5">
+              </div>
+            </div>
+
+            
+            <div class="lg:col-span-4 space-y-3 p-4 rounded-2xl bg-white border border-amber-200/80 shadow-xs">
+              <div class="font-extrabold text-red-900 text-xs uppercase tracking-wider flex items-center gap-1.5">
+                <i data-lucide="layout-template" class="w-4 h-4 text-red-700"></i> 2. Thông tin Giao diện Chính
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div>
+                  <label class="block font-bold text-slate-700 mb-1">Tiêu đề Thanh Header</label>
+                  <input type="text" id="cfgUiHeaderTitle" class="w-full border border-stone-300 rounded-xl px-3 py-1.5 font-bold">
+                </div>
+                <div>
+                  <label class="block font-bold text-slate-700 mb-1">Nhãn thời gian Header</label>
+                  <input type="text" id="cfgUiTimeBadge" class="w-full border border-stone-300 rounded-xl px-3 py-1.5">
+                </div>
+              </div>
+              <div>
+                <label class="block font-bold text-slate-700 mb-1">Phụ đề Đơn vị trên Header</label>
+                <input type="text" id="cfgUiHeaderSubtitle" class="w-full border border-stone-300 rounded-xl px-3 py-1.5">
+              </div>
+              <div>
+                <label class="block font-bold text-slate-700 mb-1">Nhãn chủ đề trên Ảnh Banner chính</label>
+                <input type="text" id="cfgUiHeroBadge" class="w-full border border-stone-300 rounded-xl px-3 py-1.5 font-semibold">
+              </div>
+              <div>
+                <label class="block font-bold text-slate-700 mb-1">Tiêu đề lớn trên Ảnh giao diện chính</label>
+                <input type="text" id="cfgUiHeroTitle" class="w-full border border-stone-300 rounded-xl px-3 py-1.5 font-bold text-red-800">
+              </div>
+              <div>
+                <label class="block font-bold text-slate-700 mb-1">Mô tả dưới tiêu đề chính</label>
+                <textarea id="cfgUiHeroSubtitle" rows="2" class="w-full border border-stone-300 rounded-xl px-3 py-1.5"></textarea>
+              </div>
+              <label class="inline-flex items-center gap-2 pt-1 cursor-pointer font-bold text-amber-950">
+                <input type="checkbox" id="cfgUiShowBlossoms" checked class="w-4 h-4 accent-red-700 rounded">
+                <span>Hiển thị trang trí cành Hoa Mai – Hoa Đào & cánh hoa xuân</span>
+              </label>
+            </div>
+
+            
+            <div class="lg:col-span-4 space-y-3 p-4 rounded-2xl bg-white border border-amber-200/80 shadow-xs flex flex-col justify-between">
+              <div class="space-y-2.5">
+                <div class="font-extrabold text-red-900 text-xs uppercase tracking-wider flex items-center gap-1.5">
+                  <i data-lucide="image-plus" class="w-4 h-4 text-red-700"></i> 3. Ảnh nền Giao diện Chính & Đăng nhập
+                </div>
+                <div class="rounded-2xl overflow-hidden border-2 border-amber-300 bg-stone-100 h-36 relative">
+                  <img id="cfgHeroImgPreview" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="Xem trước ảnh giao diện" class="w-full h-full object-cover">
+                  <span class="absolute bottom-2 right-2 px-2 py-0.5 rounded-lg bg-black/65 text-amber-200 text-[10px] font-bold">Xem trước trực tiếp</span>
+                </div>
+
+                <div class="flex items-center gap-2 flex-wrap">
+                  <label class="flex-1 text-center py-2 px-3 rounded-xl bg-red-700 hover:bg-red-800 text-white font-extrabold cursor-pointer transition">
+                    📁 Tải ảnh mới từ máy lên
+                    <input type="file" id="inpUploadHeroImg" accept="image/*" onchange="handleUploadCustomHeroImage(this)" class="hidden">
+                  </label>
+                  <button type="button" onclick="clearCustomHeroImage()" class="py-2 px-3 rounded-xl bg-stone-200 hover:bg-stone-300 text-stone-700 font-bold" title="Dùng lại ảnh Xuân Đinh Mùi mặc định">Ảnh mặc định</button>
+                </div>
+
+                <div>
+                  <label class="block font-bold text-slate-700 mb-1">Hoặc dán Link URL ảnh (hỗ trợ cả Link ảnh Google Drive công khai)</label>
+                  <input type="text" id="cfgUiHeroImageUrl" oninput="previewCustomHeroUrlInput(this.value)" placeholder="https://... hoặc link chia sẻ ảnh Google Drive" class="w-full border border-stone-300 rounded-xl px-3 py-1.5 text-[11px]">
+                </div>
+              </div>
+              <p class="text-[11px] text-stone-500 leading-snug bg-amber-50 p-2.5 rounded-xl border border-amber-200/70">
+                <b>Tự động tối ưu:</b> Ảnh tải từ máy được nén sắc nét tự động và lưu phân mảnh an toàn trên Google Sheets để mọi thiết bị truy cập đều thấy ảnh mới!
+              </p>
+            </div>
+          </div>
+        </div>
+
+        
+        <div class="glass-card rounded-2xl p-5 space-y-4">
+          <div class="flex items-center justify-between gap-3 flex-wrap">
+            <div>
+              <h3 class="text-sm sm:text-base font-extrabold text-red-900">CÀI ĐẶT HỆ THỐNG, PHÂN QUYỀN & SAO LƯU DỮ LIỆU</h3>
+              <p class="text-xs text-stone-500">Mọi thay đổi được lưu tự động trên trình duyệt và đồng bộ hai chiều khi triển khai trên Google Sheets</p>
+            </div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <button type="button" onclick="exportSystemJson()" class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold inline-flex items-center gap-1.5">
+                <i data-lucide="download" class="w-4 h-4"></i> Xuất bản sao lưu (.json)
+              </button>
+              <label class="px-3 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer">
+                <i data-lucide="upload" class="w-4 h-4"></i> Khôi phục từ file (.json)
+                <input type="file" id="inpRestoreJson" accept=".json" onchange="importSystemJson(this)" class="hidden">
+              </label>
+              <button type="button" onclick="loadRichDemoDataConfirm()" class="px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-red-950 text-xs font-extrabold">Nạp dữ liệu mẫu đầy đủ</button>
+              <button type="button" onclick="resetBlankProductionConfirm()" class="px-3 py-2 rounded-xl bg-stone-200 hover:bg-stone-300 text-stone-800 text-xs font-bold">Đặt về 0 điểm / 0 ĐK (Chạy thật)</button>
+            </div>
+          </div>
+
+          
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-3 pt-3 border-t border-stone-200 text-xs">
+            <div>
+              <label class="block font-semibold text-stone-600 mb-1">Tên Hội trại chính thức</label>
+              <input type="text" id="cfgTenHoiTrai" class="w-full border border-stone-300 rounded-xl px-3 py-1.5 font-semibold">
+            </div>
+            <div>
+              <label class="block font-semibold text-stone-600 mb-1">Số hiệu Kế hoạch (NĐ 30)</label>
+              <input type="text" id="cfgSoKeHoach" class="w-full border border-stone-300 rounded-xl px-3 py-1.5">
+            </div>
+            <div>
+              <label class="block font-semibold text-stone-600 mb-1">Ngày ký văn bản</label>
+              <input type="text" id="cfgNgayKy" class="w-full border border-stone-300 rounded-xl px-3 py-1.5">
+            </div>
+            <div class="md:col-span-2">
+              <label class="block font-semibold text-stone-600 mb-1">Địa điểm tổ chức</label>
+              <input type="text" id="cfgDiaDiem" class="w-full border border-stone-300 rounded-xl px-3 py-1.5">
+            </div>
+            <div class="flex items-end">
+              <button type="button" onclick="saveGeneralConfig()" class="w-full py-1.5 px-4 rounded-xl bg-red-700 hover:bg-red-800 text-white font-bold">Lưu cấu hình thông tin chung</button>
+            </div>
+          </div>
+        </div>
+
+        
+        <div class="glass-card rounded-2xl overflow-hidden">
+          <div class="p-4 tet-gradient text-white flex items-center justify-between gap-2 flex-wrap">
+            <span class="text-sm font-extrabold">MA TRẬN PHÂN QUYỀN CHỨC NĂNG (7 VAI TRÒ × 11 QUYỀN)</span>
+            <button type="button" onclick="savePermMatrix()" class="px-3.5 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-red-950 text-xs font-extrabold">Lưu bảng phân quyền</button>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-xs text-center">
+              <thead class="bg-stone-100 text-stone-700 font-bold border-b border-stone-200">
+                <tr>
+                  <th class="py-2.5 px-3 text-left">Vai trò hệ thống</th>
+                  <th class="py-2.5 px-1.5">Tổng quan</th>
+                  <th class="py-2.5 px-1.5">Sửa Lịch</th>
+                  <th class="py-2.5 px-1.5">Sửa 15 Trại</th>
+                  <th class="py-2.5 px-1.5">Trại mình</th>
+                  <th class="py-2.5 px-1.5">Chấm điểm</th>
+                  <th class="py-2.5 px-1.5">Xem KP</th>
+                  <th class="py-2.5 px-1.5">Sửa KP</th>
+                  <th class="py-2.5 px-1.5">Tiến độ BTC</th>
+                  <th class="py-2.5 px-1.5">QL Trại sinh</th>
+                  <th class="py-2.5 px-1.5">In NĐ 30</th>
+                  <th class="py-2.5 px-1.5">Quản trị</th>
+                </tr>
+              </thead>
+              <tbody id="tbodyPermMatrix" class="divide-y divide-stone-100"></tbody>
+            </table>
+          </div>
+        </div>
+
+        
+        <div class="glass-card rounded-2xl overflow-hidden">
+          <div class="p-4 border-b border-stone-200 flex items-center justify-between gap-2 flex-wrap">
+            <div>
+              <span class="text-sm font-extrabold text-slate-800">TÀI KHOẢN BAN TỔ CHỨC &amp; BAN ĐIỀU HÀNH TIỂU TRẠI</span>
+              <p class="text-[11px] text-stone-500 mt-0.5">Quản lý tài khoản và gửi Email thông tin đăng nhập cho <b>Ban Tổ chức, Trại trưởng, Trại phó</b> của 15 Tiểu trại</p>
+            </div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <button type="button" onclick="autoSyncStaffUsersFromCamps()" class="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-red-950 text-xs font-extrabold shadow-xs" title="Tự động cấp/cập nhật tài khoản Thành viên BTC, Trại trưởng & Trại phó từ danh sách 15 Tiểu trại">⚡ Cấp/Đồng bộ User BTC, TT &amp; TP từ 15 Trại</button>
+              <button type="button" onclick="openBulkSendStaffMailModal()" class="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shadow-xs inline-flex items-center gap-1.5">
+                <i data-lucide="mail-check" class="w-4 h-4"></i> Gửi Mail Tài khoản (BTC / TT / TP)
+              </button>
+              <button type="button" onclick="openUserAccountModal()" class="px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold">+ Tạo tài khoản mới</button>
+            </div>
+          </div>
+          <div class="px-4 py-2.5 bg-stone-50/80 border-b border-stone-200 flex items-center justify-between gap-2 flex-wrap text-xs">
+            <div class="flex items-center gap-2 flex-wrap">
+              <select id="fltAdminUserRole" onchange="renderAdminUsersTable()" class="border border-stone-300 rounded-xl px-2.5 py-1.5 bg-white font-semibold text-slate-800">
+                <option value="all">Tất cả vai trò</option>
+                <option value="staff_mail_group">Nhóm nhận Mail TK (BTC + Trại trưởng + Trại phó)</option>
+                <option value="thuong_truc_btc">Thường trực BTC</option>
+                <option value="thanh_vien_btc">Thành viên BTC</option>
+                <option value="trai_truong">Trại trưởng</option>
+                <option value="trai_pho">Trại phó</option>
+                <option value="ctv">Cộng tác viên</option>
+                <option value="admin">Admin</option>
+              </select>
+              <select id="fltAdminUserMail" onchange="renderAdminUsersTable()" class="border border-stone-300 rounded-xl px-2.5 py-1.5 bg-white font-semibold text-slate-800">
+                <option value="all">Tất cả trạng thái Mail</option>
+                <option value="unsent">Chưa gửi Mail TK</option>
+                <option value="sent">Đã gửi Mail TK</option>
+                <option value="missing_email">Thiếu địa chỉ Email</option>
+              </select>
+              <input type="text" id="inpAdminUserSearch" oninput="debouncedUiSearch('admuser', renderAdminUsersTable)" placeholder="Tìm Username, họ tên, email, mã trại..." class="border border-stone-300 rounded-xl px-3 py-1.5 bg-white w-full sm:w-60">
+            </div>
+            <div class="flex items-center gap-2 flex-wrap"><span id="lblAdminUserMailStats" class="text-[11px] font-bold text-stone-600"></span><button type="button" onclick="refreshLiveMailQuota(false)" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-blue-50 hover:bg-blue-100 text-blue-800 border border-blue-200 text-[11px] font-extrabold"><span>📧 Quota:</span> <span data-mail-quota-text="1">--</span> <i data-lucide="refresh-cw" class="w-3 h-3"></i></button></div>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-xs text-left mobile-card-table">
+              <thead class="bg-stone-100 text-stone-700 font-bold border-b border-stone-200">
+                <tr>
+                  <th class="py-2.5 px-3">Username</th>
+                  <th class="py-2.5 px-3">Họ và tên</th>
+                  <th class="py-2.5 px-3">Vai trò</th>
+                  <th class="py-2.5 px-3">Phạm vi Tiểu trại</th>
+                  <th class="py-2.5 px-3">Email nhận Tài khoản</th>
+                  <th class="py-2.5 px-3 text-center">TT Mail TK</th>
+                  <th class="py-2.5 px-3 text-center">Trạng thái</th>
+                  <th class="py-2.5 px-3 text-center">Thao tác</th>
+                </tr>
+              </thead>
+              <tbody id="tbodyUsersList" class="divide-y divide-stone-100"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===============================================================
+           PANE MỚI 1: GỬI MAIL ĐĂNG KÝ SIZE ÁO & NHẮC ĐĂNG KÝ SIZE ÁO
+           Quyền: Chỉ Admin & Ban Tổ chức (TV BTC phụ trách trại nào hiện trại đó)
+           =============================================================== -->
+      <section id="pane-mailshirt" class="tab-pane hidden space-y-4">
+        <div class="glass-card rounded-2xl p-4 space-y-3 border-l-4 border-l-rose-600">
+          <div class="flex items-start justify-between gap-3 flex-wrap">
+            <div>
+              <h2 class="text-base font-extrabold text-red-900 flex items-center gap-2">
+                <i data-lucide="id-card" class="w-5 h-5 text-rose-700 shrink-0"></i>
+                <span>TRUNG TÂM GỬI EMAIL ĐĂNG KÝ &amp; NHẮC ĐĂNG KÝ SIZE ÁO - THẺ TRẠI</span>
+              </h2>
+              <p id="lblMailShirtPermBanner" class="text-xs text-stone-600 mt-0.5">
+                Chức năng dành riêng cho <b>Admin</b> và <b>Ban Tổ chức</b> • BTC phụ trách Tiểu trại nào chỉ hiển thị và gửi thông báo Size áo &amp; Ảnh chân dung Thẻ trại cho đúng Tiểu trại đó.
+              </p>
+            </div>
+            <div class="flex items-center gap-2 flex-wrap max-w-full">
+              <button type="button" onclick="refreshLiveMailQuota(false)" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-800 border border-blue-200 text-xs font-extrabold" title="Làm mới hạn mức gửi Gmail hôm nay">
+                <i data-lucide="gauge" class="w-3.5 h-3.5"></i>
+                <span>Hạn mức Mail: <b data-mail-quota-text="1">--</b></span>
+                <i data-lucide="refresh-cw" class="w-3 h-3"></i>
+              </button>
+              <div class="inline-flex rounded-xl bg-stone-100 p-1 border border-stone-200 text-xs font-extrabold gap-1 mob-scroll-tabs max-w-full">
+                <button type="button" id="btnMailShirtModeInvite" onclick="switchShirtMailMode('invite')" class="px-3.5 py-2 rounded-lg transition inline-flex items-center gap-1.5 bg-white text-slate-700">
+                  <i data-lucide="mail-plus" class="w-4 h-4"></i> 1. Gửi mail ĐK Size áo - Thẻ trại
+                </button>
+                <button type="button" id="btnMailShirtModeRemind" onclick="switchShirtMailMode('remind')" class="px-3.5 py-2 rounded-lg transition inline-flex items-center gap-1.5 bg-red-700 text-white shadow-xs">
+                  <i data-lucide="bell-ring" class="w-4 h-4"></i> 2. Gửi mail nhắc ĐK Size áo - Thẻ trại
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3 text-xs">
+            <div class="p-3 rounded-2xl bg-stone-50 border border-stone-200">
+              <div class="text-stone-500 font-bold uppercase text-[10.5px] sm:text-[11px]">Trại sinh phạm vi</div>
+              <div class="text-xl font-black text-slate-900 mt-0.5"><span id="kpiMailShirtTotal">0</span> TS</div>
+              <div id="lblMailShirtScopeSub" class="text-[11px] text-stone-500 mt-0.5">Toàn Hội trại</div>
+            </div>
+            <div class="p-3 rounded-2xl bg-emerald-50/70 border border-emerald-200">
+              <div class="text-emerald-800 font-bold uppercase text-[10.5px] sm:text-[11px]">Đã đủ Size &amp; Ảnh thẻ</div>
+              <div class="text-xl font-black text-emerald-700 mt-0.5"><span id="kpiMailShirtDone">0</span> TS</div>
+              <div id="lblMailShirtDoneSub" class="text-[11px] text-emerald-700/80 mt-0.5">Hoàn tất cả 2 mục</div>
+            </div>
+            <div class="p-3 rounded-2xl bg-amber-50/90 border border-amber-300">
+              <div class="text-amber-900 font-bold uppercase text-[10.5px] sm:text-[11px]">Thiếu Size / Ảnh thẻ</div>
+              <div class="text-xl font-black text-red-700 mt-0.5"><span id="kpiMailShirtMissing">0</span> TS</div>
+              <div id="lblMailShirtMissingSub" class="text-[11px] text-amber-800 mt-0.5">Đối tượng gửi mail nhắc</div>
+            </div>
+            <div class="p-3 rounded-2xl bg-blue-50/70 border border-blue-200">
+              <div class="text-blue-800 font-bold uppercase text-[10.5px] sm:text-[11px]">Đã gửi Email</div>
+              <div class="text-xl font-black text-blue-700 mt-0.5"><span id="kpiMailShirtSent">0</span> TS</div>
+              <div class="text-[11px] text-blue-700/80 mt-0.5">Có lưu vết thời gian gửi</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+          <div class="lg:col-span-7 space-y-4">
+            <div class="glass-card rounded-2xl p-4 space-y-3 text-xs">
+              <div class="flex items-center justify-between gap-2 flex-wrap border-b border-stone-200 pb-2.5">
+                <span id="lblMailShirtFormHeader" class="text-sm font-extrabold text-slate-800">CẤU HÌNH NỘI DUNG &amp; PHẠM VI GỬI EMAIL</span>
+                <button type="button" onclick="switchTab('shirtreg')" class="text-[11px] font-bold text-red-700 hover:underline">← Xem bảng Đăng ký size áo - Thẻ trại</button>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label class="block font-bold text-slate-700 mb-1">Tiểu trại hiển thị &amp; nhận Mail (*)</label>
+                  <select id="selMailShirtCamp" onchange="onChangeShirtMailFilters()" class="w-full border-2 border-red-200 rounded-xl px-3 py-2 bg-white font-extrabold text-slate-800"></select>
+                </div>
+                <div>
+                  <label class="block font-bold text-slate-700 mb-1">Lọc đối tượng Trại sinh</label>
+                  <select id="selMailShirtFilter" onchange="onChangeShirtMailFilters()" class="w-full border border-stone-300 rounded-xl px-3 py-2 bg-white font-semibold text-slate-800">
+                    <option value="missing_any">Thiếu Size áo hoặc Ảnh thẻ trại (Cần nhắc)</option>
+                    <option value="missing_size">Chưa đăng ký Size áo</option>
+                    <option value="missing_photo">Chưa tải lên Ảnh chân dung Thẻ trại</option>
+                    <option value="all">Tất cả Trại sinh trong phạm vi</option>
+                    <option value="unsent_mail">Chưa từng gửi Email thông báo</option>
+                    <option value="done_size">Đã hoàn tất đủ Size áo &amp; Ảnh thẻ</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block font-bold text-slate-700 mb-1">Hạn chót đăng ký Size áo &amp; Ảnh thẻ đính kèm</label>
+                  <input type="text" id="inpMailShirtDeadline" oninput="renderShirtMailPreviewCard()" placeholder="VD: 23g59 ngày 22/12/2026" class="w-full border border-stone-300 rounded-xl px-3 py-2 bg-white font-semibold">
+                </div>
+                <div>
+                  <label class="block font-bold text-slate-700 mb-1">Link Web App Cổng đăng ký đính kèm</label>
+                  <input type="text" id="inpMailShirtWebUrl" oninput="renderShirtMailPreviewCard()" placeholder="https://script.google.com/macros/s/.../exec" class="w-full border border-stone-300 rounded-xl px-3 py-2 bg-white">
+                </div>
+              </div>
+
+              <div>
+                <label class="block font-bold text-slate-700 mb-1">Lời nhắn / Ghi chú thêm của Ban Tổ chức (tùy chọn)</label>
+                <textarea id="inpMailShirtNote" rows="2" oninput="renderShirtMailPreviewCard()" placeholder="VD: Các bạn chọn đúng Size áo theo bảng chiều cao – cân nặng và tải lên 1 ảnh chân dung rõ mặt để BTC in Thẻ trại nhé!" class="w-full border border-stone-300 rounded-xl px-3 py-2 bg-white"></textarea>
+              </div>
+            </div>
+
+            <div class="glass-card rounded-2xl overflow-hidden text-xs">
+              <div class="p-3.5 bg-stone-50 border-b border-stone-200 flex items-center justify-between gap-2 flex-wrap">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <input type="text" id="inpMailShirtSearch" oninput="debouncedUiSearch('mailshirt', renderShirtMailRecipientsTable)" placeholder="Tìm MSSV, họ tên, email, phòng..." class="border border-stone-300 rounded-xl px-3 py-1.5 bg-white w-full sm:w-56">
+                  <span id="lblMailShirtSelectedCnt" class="font-extrabold text-red-800 px-2.5 py-1 rounded-full bg-red-50 border border-red-200">Đã chọn: 0</span>
+                </div>
+                <button type="button" id="btnExecSendShirtMail" onclick="confirmAndSendShirtSizeEmails()" class="px-4 py-2 rounded-xl bg-red-700 hover:bg-red-800 text-white font-extrabold shadow-sm inline-flex items-center gap-1.5">
+                  <i data-lucide="send" class="w-4 h-4"></i> <span id="lblBtnExecSendShirtMail">Gửi Mail nhắc Size áo - Thẻ trại</span>
+                </button>
+              </div>
+
+              <div class="sm:hidden px-3.5 py-2 bg-rose-50/60 border-b border-stone-200 flex items-center justify-between text-xs">
+                <label class="inline-flex items-center gap-2 font-bold text-slate-800">
+                  <input type="checkbox" checked onchange="var c=document.getElementById('chkMailShirtAll'); if(c){c.checked=this.checked;} toggleSelectAllShirtMail(this.checked);" class="w-4 h-4 accent-red-700">
+                  <span>Chọn / Bỏ chọn tất cả danh sách</span>
+                </label>
+              </div>
+              <div class="overflow-x-auto max-h-[460px] overflow-y-auto">
+                <table class="w-full text-xs text-left mobile-card-table">
+                  <thead class="bg-stone-100 text-stone-700 font-bold border-b border-stone-200 sticky top-0 z-10">
+                    <tr>
+                      <th class="py-2.5 px-2.5 text-center w-9">
+                        <input type="checkbox" id="chkMailShirtAll" checked onchange="toggleSelectAllShirtMail(this.checked)" class="w-4 h-4 accent-red-700">
+                      </th>
+                      <th class="py-2.5 px-2.5">Tiểu trại</th>
+                      <th class="py-2.5 px-2.5">Trại sinh</th>
+                      <th class="py-2.5 px-2.5 text-center">Size áo &amp; Ảnh thẻ</th>
+                      <th class="py-2.5 px-2.5">Email nhận thông báo</th>
+                      <th class="py-2.5 px-2.5 text-center">TT Mail</th>
+                      <th class="py-2.5 px-2.5 text-center">Gửi lẻ</th>
+                    </tr>
+                  </thead>
+                  <tbody id="tbodyMailShirtRecipients" class="divide-y divide-stone-100"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <div class="lg:col-span-5">
+            <div class="glass-card rounded-2xl p-4 space-y-3 lg:sticky lg:top-[76px]">
+              <div class="flex items-center justify-between border-b border-stone-200 pb-2">
+                <span class="text-xs font-extrabold text-slate-800 flex items-center gap-1.5">
+                  <i data-lucide="eye" class="w-4 h-4 text-red-700"></i> XEM TRƯỚC MẪU EMAIL GỬI TRẠI SINH
+                </span>
+                <span id="badgeMailShirtPreviewMode" class="text-[10px] px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 font-extrabold">Chế độ: Nhắc ĐK</span>
+              </div>
+              <div id="mailShirtLivePreviewBox" class="max-h-[580px] overflow-y-auto rounded-xl bg-stone-50 p-2 border border-stone-200"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===============================================================
+           PANE MỚI 2: GỬI MAIL THÔNG BÁO HỌP TOÀN TRẠI
+           Quyền: Chỉ Admin & Thường trực BTC (TV BTC, TT, TP không hiện menu)
+           =============================================================== -->
+      <section id="pane-mailwhole" class="tab-pane hidden space-y-4">
+        <div class="glass-card rounded-2xl p-4 space-y-3 border-l-4 border-l-red-700">
+          <div class="flex items-start justify-between gap-3 flex-wrap">
+            <div>
+              <h2 class="text-base font-extrabold text-red-900 flex items-center gap-2">
+                <i data-lucide="megaphone" class="w-5 h-5 text-red-700"></i>
+                GỬI EMAIL THÔNG BÁO HỌP TOÀN TRẠI (15 TIỂU TRẠI &amp; BAN TỔ CHỨC)
+              </h2>
+              <p class="text-xs text-stone-600 mt-0.5">
+                Phân quyền nghiêm ngặt: Chỉ cấp cho <b>Admin</b> và <b>Thường trực Ban Tổ chức</b> (ẩn hoàn toàn menu đối với Thành viên BTC, Trại trưởng, Trại phó, CTV và Trại sinh).
+              </p>
+            </div>
+            <div class="flex items-center gap-1.5 flex-wrap text-[11px]">
+              <button type="button" onclick="refreshLiveMailQuota(false)" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-800 border border-blue-200 font-extrabold">
+                <span>📧 Quota: <b data-mail-quota-text="1">--</b></span> <i data-lucide="refresh-cw" class="w-3 h-3"></i>
+              </button>
+              <span class="font-bold text-stone-500">Mẫu nhanh:</span>
+              <button type="button" onclick="applyWholeMeetingPreset('plan')" class="px-2.5 py-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-800 border border-red-200 font-bold">1. Họp triển khai KH toàn trại</button>
+              <button type="button" onclick="applyWholeMeetingPreset('leaders')" class="px-2.5 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 font-bold">2. Họp BTC &amp; BĐH 15 trại</button>
+              <button type="button" onclick="applyWholeMeetingPreset('rehearsal')" class="px-2.5 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 font-bold">3. Họp Tổng duyệt trước ngày hội</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+          <div class="lg:col-span-7 space-y-4">
+            <div class="glass-card rounded-2xl p-4 space-y-3 text-xs">
+              <div class="text-sm font-extrabold text-slate-800 border-b border-stone-200 pb-2">1. THÀNH PHẦN NHẬN EMAIL &amp; NỘI DUNG HỌP TOÀN TRẠI</div>
+
+              <div class="p-3 rounded-xl bg-red-50/60 border border-red-200 space-y-2">
+                <div class="font-bold text-red-900">Chọn nhóm đối tượng triệu tập Họp toàn trại (tự động lọc trùng Email):</div>
+                <div class="flex items-center gap-4 flex-wrap">
+                  <label class="inline-flex items-center gap-1.5 font-semibold text-slate-800 cursor-pointer">
+                    <input type="checkbox" id="chkWholeGrpCampers" checked onchange="renderWholeMeetingModule()" class="w-4 h-4 accent-red-700">
+                    Toàn thể Trại sinh
+                  </label>
+                  <label class="inline-flex items-center gap-1.5 font-semibold text-slate-800 cursor-pointer">
+                    <input type="checkbox" id="chkWholeGrpBtc" checked onchange="renderWholeMeetingModule()" class="w-4 h-4 accent-red-700">
+                    Ban Tổ chức (TT BTC, TV BTC, CTV)
+                  </label>
+                  <label class="inline-flex items-center gap-1.5 font-semibold text-slate-800 cursor-pointer">
+                    <input type="checkbox" id="chkWholeGrpLeaders" checked onchange="renderWholeMeetingModule()" class="w-4 h-4 accent-red-700">
+                    Trại trưởng &amp; Trại phó 15 trại
+                  </label>
+                </div>
+                <div class="pt-1 flex items-center gap-2 flex-wrap">
+                  <span class="font-semibold text-stone-600">Lọc theo Tiểu trại:</span>
+                  <select id="selWholeMeetCamp" onchange="renderWholeMeetingModule()" class="border border-stone-300 rounded-lg px-2.5 py-1 bg-white font-bold text-slate-800"></select>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div class="sm:col-span-2">
+                  <label class="block font-bold text-slate-700 mb-1">Tiêu đề cuộc họp toàn trại (*)</label>
+                  <input type="text" id="inpWholeMeetTitle" oninput="renderWholeMeetingPreview()" value="Họp toàn trại triển khai Kế hoạch &amp; Nội quy Hội trại Xuân Đinh Mùi 2027" class="w-full border border-stone-300 rounded-xl px-3 py-2 font-bold text-slate-900 bg-white">
+                </div>
+                <div>
+                  <label class="block font-bold text-slate-700 mb-1">Thời gian họp (*)</label>
+                  <input type="text" id="inpWholeMeetTime" oninput="renderWholeMeetingPreview()" value="19g00, Thứ Sáu ngày 18/12/2026" class="w-full border border-stone-300 rounded-xl px-3 py-2 font-semibold bg-white">
+                </div>
+                <div>
+                  <label class="block font-bold text-slate-700 mb-1">Hình thức tổ chức</label>
+                  <select id="selWholeMeetFormat" onchange="renderWholeMeetingPreview()" class="w-full border border-stone-300 rounded-xl px-3 py-2 font-semibold bg-white">
+                    <option value="Trực tiếp tập trung">Trực tiếp tập trung</option>
+                    <option value="Trực tuyến (Google Meet / Zoom)">Trực tuyến (Google Meet / Zoom)</option>
+                    <option value="Kết hợp Trực tiếp &amp; Trực tuyến">Kết hợp Trực tiếp &amp; Trực tuyến</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block font-bold text-slate-700 mb-1">Địa điểm / Phòng họp (*)</label>
+                  <input type="text" id="inpWholeMeetLocation" oninput="renderWholeMeetingPreview()" value="Hội trường B – Khuôn viên KTX ĐH Sư phạm TP.HCM" class="w-full border border-stone-300 rounded-xl px-3 py-2 font-semibold bg-white">
+                </div>
+                <div>
+                  <label class="block font-bold text-slate-700 mb-1">Link phòng họp Online / Tài liệu (tùy chọn)</label>
+                  <input type="text" id="inpWholeMeetLink" oninput="renderWholeMeetingPreview()" placeholder="https://meet.google.com/..." class="w-full border border-stone-300 rounded-xl px-3 py-2 bg-white">
+                </div>
+                <div>
+                  <label class="block font-bold text-slate-700 mb-1">Thành phần tham dự hiển thị trong Mail</label>
+                  <input type="text" id="inpWholeMeetAttendees" oninput="renderWholeMeetingPreview()" value="Thường trực BTC, Thành viên BTC, BĐH 15 Tiểu trại &amp; Toàn thể Trại sinh" class="w-full border border-stone-300 rounded-xl px-3 py-2 bg-white">
+                </div>
+                <div>
+                  <label class="block font-bold text-slate-700 mb-1">Chủ trì / Đầu mối liên hệ</label>
+                  <input type="text" id="inpWholeMeetHost" oninput="renderWholeMeetingPreview()" value="Thường trực Ban Tổ chức Hội trại Xuân 2027" class="w-full border border-stone-300 rounded-xl px-3 py-2 bg-white">
+                </div>
+                <div class="sm:col-span-2">
+                  <label class="block font-bold text-slate-700 mb-1">Nội dung trọng tâm &amp; Yêu cầu chuẩn bị</label>
+                  <textarea id="inpWholeMeetAgenda" rows="3" oninput="renderWholeMeetingPreview()" class="w-full border border-stone-300 rounded-xl px-3 py-2 bg-white">1. Phổ biến Kế hoạch tổng thể, lịch trình 2 ngày 30–31/12/2026 và thể lệ 16 môn thi.
+2. Quán triệt quy chế an ninh, an toàn PCCC và kỷ luật nội trú KTX.
+3. Giải đáp thắc mắc của 15 Tiểu trại và chốt mốc bàn giao mặt bằng dựng trại.</textarea>
+                </div>
+                <div class="sm:col-span-2">
+                  <label class="block font-bold text-slate-700 mb-1">Lưu ý thêm (tùy chọn)</label>
+                  <input type="text" id="inpWholeMeetNote" oninput="renderWholeMeetingPreview()" placeholder="VD: Đề nghị có mặt trước 10 phút để ổn định vị trí và điểm danh theo Tiểu trại." class="w-full border border-stone-300 rounded-xl px-3 py-2 bg-white">
+                </div>
+              </div>
+
+              <label class="inline-flex items-center gap-2 pt-1 font-bold text-emerald-800 cursor-pointer">
+                <input type="checkbox" id="chkWholeMeetCreateAtt" checked class="w-4 h-4 accent-emerald-700">
+                Đồng thời tạo tự động đợt điểm danh cuộc họp này trong mục Điểm danh
+              </label>
+            </div>
+
+            <div class="glass-card rounded-2xl overflow-hidden text-xs">
+              <div class="p-3.5 bg-stone-50 border-b border-stone-200 flex items-center justify-between gap-2 flex-wrap">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <input type="text" id="inpWholeMeetSearch" oninput="debouncedUiSearch('mailwhole', renderWholeMeetingRecipientsTable)" placeholder="Tìm họ tên, vai trò, email, trại..." class="border border-stone-300 rounded-xl px-3 py-1.5 bg-white w-full sm:w-56">
+                  <span id="lblWholeMeetSelectedCnt" class="font-extrabold text-red-800 px-2.5 py-1 rounded-full bg-red-50 border border-red-200">Đã chọn: 0</span>
+                </div>
+                <button type="button" id="btnExecSendWholeMeet" onclick="confirmAndSendWholeMeetingEmails()" class="px-4 py-2 rounded-xl bg-red-700 hover:bg-red-800 text-white font-extrabold shadow-sm inline-flex items-center gap-1.5">
+                  <i data-lucide="send" class="w-4 h-4"></i> Phát hành Mail Họp toàn trại
+                </button>
+              </div>
+              <div class="sm:hidden px-3.5 py-2 bg-red-50/60 border-b border-stone-200 flex items-center justify-between text-xs">
+                <label class="inline-flex items-center gap-2 font-bold text-slate-800">
+                  <input type="checkbox" checked onchange="var c=document.getElementById('chkWholeMeetAll'); if(c){c.checked=this.checked;} toggleSelectAllWholeMeet(this.checked);" class="w-4 h-4 accent-red-700">
+                  <span>Chọn / Bỏ chọn tất cả người nhận</span>
+                </label>
+              </div>
+              <div class="overflow-x-auto max-h-[440px] overflow-y-auto">
+                <table class="w-full text-xs text-left mobile-card-table">
+                  <thead class="bg-stone-100 text-stone-700 font-bold border-b border-stone-200 sticky top-0 z-10">
+                    <tr>
+                      <th class="py-2.5 px-2.5 text-center w-9">
+                        <input type="checkbox" id="chkWholeMeetAll" checked onchange="toggleSelectAllWholeMeet(this.checked)" class="w-4 h-4 accent-red-700">
+                      </th>
+                      <th class="py-2.5 px-2.5">Họ và tên</th>
+                      <th class="py-2.5 px-2.5">Nhóm / Vai trò</th>
+                      <th class="py-2.5 px-2.5">Tiểu trại</th>
+                      <th class="py-2.5 px-2.5">Email nhận thông báo</th>
+                    </tr>
+                  </thead>
+                  <tbody id="tbodyWholeMeetRecipients" class="divide-y divide-stone-100"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <div class="lg:col-span-5">
+            <div class="glass-card rounded-2xl p-4 space-y-3 lg:sticky lg:top-[76px]">
+              <div class="flex items-center justify-between border-b border-stone-200 pb-2">
+                <span class="text-xs font-extrabold text-slate-800 flex items-center gap-1.5">
+                  <i data-lucide="eye" class="w-4 h-4 text-red-700"></i> XEM TRƯỚC THƯ MỜI HỌP TOÀN TRẠI
+                </span>
+                <span class="text-[10px] px-2 py-0.5 rounded-full bg-red-100 text-red-800 font-extrabold">Toàn Hội trại</span>
+              </div>
+              <div id="mailWholeLivePreviewBox" class="max-h-[600px] overflow-y-auto rounded-xl bg-stone-50 p-2 border border-stone-200"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===============================================================
+           PANE MỚI 3: GỬI MAIL THÔNG BÁO HỌP TIỂU TRẠI
+           Quyền: Admin, Thường trực BTC (15 trại); Trại trưởng & TV BTC trại nào gửi trại mình
+           =============================================================== -->
+      <section id="pane-mailsub" class="tab-pane hidden space-y-4">
+        <div class="glass-card rounded-2xl p-4 space-y-3 border-l-4 border-l-teal-600">
+          <div class="flex items-start justify-between gap-3 flex-wrap">
+            <div>
+              <h2 class="text-base font-extrabold text-teal-900 flex items-center gap-2">
+                <i data-lucide="users-round" class="w-5 h-5 text-teal-700"></i>
+                GỬI EMAIL THÔNG BÁO HỌP TIỂU TRẠI
+              </h2>
+              <p id="lblMailSubPermBanner" class="text-xs text-stone-600 mt-0.5">
+                Cấp quyền cho <b>Admin, Thường trực BTC</b> (toàn bộ 15 Tiểu trại) • Riêng <b>Trại trưởng &amp; Thành viên BTC</b> phụ trách trại nào chỉ hiển thị và gửi thông báo cho trại của mình.
+              </p>
+            </div>
+            <div class="flex items-center gap-1.5 flex-wrap text-[11px]">
+              <span class="font-bold text-stone-500">Mẫu nhanh:</span>
+              <button type="button" onclick="applySubMeetingPreset('m1')" class="px-2.5 py-1.5 rounded-lg bg-teal-50 hover:bg-teal-100 text-teal-900 border border-teal-200 font-bold">1. Họp Tiểu trại lần 1</button>
+              <button type="button" onclick="applySubMeetingPreset('m2')" class="px-2.5 py-1.5 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-900 border border-sky-200 font-bold">2. Họp Tiểu trại lần 2 (Phân công)</button>
+              <button type="button" onclick="applySubMeetingPreset('practice')" class="px-2.5 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 font-bold">3. Triệu tập tập Dân vũ / Semaphore</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+          <div class="lg:col-span-7 space-y-4">
+            <div class="glass-card rounded-2xl p-4 space-y-3 text-xs">
+              <div class="flex items-center justify-between gap-2 flex-wrap border-b border-stone-200 pb-2">
+                <span class="text-sm font-extrabold text-slate-800">1. CHỌN TIỂU TRẠI &amp; SOẠN THÔNG BÁO HỌP TIỂU TRẠI</span>
+                <button type="button" onclick="refreshLiveMailQuota(false)" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-800 border border-blue-200 text-[11px] font-extrabold">
+                  <span>📧 Hạn mức Mail: <b data-mail-quota-text="1">--</b></span> <i data-lucide="refresh-cw" class="w-3 h-3"></i>
+                </button>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
+                <div>
+                  <label class="block font-bold text-slate-700 mb-1">Tiểu trại triệu tập họp (*)</label>
+                  <select id="selMailSubCamp" onchange="onChangeSubMeetingCamp()" class="w-full border-2 border-teal-300 rounded-xl px-3 py-2 bg-white font-extrabold text-slate-900"></select>
+                </div>
+                <div class="flex items-center gap-4 flex-wrap pb-1.5">
+                  <label class="inline-flex items-center gap-1.5 font-bold text-slate-800 cursor-pointer">
+                    <input type="checkbox" id="chkSubGrpCampers" checked onchange="renderSubMeetingRecipientsTable(); renderSubMeetingPreview();" class="w-4 h-4 accent-teal-700">
+                    Trại sinh Tiểu trại
+                  </label>
+                  <label class="inline-flex items-center gap-1.5 font-bold text-slate-800 cursor-pointer">
+                    <input type="checkbox" id="chkSubGrpStaff" checked onchange="renderSubMeetingRecipientsTable(); renderSubMeetingPreview();" class="w-4 h-4 accent-teal-700">
+                    BTC &amp; BĐH Tiểu trại
+                  </label>
+                </div>
+              </div>
+
+              <div id="mailSubCampInfoStrip" class="p-3 rounded-xl bg-teal-50/70 border border-teal-200 text-xs flex items-center justify-between gap-2 flex-wrap"></div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div class="sm:col-span-2">
+                  <label class="block font-bold text-slate-700 mb-1">Tiêu đề buổi họp Tiểu trại (*)</label>
+                  <input type="text" id="inpSubMeetTitle" oninput="renderSubMeetingPreview()" value="Họp Tiểu trại lần 1 – Làm quen, triển khai kế hoạch &amp; phân công nhiệm vụ" class="w-full border border-stone-300 rounded-xl px-3 py-2 font-bold text-slate-900 bg-white">
+                </div>
+                <div>
+                  <label class="block font-bold text-slate-700 mb-1">Thời gian họp (*)</label>
+                  <input type="text" id="inpSubMeetTime" oninput="renderSubMeetingPreview()" value="19g30, Tối Thứ Bảy ngày 12/12/2026" class="w-full border border-stone-300 rounded-xl px-3 py-2 font-semibold bg-white">
+                </div>
+                <div>
+                  <label class="block font-bold text-slate-700 mb-1">Hình thức họp</label>
+                  <select id="selSubMeetFormat" onchange="renderSubMeetingPreview()" class="w-full border border-stone-300 rounded-xl px-3 py-2 font-semibold bg-white">
+                    <option value="Họp trực tiếp theo Tiểu trại">Họp trực tiếp theo Tiểu trại</option>
+                    <option value="Họp trực tuyến (Google Meet / Zoom)">Họp trực tuyến (Google Meet / Zoom)</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block font-bold text-slate-700 mb-1">Địa điểm tập trung / Phòng họp (*)</label>
+                  <input type="text" id="inpSubMeetLocation" oninput="renderSubMeetingPreview()" value="Sân sinh hoạt chung KTX – Khu vực Tiểu trại" class="w-full border border-stone-300 rounded-xl px-3 py-2 font-semibold bg-white">
+                </div>
+                <div>
+                  <label class="block font-bold text-slate-700 mb-1">Link họp Online (nếu họp trực tuyến)</label>
+                  <input type="text" id="inpSubMeetLink" oninput="renderSubMeetingPreview()" placeholder="https://meet.google.com/..." class="w-full border border-stone-300 rounded-xl px-3 py-2 bg-white">
+                </div>
+                <div>
+                  <label class="block font-bold text-slate-700 mb-1">Thành phần tham dự</label>
+                  <input type="text" id="inpSubMeetAttendees" oninput="renderSubMeetingPreview()" value="Toàn thể Trại sinh, Ban Điều hành &amp; BTC phụ trách Tiểu trại" class="w-full border border-stone-300 rounded-xl px-3 py-2 bg-white">
+                </div>
+                <div>
+                  <label class="block font-bold text-slate-700 mb-1">Người chủ trì / Liên hệ</label>
+                  <input type="text" id="inpSubMeetHost" oninput="renderSubMeetingPreview()" placeholder="Trại trưởng &amp; Thành viên BTC phụ trách Tiểu trại" class="w-full border border-stone-300 rounded-xl px-3 py-2 bg-white">
+                </div>
+                <div class="sm:col-span-2">
+                  <label class="block font-bold text-slate-700 mb-1">Nội dung bàn bạc &amp; Chuẩn bị của Tiểu trại</label>
+                  <textarea id="inpSubMeetAgenda" rows="3" oninput="renderSubMeetingPreview()" class="w-full border border-stone-300 rounded-xl px-3 py-2 bg-white">1. Ra mắt thành viên Tiểu trại, thống nhất quy chế sinh hoạt và tham gia đầy đủ Nhóm Zalo Tiểu trại.
+2. Phân công tổ dựng cổng trại, gian hàng ẩm thực, mâm ngũ quả, báo tường và đội hình Kéo co – Dân vũ – Semaphore.
+3. Rà soát đăng ký Size áo đồng phục Tiểu trại đúng hạn.</textarea>
+                </div>
+                <div class="sm:col-span-2">
+                  <label class="block font-bold text-slate-700 mb-1">Dặn dò thêm (tùy chọn)</label>
+                  <input type="text" id="inpSubMeetNote" oninput="renderSubMeetingPreview()" placeholder="VD: Bạn nào vắng mặt có lý do chính đáng vui lòng báo trước cho Trại trưởng qua Zalo." class="w-full border border-stone-300 rounded-xl px-3 py-2 bg-white">
+                </div>
+              </div>
+
+              <label class="inline-flex items-center gap-2 pt-1 font-bold text-teal-800 cursor-pointer">
+                <input type="checkbox" id="chkSubMeetCreateAtt" checked class="w-4 h-4 accent-teal-700">
+                Đồng thời thêm buổi họp này vào danh sách Điểm danh (nhóm Họp trại)
+              </label>
+            </div>
+
+            <div class="glass-card rounded-2xl overflow-hidden text-xs">
+              <div class="p-3.5 bg-stone-50 border-b border-stone-200 flex items-center justify-between gap-2 flex-wrap">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <input type="text" id="inpSubMeetSearch" oninput="debouncedUiSearch('mailsub', renderSubMeetingRecipientsTable)" placeholder="Tìm MSSV, họ tên, email, phòng..." class="border border-stone-300 rounded-xl px-3 py-1.5 bg-white w-full sm:w-56">
+                  <span id="lblSubMeetSelectedCnt" class="font-extrabold text-teal-800 px-2.5 py-1 rounded-full bg-teal-50 border border-teal-200">Đã chọn: 0</span>
+                </div>
+                <button type="button" id="btnExecSendSubMeet" onclick="confirmAndSendSubMeetingEmails()" class="px-4 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 text-white font-extrabold shadow-sm inline-flex items-center gap-1.5">
+                  <i data-lucide="send" class="w-4 h-4"></i> Gửi Mail Họp tiểu trại
+                </button>
+              </div>
+              <div class="sm:hidden px-3.5 py-2 bg-teal-50/60 border-b border-stone-200 flex items-center justify-between text-xs">
+                <label class="inline-flex items-center gap-2 font-bold text-slate-800">
+                  <input type="checkbox" checked onchange="var c=document.getElementById('chkSubMeetAll'); if(c){c.checked=this.checked;} toggleSelectAllSubMeet(this.checked);" class="w-4 h-4 accent-teal-700">
+                  <span>Chọn / Bỏ chọn tất cả thành viên</span>
+                </label>
+              </div>
+              <div class="overflow-x-auto max-h-[440px] overflow-y-auto">
+                <table class="w-full text-xs text-left mobile-card-table">
+                  <thead class="bg-stone-100 text-stone-700 font-bold border-b border-stone-200 sticky top-0 z-10">
+                    <tr>
+                      <th class="py-2.5 px-2.5 text-center w-9">
+                        <input type="checkbox" id="chkSubMeetAll" checked onchange="toggleSelectAllSubMeet(this.checked)" class="w-4 h-4 accent-teal-700">
+                      </th>
+                      <th class="py-2.5 px-2.5">Thành viên</th>
+                      <th class="py-2.5 px-2.5">Vai trò</th>
+                      <th class="py-2.5 px-2.5">Tiểu trại</th>
+                      <th class="py-2.5 px-2.5">Email nhận thông báo</th>
+                    </tr>
+                  </thead>
+                  <tbody id="tbodySubMeetRecipients" class="divide-y divide-stone-100"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <div class="lg:col-span-5">
+            <div class="glass-card rounded-2xl p-4 space-y-3 lg:sticky lg:top-[76px]">
+              <div class="flex items-center justify-between border-b border-stone-200 pb-2">
+                <span class="text-xs font-extrabold text-slate-800 flex items-center gap-1.5">
+                  <i data-lucide="eye" class="w-4 h-4 text-teal-700"></i> XEM TRƯỚC THƯ MỜI HỌP TIỂU TRẠI
+                </span>
+                <span id="badgeMailSubPreviewCamp" class="text-[10px] px-2 py-0.5 rounded-full bg-teal-100 text-teal-800 font-extrabold">Tiểu trại</span>
+              </div>
+              <div id="mailSubLivePreviewBox" class="max-h-[600px] overflow-y-auto rounded-xl bg-stone-50 p-2 border border-stone-200"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <nav id="mobileBottomNav" aria-label="Điều hướng nhanh trên di động" class="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white/98 border-t border-amber-200/90 shadow-[0_-6px_20px_-6px_rgba(136,19,19,0.16)] safe-bottom-bar">
+    <div id="mobileBottomNavGrid" class="grid grid-cols-5 items-center px-1 py-1"></div>
+  </nav>
+</div>
+
+
+<div id="modalBackdrop" onclick="if(event.target===this)closeModal()" class="fixed inset-0 bg-slate-950/60 z-50 hidden items-end sm:items-center justify-center p-0 sm:p-5 overflow-y-auto">
+  <div id="modalDialog" class="bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl border border-stone-200 w-full max-w-xl max-h-[92dvh] flex flex-col overflow-hidden sm:my-auto">
+    <div class="tet-gradient text-white px-4 sm:px-5 py-3.5 flex items-center justify-between shrink-0">
+      <h3 id="modalTitle" class="text-sm sm:text-base font-extrabold pr-2">Thông tin</h3>
+      <button type="button" onclick="closeModal()" class="p-1.5 rounded-lg hover:bg-white/20 text-white shrink-0">
+        <i data-lucide="x" class="w-5 h-5"></i>
+      </button>
+    </div>
+    <div id="modalBody" class="p-4 sm:p-5 flex-1 max-h-[72dvh] sm:max-h-[78vh] overflow-y-auto text-xs space-y-3"></div>
+    <div id="modalFooter" class="px-4 sm:px-5 py-3 safe-bottom-modal bg-stone-50 border-t border-stone-200 flex items-center justify-end gap-2 flex-wrap shrink-0"></div>
+  </div>
+</div>
+
+
+<div id="drawerMailBackdrop" onclick="if(event.target===this)closeMailDrawer()" class="fixed inset-0 bg-slate-950/55 z-50 hidden justify-end">
+  <div class="bg-white w-full sm:max-w-lg h-[100dvh] shadow-2xl flex flex-col">
+    <div class="tet-gradient safe-top-header text-white px-4 sm:px-5 py-3.5 flex items-center justify-between shrink-0">
+      <div class="min-w-0 pr-2">
+        <h3 class="text-sm font-extrabold flex items-center gap-2"><i data-lucide="inbox" class="w-4 h-4 text-amber-300 shrink-0"></i> HỘP THƯ GMAIL ĐÃ PHÁT HÀNH</h3>
+        <p class="text-[11px] text-amber-100 truncate">Hạn mức còn lại hôm nay: <b data-mail-quota-text="1" class="text-amber-300">--</b> • <button type="button" onclick="refreshLiveMailQuota(false)" class="underline font-bold">Cập nhật</button></p>
+      </div>
+      <button type="button" onclick="closeMailDrawer()" class="p-1.5 rounded-lg hover:bg-white/20 text-white shrink-0"><i data-lucide="x" class="w-5 h-5"></i></button>
+    </div>
+    <div id="mailDrawerList" class="flex-1 overflow-y-auto p-3.5 sm:p-4 pb-8 space-y-3 bg-stone-50"></div>
+  </div>
+</div>
+
+
+<div id="printMount"></div>
+
+
+<div id="toastHost" class="fixed bottom-20 lg:bottom-4 left-3 right-3 sm:left-auto sm:right-4 z-50 space-y-2 sm:max-w-sm pointer-events-none"></div>
+
+  <script src="./app.js" defer></script>
+</body>
+</html>
