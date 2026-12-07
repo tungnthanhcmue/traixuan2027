@@ -18,6 +18,22 @@
   <meta property="og:description" content="Hệ thống đăng ký tham gia, chọn size áo - thẻ trại và điều hành Hội trại truyền thống Sinh viên Ký túc xá HCMUE.">
   <meta name="format-detection" content="telephone=no">
   <link rel="stylesheet" href="./style.css">
+  <script>
+    (function () {
+      try {
+        var k = 'HCMUE_TX2027_AUTH_SESSION_V68';
+        var raw = null;
+        try { raw = sessionStorage.getItem(k); } catch (e1) {}
+        if (!raw) { try { raw = localStorage.getItem(k); } catch (e2) {} }
+        if (raw) {
+          var parsed = JSON.parse(raw);
+          if (parsed && parsed.user && (!parsed.expiresAt || Number(parsed.expiresAt) > Date.now())) {
+            document.documentElement.classList.add('tx-has-saved-session');
+          }
+        }
+      } catch (e) {}
+    })();
+  </script>
 </head>
 <body class="antialiased selection:bg-red-100 selection:text-red-900">
 
@@ -127,6 +143,10 @@
             <input type="text" inputmode="email" id="gateStudentEmail" autocomplete="email" placeholder="Nhập địa chỉ Gmail đã đăng ký với KTX..." class="w-full border border-stone-300 rounded-xl px-3.5 py-2.5 text-xs font-semibold bg-white focus:outline-none focus:border-red-600">
             <p class="text-[11px] text-stone-500 mt-1.5 leading-relaxed">Phải đăng nhập bằng Gmail của bạn đã đăng ký với KTX. Hệ thống tự động đối chiếu để xác định hồ sơ sinh viên và gửi mã OTP 6 chữ số về hộp thư cho bạn đăng nhập.</p>
           </div>
+          <label class="flex items-center gap-2 px-3 py-2 rounded-xl bg-amber-50/70 border border-amber-200/80 cursor-pointer select-none">
+            <input type="checkbox" id="chkRememberStdSession" checked class="w-4 h-4 accent-red-700 rounded cursor-pointer shrink-0">
+            <span class="text-[11px] font-semibold text-slate-700 leading-snug">Duy trì đăng nhập 30 ngày trên thiết bị này <span class="text-stone-500 font-normal">(nhấn F5 hoặc đóng trình duyệt không bị thoát)</span></span>
+          </label>
           <button type="button" id="btnGateSendOtp" onclick="gateRequestOtp(false)" class="w-full py-2.5 rounded-xl tet-gradient hover:opacity-95 text-white font-extrabold shadow-md transition disabled:opacity-60 disabled:cursor-wait">Gửi mã xác thực OTP về Gmail</button>
         </form>
 
@@ -153,6 +173,10 @@
           <label class="block font-bold text-slate-700 mb-1">Mật khẩu</label>
           <input type="password" id="gateStaffPass" autocomplete="current-password" placeholder="Nhập mật khẩu..." class="w-full border border-stone-300 rounded-xl px-3.5 py-2.5 font-semibold bg-white focus:outline-none focus:border-red-600">
         </div>
+        <label class="flex items-center gap-2 px-3 py-2 rounded-xl bg-amber-50/70 border border-amber-200/80 cursor-pointer select-none">
+          <input type="checkbox" id="chkRememberStaffSession" checked class="w-4 h-4 accent-red-700 rounded cursor-pointer shrink-0">
+          <span class="text-[11px] font-semibold text-slate-700 leading-snug">Duy trì đăng nhập 30 ngày trên thiết bị này <span class="text-stone-500 font-normal">(nhấn F5 hoặc đóng trình duyệt không bị thoát)</span></span>
+        </label>
         <button type="button" id="btnGateStaffLogin" onclick="gateStaffLogin()" class="w-full py-2.5 rounded-xl tet-gradient hover:opacity-95 text-white font-extrabold shadow-md transition disabled:opacity-60 disabled:cursor-wait">Đăng nhập Quản trị / Điều hành</button>
       </form>
 

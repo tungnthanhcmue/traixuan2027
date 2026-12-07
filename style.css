@@ -348,3 +348,11 @@ button, a, select, input, textarea, label, [onclick] {
   }
   .no-break { page-break-inside: avoid; }
 }
+
+/* V6.8: Chống nháy màn hình đăng nhập khi nhấn F5 / tải lại trang lúc đang còn phiên hợp lệ */
+html.tx-has-saved-session #gateLoginScreen {
+  display: none !important;
+}
+html.tx-has-saved-session #appShell {
+  display: flex !important;
+}

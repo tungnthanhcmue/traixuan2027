@@ -99,6 +99,7 @@ const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbznTzGA3FV2yj2DT69Y
     'requestStudentOtp',
     'verifyStudentOtpAndLogin',
     'loginUser',
+    'resumeSavedSessionGas',
     'loadWebAppDbForUserGas',
     'loadFullWebAppDb',
     'saveFullWebAppDb',
@@ -2212,7 +2213,256 @@ function refreshIcons() {
     runCreate();
   }
 }
-function setLoggedInUser(userObj) {
+// ============================================================================
+// V6.8: QUẢN LÝ PHIÊN ĐĂNG NHẬP DÀI HẠN 30 NGÀY & KHÔI PHỤC TỨC THÌ KHI NHẤN F5
+// ============================================================================
+var AUTH_SESSION_STORAGE_KEY = 'HCMUE_TX2027_AUTH_SESSION_V68';
+var AUTH_DB_CACHE_KEY = 'HCMUE_TX2027_CACHED_DB_V68';
+var AUTH_SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 ngày (tự động gia hạn trượt mỗi lần mở app / F5)
+var SESSION_RESUME_INFLIGHT = false;
+
+function buildSessionUserKey_(u) {
+  if (!u) return '';
+  return [
+    String(u.role || '').trim().toLowerCase(),
+    String(u.username || u.email || u.mssv || '').trim().toLowerCase()
+  ].join('|');
+}
+
+function getRememberPreferenceFromDom_(userObj, opts) {
+  if (opts && opts.keepStorageMode) {
+    try {
+      if (localStorage.getItem(AUTH_SESSION_STORAGE_KEY)) return true;
+      if (sessionStorage.getItem(AUTH_SESSION_STORAGE_KEY)) return false;
+    } catch (e) {}
+    return true;
+  }
+  if (opts && typeof opts.persistent === 'boolean') return opts.persistent;
+  var modalChk = document.getElementById('chkRememberModalSession');
+  var modalBox = document.getElementById('commonModal');
+  if (modalChk && modalBox && !modalBox.classList.contains('hidden')) {
+    return !!modalChk.checked;
+  }
+  var isStd = isCamperRoleUser(userObj);
+  var gateChk = document.getElementById(isStd ? 'chkRememberStdSession' : 'chkRememberStaffSession');
+  if (gateChk) return !!gateChk.checked;
+  return true;
+}
+
+function savePersistedAuthSession_(userObj, opts) {
+  if (!userObj) return;
+  try {
+    var now = Date.now();
+    var persistent = getRememberPreferenceFromDom_(userObj, opts);
+    var existingRaw = null;
+    try { existingRaw = sessionStorage.getItem(AUTH_SESSION_STORAGE_KEY) || localStorage.getItem(AUTH_SESSION_STORAGE_KEY); } catch (e0) {}
+    var existing = null;
+    if (existingRaw) {
+      try { existing = JSON.parse(existingRaw); } catch (e1) {}
+    }
+    var prevToken = (existing && existing.user && buildSessionUserKey_(existing.user) === buildSessionUserKey_(userObj))
+      ? (existing.sessionToken || (existing.user && existing.user.sessionToken) || '')
+      : '';
+    var token = String(userObj.sessionToken || (opts && opts.sessionToken) || prevToken || '');
+    if (token) userObj.sessionToken = token;
+
+    var record = {
+      version: 'V68',
+      user: userObj,
+      sessionToken: token,
+      activeTab: String((opts && opts.activeTab) || APP.activeTab || (isCamperRoleUser(userObj) ? 'portal' : 'dashboard')),
+      campSpecsSub: APP.campSpecsSub || 'shirt',
+      rewardsPillar: APP.rewardsPillar || 'team',
+      orgSubTab: APP.orgSubTab || 'budget',
+      persistent: persistent,
+      savedAt: (existing && existing.savedAt && buildSessionUserKey_(existing.user) === buildSessionUserKey_(userObj)) ? existing.savedAt : now,
+      lastActiveAt: now,
+      expiresAt: now + AUTH_SESSION_TTL_MS
+    };
+    var serialized = JSON.stringify(record);
+    // Luôn lưu trong sessionStorage để nhấn F5 / Ctrl+R tuyệt đối không bao giờ bị văng phiên
+    try { sessionStorage.setItem(AUTH_SESSION_STORAGE_KEY, serialized); } catch (e2) {}
+    if (persistent) {
+      try { localStorage.setItem(AUTH_SESSION_STORAGE_KEY, serialized); } catch (e3) {}
+    } else {
+      try { localStorage.removeItem(AUTH_SESSION_STORAGE_KEY); } catch (e4) {}
+    }
+  } catch (err) {}
+}
+
+function updatePersistedSessionTab_() {
+  if (!APP.user) return;
+  savePersistedAuthSession_(APP.user, {
+    keepStorageMode: true,
+    activeTab: APP.activeTab
+  });
+}
+
+function loadPersistedAuthSession_() {
+  var raw = null;
+  var fromLocal = false;
+  try { raw = sessionStorage.getItem(AUTH_SESSION_STORAGE_KEY); } catch (e1) {}
+  if (!raw) {
+    try {
+      raw = localStorage.getItem(AUTH_SESSION_STORAGE_KEY);
+      fromLocal = !!raw;
+    } catch (e2) {}
+  }
+  if (!raw) return null;
+  try {
+    var parsed = JSON.parse(raw);
+    if (!parsed || !parsed.user || (!parsed.user.username && !parsed.user.email)) {
+      clearPersistedAuthSession_();
+      return null;
+    }
+    var now = Date.now();
+    if (parsed.expiresAt && Number(parsed.expiresAt) <= now) {
+      clearPersistedAuthSession_();
+      return null;
+    }
+    if (parsed.sessionToken && !parsed.user.sessionToken) {
+      parsed.user.sessionToken = parsed.sessionToken;
+    }
+    // Tự động gia hạn trượt thêm 30 ngày mới mỗi khi người dùng đang sử dụng / nhấn F5
+    parsed.lastActiveAt = now;
+    parsed.expiresAt = now + AUTH_SESSION_TTL_MS;
+    var refreshed = JSON.stringify(parsed);
+    try { sessionStorage.setItem(AUTH_SESSION_STORAGE_KEY, refreshed); } catch (e3) {}
+    if (parsed.persistent !== false || fromLocal) {
+      try { localStorage.setItem(AUTH_SESSION_STORAGE_KEY, refreshed); } catch (e4) {}
+    }
+    return parsed;
+  } catch (err) {
+    clearPersistedAuthSession_();
+    return null;
+  }
+}
+
+function clearPersistedAuthSession_() {
+  try { document.documentElement.classList.remove('tx-has-saved-session'); } catch (e0) {}
+  try { sessionStorage.removeItem(AUTH_SESSION_STORAGE_KEY); } catch (e1) {}
+  try { localStorage.removeItem(AUTH_SESSION_STORAGE_KEY); } catch (e2) {}
+  try { sessionStorage.removeItem(AUTH_DB_CACHE_KEY); } catch (e3) {}
+  try { localStorage.removeItem(AUTH_DB_CACHE_KEY); } catch (e4) {}
+}
+
+function saveCachedScopedDb_(dbObj, userObj, quotaVal) {
+  if (!dbObj || !userObj || !Array.isArray(dbObj.camps) || !dbObj.camps.length) return;
+  try {
+    var ownerKey = buildSessionUserKey_(userObj);
+    if (!ownerKey) return;
+    var pkg = JSON.stringify({
+      version: 'V68',
+      ownerKey: ownerKey,
+      savedAt: Date.now(),
+      mailQuota: typeof quotaVal === 'number' ? quotaVal : APP.mailQuota,
+      db: dbObj
+    });
+    // Giới hạn an toàn ~4.2MB để không chạm trần localStorage 5MB của trình duyệt
+    if (pkg.length <= 4200000) {
+      var isPersistent = true;
+      try { isPersistent = !!localStorage.getItem(AUTH_SESSION_STORAGE_KEY); } catch (e0) {}
+      try { sessionStorage.setItem(AUTH_DB_CACHE_KEY, pkg); } catch (e1) {}
+      if (isPersistent) {
+        try { localStorage.setItem(AUTH_DB_CACHE_KEY, pkg); } catch (e2) {}
+      }
+    }
+  } catch (err) {}
+}
+
+function loadCachedScopedDb_(userObj) {
+  if (!userObj) return null;
+  var expectedOwner = buildSessionUserKey_(userObj);
+  var raw = null;
+  try { raw = sessionStorage.getItem(AUTH_DB_CACHE_KEY); } catch (e1) {}
+  if (!raw) {
+    try { raw = localStorage.getItem(AUTH_DB_CACHE_KEY); } catch (e2) {}
+  }
+  if (!raw) return null;
+  try {
+    var parsed = JSON.parse(raw);
+    if (!parsed || parsed.ownerKey !== expectedOwner || !parsed.db || !Array.isArray(parsed.db.camps)) {
+      return null;
+    }
+    return parsed;
+  } catch (err) {
+    return null;
+  }
+}
+
+function resumeSavedSessionFromServer_(savedSession) {
+  if (!isGasRuntime() || !APP.user || SESSION_RESUME_INFLIGHT) return;
+  SESSION_RESUME_INFLIGHT = true;
+  var currentUser = APP.user;
+  var token = String((savedSession && savedSession.sessionToken) || currentUser.sessionToken || '');
+  var reqArg = JSON.stringify({
+    sessionToken: token,
+    userCtx: buildClientUserContext(currentUser)
+  });
+
+  var fallbackLoadDb = function () {
+    callGasWithRetry('loadWebAppDbForUserGas', [JSON.stringify(buildClientUserContext(APP.user))], function (dbRes) {
+      SESSION_RESUME_INFLIGHT = false;
+      if (!APP.user) return;
+      if (dbRes && dbRes.success) {
+        applyLoadedGasDb(dbRes);
+        renderCurrentAndGlobal();
+      }
+    }, function () {
+      SESSION_RESUME_INFLIGHT = false;
+    }, 1);
+  };
+
+  callGasWithRetry('resumeSavedSessionGas', [reqArg], function (res) {
+    SESSION_RESUME_INFLIGHT = false;
+    if (!APP.user) return;
+    if (res && res.authInvalid === true) {
+      doLogoutApp(res.message || 'Phiên đăng nhập đã hết hiệu lực. Vui lòng đăng nhập lại!', 'error');
+      return;
+    }
+    if (!res || !res.success) {
+      // Lỗi tạm thời trên máy chủ -> giữ nguyên phiên đăng nhập, không đá người dùng ra ngoài
+      return;
+    }
+    if (res.user) {
+      var refreshedUser = res.user;
+      if (res.sessionToken && !refreshedUser.sessionToken) {
+        refreshedUser.sessionToken = res.sessionToken;
+      }
+      APP.user = refreshedUser;
+      var uLbl = document.getElementById('lblActiveUser');
+      var rLbl = document.getElementById('lblActiveRoleBadge');
+      var drwUser = document.getElementById('lblDrawerUser');
+      var drwRole = document.getElementById('lblDrawerRole');
+      if (uLbl) uLbl.innerText = refreshedUser.fullName || '';
+      if (rLbl) rLbl.innerText = refreshedUser.roleShort || refreshedUser.roleName || '';
+      if (drwUser) drwUser.innerText = refreshedUser.fullName || 'Người dùng';
+      if (drwRole) drwRole.innerText = refreshedUser.roleName || refreshedUser.roleShort || '';
+      savePersistedAuthSession_(refreshedUser, {
+        keepStorageMode: true,
+        sessionToken: res.sessionToken || refreshedUser.sessionToken || token,
+        activeTab: APP.activeTab
+      });
+      applyRoleVisibility();
+    }
+    applyLoadedGasDb(res);
+    // Kiểm tra lại tab hiện tại nếu quyền của tài khoản vừa được Admin thay đổi trên Sheets
+    switchTab(APP.activeTab || (isCamperRoleUser(APP.user) ? 'portal' : 'dashboard'));
+  }, function (err) {
+    var msg = String((err && err.message) || err || '');
+    // Tương thích ngược nếu Code.gs chưa kịp cập nhật hàm resumeSavedSessionGas
+    if (msg.indexOf('resumeSavedSessionGas') !== -1 || msg.indexOf('Hàm API không hợp lệ') !== -1) {
+      fallbackLoadDb();
+      return;
+    }
+    // Rớt mạng / 4G chập chờn khi nhấn F5 -> tuyệt đối giữ nguyên phiên đăng nhập đã lưu!
+    SESSION_RESUME_INFLIGHT = false;
+  }, 1);
+}
+
+function setLoggedInUser(userObj, opts) {
+  var prevUserKey = buildSessionUserKey_(APP.user);
+  var nextUserKey = buildSessionUserKey_(userObj);
   APP.user = userObj;
   var gate = document.getElementById('gateLoginScreen');
   var shell = document.getElementById('appShell');
@@ -2221,6 +2471,7 @@ function setLoggedInUser(userObj) {
     shell.classList.remove('hidden');
     shell.classList.add('flex');
   }
+  try { document.documentElement.classList.remove('tx-has-saved-session'); } catch (e0) {}
   document.getElementById('lblActiveUser').innerText = userObj.fullName;
   document.getElementById('lblActiveRoleBadge').innerText = userObj.roleShort || userObj.roleName;
   var drwUser = document.getElementById('lblDrawerUser');
@@ -2228,14 +2479,35 @@ function setLoggedInUser(userObj) {
   if (drwUser) drwUser.innerText = userObj.fullName || 'Người dùng';
   if (drwRole) drwRole.innerText = userObj.roleName || userObj.roleShort || '';
   applyRoleVisibility();
-  if (isCamperRoleUser(userObj)) {
-    switchTab('portal');
+
+  var isRestore = !!(opts && opts.isSessionRestore);
+  var targetTab = '';
+  if (isRestore && opts && opts.preferredTab) {
+    targetTab = opts.preferredTab;
+  } else if (isCamperRoleUser(userObj)) {
+    targetTab = 'portal';
+  } else if (prevUserKey && prevUserKey !== nextUserKey) {
+    targetTab = 'dashboard';
   } else {
-    renderCurrentAndGlobal();
+    targetTab = APP.activeTab || 'dashboard';
+  }
+
+  switchTab(targetTab);
+  savePersistedAuthSession_(userObj, {
+    keepStorageMode: !!(opts && opts.keepStorageMode),
+    persistent: opts && typeof opts.persistent === 'boolean' ? opts.persistent : undefined,
+    sessionToken: userObj.sessionToken || (opts && opts.sessionToken) || '',
+    activeTab: APP.activeTab
+  });
+  if (APP.gasDbLoaded) {
+    saveCachedScopedDb_(DB, userObj, APP.mailQuota);
   }
 }
-function doLogoutApp() {
+
+function doLogoutApp(customMsg, customType) {
   APP.user = null;
+  APP.gasDbLoaded = false;
+  clearPersistedAuthSession_();
   var gate = document.getElementById('gateLoginScreen');
   var shell = document.getElementById('appShell');
   if (shell) {
@@ -2246,7 +2518,10 @@ function doLogoutApp() {
   var passInp = document.getElementById('gateStaffPass');
   if (passInp) passInp.value = '';
   gateBackToEmail();
-  showGateAlert('Đã đăng xuất an toàn khỏi hệ thống.', 'info');
+  showGateAlert(
+    typeof customMsg === 'string' && customMsg ? customMsg : 'Đã đăng xuất an toàn khỏi hệ thống.',
+    typeof customType === 'string' && customType ? customType : 'info'
+  );
   refreshIcons();
 }
 function showGateAlert(msg) {
@@ -2328,6 +2603,18 @@ function applyLoadedGasDb(res) {
   if (res && (res.mailQuota !== undefined || res.quotaRemaining !== undefined)) {
     var qVal = res.mailQuota !== undefined ? res.mailQuota : res.quotaRemaining;
     if (qVal >= 0) updateAllMailQuotaBadges(qVal);
+  }
+  if (APP.user && APP.gasDbLoaded) {
+    if (isCamperRoleUser(APP.user) && Array.isArray(DB.regs)) {
+      var umk = normMssvClient(APP.user.mssv || (APP.user.studentInfo && APP.user.studentInfo.MSSV) || '');
+      var uem = String(APP.user.email || '').trim().toLowerCase();
+      var matched = DB.regs.find(function (r) {
+        return (umk && normMssvClient(r.MSSV) === umk) || (uem && String(r.Email || '').trim().toLowerCase() === uem);
+      });
+      APP.user.maTrai = matched ? (matched.MaTrai || '') : (APP.user.maTrai || '');
+      savePersistedAuthSession_(APP.user, { keepStorageMode: true, activeTab: APP.activeTab });
+    }
+    saveCachedScopedDb_(DB, APP.user, APP.mailQuota);
   }
 }
 
@@ -2413,6 +2700,9 @@ function finishAuthLock(btn, defaultLabel) {
 }
 function completeGasLogin(res, btn, defaultLabel, closeModalFirst) {
   var userObj = res.user;
+  if (userObj && res.sessionToken && !userObj.sessionToken) {
+    userObj.sessionToken = res.sessionToken;
+  }
   if (res.db && Array.isArray(res.db.camps) && res.db.camps.length > 0) {
     applyLoadedGasDb(res);
     if (userObj && isCamperRoleUser(userObj)) {
@@ -2752,7 +3042,7 @@ function openAuthModal() {
   var sampleEmails = DB.students.slice(0, 5).map(function (s) {
     return "<button type=\"button\" onclick=\"fillOtpEmail('".concat(esc(s.Email), "')\" class=\"px-2 py-1 rounded-lg bg-stone-100 hover:bg-red-50 border border-stone-200 text-[11px] font-medium text-slate-700\">").concat(esc(s.HoTen), " (").concat(esc(s.GioiTinh), ")<\/button>");
   }).join('');
-  openModal('Đăng nhập Hệ thống & Xác thực Gmail OTP', "<div class=\"space-y-4\">\n      <div class=\"grid grid-cols-2 gap-1.5 bg-stone-100 p-1 rounded-xl font-bold\">\n        <button type=\"button\" id=\"authTabStd\" onclick=\"toggleAuthModalPane('student')\" class=\"py-2 rounded-lg ".concat(defaultTab === 'student' ? 'bg-red-700 text-white' : 'text-stone-600', "\">Sinh vi\xEAn<\/button>\n        <button type=\"button\" id=\"authTabStaff\" onclick=\"toggleAuthModalPane('staff')\" class=\"py-2 rounded-lg ").concat(defaultTab === 'staff' ? 'bg-red-700 text-white' : 'text-stone-600', "\">Ban T\u1ED5 ch\u1EE9c / \u0110i\u1EC1u h\xE0nh<\/button>\n      <\/div>\n\n      \n      <div id=\"authPaneStd\" class=\"").concat(defaultTab === 'student' ? '' : 'hidden', " space-y-3\">\n        <div>\n          <label class=\"block font-bold text-slate-700 mb-1\">\u0110\u1ECBa ch\u1EC9 Gmail sinh vi\xEAn \u0111\xE3 \u0111\u0103ng k\xFD KTX<\/label>\n          <input type=\"email\" id=\"authStudentEmail\" value=\"4901104001@student.hcmue.edu.vn\" placeholder=\"VD: 4901104001@student.hcmue.edu.vn\" class=\"w-full border border-stone-300 rounded-xl px-3 py-2 text-xs font-semibold\">\n          <div class=\"mt-2\">\n            <div class=\"text-[11px] text-stone-500 mb-1\">Ch\u1ECDn nhanh Gmail sinh vi\xEAn KTX m\u1EABu:<\/div>\n            <div class=\"flex flex-wrap gap-1\">").concat(sampleEmails, "<\/div>\n          <\/div>\n        <\/div>\n        <button type=\"button\" onclick=\"sendStudentOtpModal()\" class=\"w-full py-2.5 rounded-xl bg-red-700 hover:bg-red-800 text-white font-extrabold\">G\u1EEDi m\xE3 x\xE1c th\u1EF1c OTP (6 ch\u1EEF s\u1ED1)<\/button>\n\n        <div id=\"authOtpStepBox\" class=\"hidden p-3.5 rounded-2xl bg-amber-50 border border-amber-300 space-y-2.5\">\n          <div class=\"text-xs text-amber-950 font-semibold\" id=\"authOtpSentHint\"><\/div>\n          <input type=\"text\" maxlength=\"6\" id=\"authOtpCodeInput\" placeholder=\"000000\" class=\"w-full border-2 border-red-400 rounded-xl py-2 text-center text-xl font-black text-red-800 otp-box bg-white\">\n          <button type=\"button\" onclick=\"verifyStudentOtpModal()\" class=\"w-full py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold\">X\xE1c nh\u1EADn OTP & V\xE0o C\u1ED5ng \u0110\u0103ng k\xFD<\/button>\n        <\/div>\n      <\/div>\n\n      \n      <div id=\"authPaneStaff\" class=\"").concat(defaultTab === 'staff' ? '' : 'hidden', " space-y-3\">\n        <div>\n          <label class=\"block font-bold text-slate-700 mb-1\">T\xEAn \u0111\u0103ng nh\u1EADp (Username)<\/label>\n          <input type=\"text\" id=\"authStaffUser\" value=\"admin\" class=\"w-full border border-stone-300 rounded-xl px-3 py-2 font-semibold\">\n        <\/div>\n        <div>\n          <label class=\"block font-bold text-slate-700 mb-1\">M\u1EADt kh\u1EA9u<\/label>\n          <input type=\"password\" id=\"authStaffPass\" value=\"123456\" class=\"w-full border border-stone-300 rounded-xl px-3 py-2 font-semibold\">\n          <p class=\"text-[11px] text-stone-500 mt-1\">T\xE0i kho\u1EA3n m\u1EABu: <code>admin<\/code>, <code>thuongtruc<\/code>, <code>btc01<\/code>, <code>tt01<\/code>, <code>tp01<\/code>, <code>ctv01<\/code> (M\u1EADt kh\u1EA9u: <code>123456<\/code>)<\/p>\n        <\/div>\n        <button type=\"button\" onclick=\"loginStaffModal()\" class=\"w-full py-2.5 rounded-xl bg-red-700 hover:bg-red-800 text-white font-extrabold\">\u0110\u0103ng nh\u1EADp Ban T\u1ED5 ch\u1EE9c<\/button>\n      <\/div>\n    <\/div>"), "<button type=\"button\" onclick=\"closeModal()\" class=\"px-4 py-2 rounded-xl bg-stone-200 text-stone-700 text-xs font-bold\">\u0110\xF3ng<\/button>", 'max-w-md');
+  openModal('Đăng nhập Hệ thống & Xác thực Gmail OTP', "<div class=\"space-y-4\">\n      <div class=\"grid grid-cols-2 gap-1.5 bg-stone-100 p-1 rounded-xl font-bold\">\n        <button type=\"button\" id=\"authTabStd\" onclick=\"toggleAuthModalPane('student')\" class=\"py-2 rounded-lg ".concat(defaultTab === 'student' ? 'bg-red-700 text-white' : 'text-stone-600', "\">Sinh vi\xEAn<\/button>\n        <button type=\"button\" id=\"authTabStaff\" onclick=\"toggleAuthModalPane('staff')\" class=\"py-2 rounded-lg ").concat(defaultTab === 'staff' ? 'bg-red-700 text-white' : 'text-stone-600', "\">Ban T\u1ED5 ch\u1EE9c / \u0110i\u1EC1u h\xE0nh<\/button>\n      <\/div>\n\n      \n      <div id=\"authPaneStd\" class=\"").concat(defaultTab === 'student' ? '' : 'hidden', " space-y-3\">\n        <div>\n          <label class=\"block font-bold text-slate-700 mb-1\">\u0110\u1ECBa ch\u1EC9 Gmail sinh vi\xEAn \u0111\xE3 \u0111\u0103ng k\xFD KTX<\/label>\n          <input type=\"email\" id=\"authStudentEmail\" value=\"4901104001@student.hcmue.edu.vn\" placeholder=\"VD: 4901104001@student.hcmue.edu.vn\" class=\"w-full border border-stone-300 rounded-xl px-3 py-2 text-xs font-semibold\">\n          <div class=\"mt-2\">\n            <div class=\"text-[11px] text-stone-500 mb-1\">Ch\u1ECDn nhanh Gmail sinh vi\xEAn KTX m\u1EABu:<\/div>\n            <div class=\"flex flex-wrap gap-1\">").concat(sampleEmails, "<\/div>\n          <\/div>\n        <\/div>\n        <button type=\"button\" onclick=\"sendStudentOtpModal()\" class=\"w-full py-2.5 rounded-xl bg-red-700 hover:bg-red-800 text-white font-extrabold\">G\u1EEDi m\xE3 x\xE1c th\u1EF1c OTP (6 ch\u1EEF s\u1ED1)<\/button>\n\n        <div id=\"authOtpStepBox\" class=\"hidden p-3.5 rounded-2xl bg-amber-50 border border-amber-300 space-y-2.5\">\n          <div class=\"text-xs text-amber-950 font-semibold\" id=\"authOtpSentHint\"><\/div>\n          <input type=\"text\" maxlength=\"6\" id=\"authOtpCodeInput\" placeholder=\"000000\" class=\"w-full border-2 border-red-400 rounded-xl py-2 text-center text-xl font-black text-red-800 otp-box bg-white\">\n          <button type=\"button\" onclick=\"verifyStudentOtpModal()\" class=\"w-full py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold\">X\xE1c nh\u1EADn OTP & V\xE0o C\u1ED5ng \u0110\u0103ng k\xFD<\/button>\n        <\/div>\n      <\/div>\n\n      \n      <div id=\"authPaneStaff\" class=\"").concat(defaultTab === 'staff' ? '' : 'hidden', " space-y-3\">\n        <div>\n          <label class=\"block font-bold text-slate-700 mb-1\">T\xEAn \u0111\u0103ng nh\u1EADp (Username)<\/label>\n          <input type=\"text\" id=\"authStaffUser\" value=\"admin\" class=\"w-full border border-stone-300 rounded-xl px-3 py-2 font-semibold\">\n        <\/div>\n        <div>\n          <label class=\"block font-bold text-slate-700 mb-1\">M\u1EADt kh\u1EA9u<\/label>\n          <input type=\"password\" id=\"authStaffPass\" value=\"123456\" class=\"w-full border border-stone-300 rounded-xl px-3 py-2 font-semibold\">\n          <p class=\"text-[11px] text-stone-500 mt-1\">T\xE0i kho\u1EA3n m\u1EABu: <code>admin<\/code>, <code>thuongtruc<\/code>, <code>btc01<\/code>, <code>tt01<\/code>, <code>tp01<\/code>, <code>ctv01<\/code> (M\u1EADt kh\u1EA9u: <code>123456<\/code>)<\/p>\n        <\/div>\n        <button type=\"button\" onclick=\"loginStaffModal()\" class=\"w-full py-2.5 rounded-xl bg-red-700 hover:bg-red-800 text-white font-extrabold\">\u0110\u0103ng nh\u1EADp Ban T\u1ED5 ch\u1EE9c<\/button>\n      <\/div>\n      <label class=\"flex items-center gap-2 px-3 py-2 rounded-xl bg-amber-50/70 border border-amber-200/80 cursor-pointer select-none text-xs\">\n        <input type=\"checkbox\" id=\"chkRememberModalSession\" checked class=\"w-4 h-4 accent-red-700 rounded cursor-pointer shrink-0\">\n        <span class=\"font-semibold text-slate-700\">Duy tr\xEC \u0111\u0103ng nh\u1EADp 30 ng\xE0y tr\xEAn thi\u1EBFt b\u1ECB n\xE0y (F5 kh\xF4ng b\u1ECB tho\xE1t)<\/span>\n      <\/label>\n    <\/div>"), "<button type=\"button\" onclick=\"closeModal()\" class=\"px-4 py-2 rounded-xl bg-stone-200 text-stone-700 text-xs font-bold\">\u0110\xF3ng<\/button>", 'max-w-md');
 }
 function toggleAuthModalPane(mode) {
   var isStd = mode === 'student';
@@ -3353,6 +3643,9 @@ function switchTab(tabId) {
   }
   if (['mailshirt', 'mailwhole', 'mailsub', 'students', 'admin'].indexOf(APP.activeTab) !== -1) {
     refreshLiveMailQuota(true);
+  }
+  if (APP.user) {
+    updatePersistedSessionTab_();
   }
   renderActiveTab();
   refreshIcons();
@@ -10068,12 +10361,44 @@ function bootApp() {
     window.__DEFAULT_HERO_SRC__ = defaultImgEl.getAttribute('src');
   }
   initMobileEnhancements_();
-  DB = loadDbFromStorage();
+  var restoredSession = loadPersistedAuthSession_();
+  var restoredCache = restoredSession ? loadCachedScopedDb_(restoredSession.user) : null;
+  if (restoredCache && restoredCache.db) {
+    DB = ensureV42CampAndUiSchema(restoredCache.db);
+    APP.gasDbLoaded = true;
+    captureServerDbSnapshot(DB);
+  } else {
+    DB = loadDbFromStorage();
+  }
   applyUiCustomizationToDom();
-  renderMobileBottomNav();
+  if (restoredCache && typeof restoredCache.mailQuota === 'number' && restoredCache.mailQuota >= 0) {
+    updateAllMailQuotaBadges(restoredCache.mailQuota);
+  }
+  if (restoredSession && restoredSession.user) {
+    if (restoredSession.campSpecsSub) APP.campSpecsSub = restoredSession.campSpecsSub;
+    if (restoredSession.rewardsPillar) APP.rewardsPillar = restoredSession.rewardsPillar;
+    if (restoredSession.orgSubTab) APP.orgSubTab = restoredSession.orgSubTab;
+    setLoggedInUser(restoredSession.user, {
+      isSessionRestore: true,
+      keepStorageMode: true,
+      preferredTab: restoredSession.activeTab || (isCamperRoleUser(restoredSession.user) ? 'portal' : 'dashboard')
+    });
+  } else {
+    try { document.documentElement.classList.remove('tx-has-saved-session'); } catch (e0) {}
+    renderMobileBottomNav();
+  }
   refreshLiveMailQuota(true);
   startTimers();
   refreshIcons();
+  if (typeof window !== 'undefined' && !window.__TX2027_ONLINE_RESUME_BOUND__) {
+    window.__TX2027_ONLINE_RESUME_BOUND__ = true;
+    window.addEventListener('online', function () {
+      if (APP.user && isGasRuntime()) {
+        var curSaved = loadPersistedAuthSession_();
+        if (curSaved) resumeSavedSessionFromServer_(curSaved);
+      }
+    });
+  }
   var bindEnter = function bindEnter(id, fn) {
     var el = document.getElementById(id);
     if (el) el.addEventListener('keydown', function (e) {
@@ -10104,6 +10429,11 @@ function bootApp() {
     var sbBtn = document.getElementById('btnScopeSwitchAdmin');
     if (sbBtn) sbBtn.classList.add('hidden');
     if (infoEl) infoEl.innerText = 'Đang kết nối hệ thống Ký túc xá...';
+    if (restoredSession && restoredSession.user) {
+      setTimeout(function () {
+        resumeSavedSessionFromServer_(restoredSession);
+      }, 40);
+    }
     setTimeout(function () {
       if (APP.user || APP.authBusy) return;
       try {

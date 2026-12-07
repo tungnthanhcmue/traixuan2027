@@ -21,3 +21,8 @@ Bộ mã nguồn Frontend (Static Web App) đã được tách chuẩn 3 file đ
   - **Admin & Thường trực BTC**: Tạo yêu cầu nộp báo cáo mới (có phần ghi chú hướng dẫn và tải tệp biểu mẫu đính kèm), theo dõi tiến độ nộp của 15 Tiểu trại, mở xem/tải tệp báo cáo trên Google Drive, duyệt & nhận xét, xuất Excel tổng hợp.
   - **Trại trưởng, Trại phó & Thành viên BTC phụ trách trại**: Nộp và cập nhật báo cáo (gồm phần Ghi chú & Tải tệp đính kèm lên Google Drive) cho đúng Tiểu trại mình phụ trách.
   - **Trại sinh**: Ẩn hoàn toàn menu Nộp báo cáo và khóa quyền truy cập ở cả Frontend lẫn Backend.
+
+## Cập nhật V6.8 (Duy trì phiên đăng nhập 30 ngày & Không bị đăng xuất khi F5)
+- **Lưu phiên đăng nhập dài hạn 30 ngày (tự động gia hạn trượt)**: Cả Sinh viên (OTP Gmail) lẫn Admin, Thường trực BTC, Thành viên BTC, Trại trưởng, Trại phó khi nhấn **F5 / Tải lại trang**, đóng tab hoặc mở lại trình duyệt đều giữ nguyên trạng thái đăng nhập và mở lại đúng mục đang làm việc, không bị nháy màn hình đăng nhập.
+- **Bảo mật chữ ký phiên HMAC-SHA256 & đồng bộ quyền tự động (`resumeSavedSessionGas`)**: Tự động cập nhật quyền/tiểu trại mới nhất từ sheet `Users` & `DataSinhVien`; chỉ tự động đăng xuất khi người dùng bấm nút **Thoát**, hết hạn 30 ngày không hoạt động, hoặc tài khoản bị khóa/đổi mật khẩu trên Google Sheets.
+
