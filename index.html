@@ -631,7 +631,7 @@
               <span>ĐĂNG KÝ SIZE ÁO - THẺ TRẠI (CHỌN SIZE ÁO &amp; GỬI ẢNH CHÂN DUNG)</span>
             </h2>
             <p class="text-xs text-slate-700 leading-relaxed">
-              <b>Hướng dẫn:</b> Tất cả Trại sinh thực hiện chọn <b>Size áo đồng phục</b> và tải lên <b>01 file Ảnh chân dung rõ mặt (3×4 / 4×6)</b> để Ban Tổ chức in <b>Thẻ Trại Xuân 2027</b>. Ảnh được tự động nén nhẹ trên trình duyệt và lưu trực tiếp lên thư mục Google Drive theo từng Tiểu trại.
+              <b>Hướng dẫn:</b> Tất cả Trại sinh thực hiện chọn <b>Size áo đồng phục</b> và tải lên <b>01 file Ảnh chân dung rõ mặt (3×4 / 4×6)</b> để Ban Tổ chức in <b>Thẻ Trại Xuân 2027</b>. Hệ thống <b>giữ nguyên 100% chất lượng &amp; độ phân giải file ảnh gốc (tối đa 15MB)</b> và lưu trực tiếp vào thư mục Google Drive của từng Tiểu trại để in thẻ sắc nét.
             </p>
           </div>
           <div id="shirtRegAdminPreviewBar" class="flex items-center gap-2 flex-wrap text-xs w-full sm:w-auto">
@@ -684,7 +684,7 @@
                   </label>
                   <span id="badgePortraitUploadState" class="text-[10.5px] px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 font-extrabold">Chưa có ảnh thẻ</span>
                 </div>
-                <input type="file" id="inpCamperPortraitFile" accept="image/*" onchange="handleCamperPortraitSelected(this)" class="hidden">
+                <input type="file" id="inpCamperPortraitFile" accept="image/*,.heic,.heif,.tif,.tiff" onchange="handleCamperPortraitSelected(this)" class="hidden">
                 <div class="flex items-center gap-3 flex-wrap sm:flex-nowrap">
                   <div id="portraitMiniThumbBox" onclick="document.getElementById('inpCamperPortraitFile').click()" class="w-20 h-24 rounded-xl border-2 border-red-200 bg-white overflow-hidden flex flex-col items-center justify-center shrink-0 cursor-pointer shadow-2xs">
                     <i data-lucide="user-round" class="w-7 h-7 text-stone-300"></i>
@@ -692,7 +692,7 @@
                   </div>
                   <div class="flex-1 min-w-[180px] space-y-2 text-xs">
                     <div id="lblPortraitHelperInfo" class="text-[11.5px] text-slate-600 leading-relaxed">
-                      Chọn ảnh chân dung chính diện, rõ khuôn mặt từ thư viện điện thoại hoặc máy tính (hệ thống tự động tối ưu kích thước nhẹ &lt; 100KB giúp tải cực nhanh trên 4G).
+                      Chọn ảnh chân dung chính diện, rõ khuôn mặt từ thư viện điện thoại hoặc máy tính (giữ nguyên 100% chất lượng file ảnh gốc sắc nét để in Thẻ trại, hỗ trợ JPG, PNG, HEIC, WEBP... tối đa 15MB).
                     </div>
                     <div class="flex items-center gap-2 flex-wrap">
                       <button type="button" onclick="document.getElementById('inpCamperPortraitFile').click()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-red-700 hover:bg-red-800 text-white text-xs font-extrabold shadow-xs">
