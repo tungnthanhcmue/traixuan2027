@@ -245,6 +245,12 @@
           <span id="lblHeaderMailQuotaNum" data-mail-quota-num="1" class="px-1.5 py-0.5 rounded-md bg-emerald-500 text-slate-950 text-[10px] font-black tabular-nums">--</span>
         </button>
 
+        <button type="button" id="btnTopNotifBell" onclick="openWebNotifDrawer()" class="relative inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 min-h-[36px] rounded-xl bg-amber-400/20 hover:bg-amber-400/35 border border-amber-300/55 text-xs font-extrabold text-amber-50 transition shadow-xs" title="Thông báo Hội trại & Cài đặt thông báo trình duyệt">
+          <i data-lucide="bell-ring" class="notif-bell-icon w-4 h-4 text-amber-300 shrink-0"></i>
+          <span class="hidden md:inline">Thông báo</span>
+          <span id="badgeNotifUnread" class="hidden px-1.5 py-0.2 rounded-full bg-rose-500 text-white text-[10px] font-black shadow-xs ring-2 ring-amber-300/80 tabular-nums">0</span>
+        </button>
+
         <button type="button" id="btnTopMailDrawer" onclick="openMailDrawer()" class="relative inline-flex items-center gap-1.5 px-2 sm:px-2.5 py-1.5 min-h-[36px] rounded-xl bg-white/15 hover:bg-white/25 text-xs font-semibold transition" title="Nhật ký Email OTP & Xác nhận">
           <i data-lucide="mail" class="w-4 h-4 text-amber-300"></i>
           <span class="hidden md:inline">Hộp thư</span>
@@ -310,6 +316,10 @@
         <nav id="sidebarNav" class="space-y-1">
           <button type="button" data-tab="dashboard" onclick="switchTab('dashboard')" class="nav-item-btn active w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold text-slate-700">
             <span class="flex items-center gap-2.5"><i data-lucide="layout-dashboard" class="w-4 h-4"></i> Tổng quan</span>
+          </button>
+          <button type="button" data-tab="notifications" id="navBtnNotifications" onclick="switchTab('notifications')" class="nav-item-btn w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold text-slate-700">
+            <span class="flex items-center gap-2.5 text-left"><i data-lucide="bell-ring" class="w-4 h-4 text-red-700 shrink-0"></i> <span>Thông báo Hội trại</span></span>
+            <span id="navBadgeNotifications" class="text-[10px] px-1.5 py-0.5 rounded-full bg-amber-100 text-red-800 font-extrabold shrink-0">Mới</span>
           </button>
           <button type="button" data-tab="portal" id="navBtnPortal" onclick="switchTab('portal')" class="nav-item-btn w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold text-slate-700">
             <span class="flex items-center gap-2.5"><i data-lucide="user-plus" class="w-4 h-4"></i> Đăng ký trại</span>
@@ -406,6 +416,8 @@
         </div>
         <button type="button" id="btnScopeSwitchAdmin" onclick="quickSwitchRole('admin')" class="px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-semibold text-xs">Chuyển sang Admin để xem cả 15 trại</button>
       </div>
+
+      <div id="pinnedAnnouncementBanner" class="hidden rounded-2xl shadow-md transition-all duration-200"></div>
 
       
       <section id="pane-dashboard" class="tab-pane space-y-5">
@@ -2800,6 +2812,201 @@
         </div>
       </section>
 
+
+      <section id="pane-notifications" class="tab-pane hidden space-y-4">
+        <div class="glass-card rounded-2xl overflow-hidden border-2 border-amber-300/85">
+          <div class="p-4 sm:p-5 tet-gradient text-white flex flex-col lg:flex-row lg:items-center justify-between gap-3.5">
+            <div class="space-y-1">
+              <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-400/20 border border-amber-300/40 text-amber-200 text-[10.5px] font-extrabold uppercase tracking-wider">
+                <i data-lucide="sparkles" class="w-3.5 h-3.5"></i> Bảng tin Thời gian thực & Thông báo đẩy Trình duyệt
+              </div>
+              <h3 class="text-base sm:text-lg font-black tracking-tight">TRUNG TÂM THÔNG BÁO HỘI TRẠI XUÂN ĐINH MÙI 2027</h3>
+              <p id="lblNotifPaneSubtitle" class="text-xs text-amber-100/95 leading-relaxed">
+                Cập nhật tức thì các thông báo điều hành từ Ban Tổ chức và Tiểu trại, hỗ trợ hiển thị thẻ thông báo nổi trên trình duyệt máy tính & điện thoại.
+              </p>
+            </div>
+            <div class="flex items-center gap-2 flex-wrap shrink-0">
+              <button type="button" onclick="testBrowserPushNotificationDemo()" class="px-3 py-2 rounded-xl bg-white/15 hover:bg-white/25 border border-white/35 text-white text-xs font-extrabold inline-flex items-center gap-1.5 transition">
+                <i data-lucide="monitor-smartphone" class="w-4 h-4 text-amber-300"></i> Xem thử thông báo trình duyệt
+              </button>
+              <button type="button" id="btnNewWebNotifTop" onclick="focusWebNotifComposerNew()" class="hidden px-3.5 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-red-950 text-xs font-extrabold inline-flex items-center gap-1.5 shadow-xs transition">
+                <i data-lucide="plus-circle" class="w-4 h-4"></i> Tạo thông báo mới
+              </button>
+            </div>
+          </div>
+
+          <div id="browserPermStatusStrip" class="px-4 sm:px-5 py-3 bg-gradient-to-r from-amber-50 via-white to-rose-50 border-t border-amber-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"></div>
+        </div>
+
+        <div class="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
+          <div id="webNotifComposerCol" class="hidden xl:col-span-5 glass-card rounded-2xl p-4 sm:p-5 border border-amber-200/90 space-y-3.5">
+            <div class="flex items-center justify-between gap-2 pb-2 border-b border-stone-200">
+              <div>
+                <h4 id="lblNotifComposerHeading" class="text-sm font-black text-red-900 flex items-center gap-1.5">
+                  <i data-lucide="megaphone" class="w-4 h-4 text-red-700"></i> PHÁT HÀNH THÔNG BÁO MỚI
+                </h4>
+                <p id="lblNotifComposerScopeHint" class="text-[11px] text-stone-500 mt-0.5">Phát hành tức thì lên Web App và đẩy thông báo trình duyệt.</p>
+              </div>
+              <button type="button" id="btnCancelEditWebNotif" onclick="resetWebNotifComposerForm()" class="hidden px-2.5 py-1 rounded-lg bg-stone-100 hover:bg-stone-200 text-stone-700 text-[11px] font-bold">
+                Hủy sửa
+              </button>
+            </div>
+
+            <div>
+              <label class="block text-[11px] font-extrabold text-stone-600 mb-1.5">Mẫu soạn nhanh 1 chạm:</label>
+              <div class="flex flex-wrap gap-1.5">
+                <button type="button" onclick="applyWebNotifQuickTemplate('urgent_stage')" class="notif-template-chip">🔴 Triệu tập Sân khấu</button>
+                <button type="button" onclick="applyWebNotifQuickTemplate('shirt_card')" class="notif-template-chip">🟡 Nhắc Size áo & Ảnh thẻ</button>
+                <button type="button" onclick="applyWebNotifQuickTemplate('report_due')" class="notif-template-chip">📄 Nhắc nộp Báo cáo</button>
+                <button type="button" onclick="applyWebNotifQuickTemplate('btc_duty')" class="notif-template-chip">🛡️ Nhắc ca trực BTC</button>
+                <button type="button" onclick="applyWebNotifQuickTemplate('celebrate_score')" class="notif-template-chip">🌸 Chúc mừng / Thi đua</button>
+                <button type="button" onclick="applyWebNotifQuickTemplate('schedule_change')" class="notif-template-chip">📢 Cập nhật Lịch trình</button>
+              </div>
+            </div>
+
+            <input type="hidden" id="inpNotifId" value="">
+
+            <div class="space-y-3">
+              <div>
+                <label class="block text-xs font-extrabold text-slate-700 mb-1">Tiêu đề thông báo <span class="text-red-600">*</span></label>
+                <input type="text" id="inpNotifTitle" oninput="updateWebNotifLivePreview()" maxlength="140" placeholder="VD: [KHẨN] Tập trung 15 Tiểu trại tại Sân khấu chính lúc 18g45" class="w-full px-3 py-2 rounded-xl border border-stone-300 focus:border-red-600 focus:ring-2 focus:ring-red-100 text-xs font-bold">
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div>
+                  <label class="block text-xs font-extrabold text-slate-700 mb-1">Mức độ & Giao diện thẻ</label>
+                  <select id="selNotifLevel" onchange="updateWebNotifLivePreview()" class="w-full px-3 py-2 rounded-xl border border-stone-300 text-xs font-bold bg-white">
+                    <option value="info">🔵 Thông tin điều hành</option>
+                    <option value="warning">🟡 Nhắc hạn / Quan trọng</option>
+                    <option value="urgent">🔴 Khẩn cấp / Triệu tập</option>
+                    <option value="celebrate">🌸 Tin vui / Chúc mừng</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-xs font-extrabold text-slate-700 mb-1">Đối tượng nhận</label>
+                  <select id="selNotifRoleScope" onchange="updateWebNotifLivePreview()" class="w-full px-3 py-2 rounded-xl border border-stone-300 text-xs font-bold bg-white">
+                    <option value="ALL">👥 Tất cả mọi người</option>
+                    <option value="CAMPERS_ONLY">🎒 Trại sinh (kèm BĐH trại)</option>
+                    <option value="LEADERS_ONLY">⭐ BTC & Trại trưởng / Trại phó</option>
+                    <option value="BTC_ONLY">🛡️ Chỉ Ban Tổ chức</option>
+                    <option value="STAFF_ALL">📋 Toàn bộ BTC, BĐH & CTV</option>
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <div class="flex items-center justify-between mb-1">
+                  <label class="text-xs font-extrabold text-slate-700">Phạm vi Tiểu trại nhận thông báo</label>
+                  <label id="lblNotifAllCampsToggleWrap" class="inline-flex items-center gap-1.5 text-[11px] font-extrabold text-red-800 cursor-pointer">
+                    <input type="checkbox" id="chkNotifAllCamps" checked onchange="onToggleNotifAllCamps()" class="rounded border-stone-300 text-red-700">
+                    <span>Toàn Hội trại (15 Tiểu trại)</span>
+                  </label>
+                </div>
+                <div id="notifCampCheckboxesWrap" class="hidden p-2.5 rounded-xl bg-stone-50 border border-stone-200 grid grid-cols-3 sm:grid-cols-5 gap-1.5 max-h-36 overflow-y-auto text-[11px]"></div>
+              </div>
+
+              <div>
+                <label class="block text-xs font-extrabold text-slate-700 mb-1">Nội dung thông báo chi tiết <span class="text-red-600">*</span></label>
+                <textarea id="inpNotifBody" rows="4" oninput="updateWebNotifLivePreview()" placeholder="Nhập nội dung ngắn gọn, rõ thời gian, địa điểm hoặc yêu cầu cần thực hiện..." class="w-full px-3 py-2 rounded-xl border border-stone-300 focus:border-red-600 focus:ring-2 focus:ring-red-100 text-xs leading-relaxed"></textarea>
+              </div>
+
+              <div class="p-3 rounded-xl bg-amber-50/60 border border-amber-200/80 space-y-2.5">
+                <div class="text-[11px] font-extrabold text-amber-950 flex items-center gap-1.5">
+                  <i data-lucide="mouse-pointer-click" class="w-3.5 h-3.5 text-amber-700"></i> Nút bấm chuyển nhanh trên thông báo (Tùy chọn)
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <div>
+                    <label class="block text-[11px] font-bold text-stone-600 mb-1">Mở nhanh mục trên Web App</label>
+                    <select id="selNotifTargetTab" onchange="updateWebNotifLivePreview()" class="w-full px-2.5 py-1.5 rounded-lg border border-stone-300 text-xs font-semibold bg-white">
+                      <option value="">-- Không chuyển mục --</option>
+                      <option value="shirtreg">Đăng ký size áo - Thẻ trại</option>
+                      <option value="portal">Đăng ký trại</option>
+                      <option value="schedule">Chương trình Hội trại</option>
+                      <option value="camps">Thông tin 15 Tiểu trại</option>
+                      <option value="checkin">Điểm danh</option>
+                      <option value="reports">Nộp báo cáo</option>
+                      <option value="portraitreview">Duyệt ảnh thẻ trại</option>
+                      <option value="btcduty">Lịch trực BTC</option>
+                      <option value="scoring">Điểm toàn đoàn</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label class="block text-[11px] font-bold text-stone-600 mb-1">Nhãn nút bấm</label>
+                    <input type="text" id="inpNotifBtnLabel" oninput="updateWebNotifLivePreview()" maxlength="45" placeholder="VD: Mở mục thực hiện ngay →" class="w-full px-2.5 py-1.5 rounded-lg border border-stone-300 text-xs font-semibold bg-white">
+                  </div>
+                </div>
+                <div>
+                  <label class="block text-[11px] font-bold text-stone-600 mb-1">Hoặc đính kèm đường dẫn ngoài (Google Drive, Form, Zalo...)</label>
+                  <input type="url" id="inpNotifExtLink" oninput="updateWebNotifLivePreview()" placeholder="https://..." class="w-full px-2.5 py-1.5 rounded-lg border border-stone-300 text-xs bg-white">
+                </div>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                <label class="flex items-start gap-2 p-2.5 rounded-xl border border-stone-200 bg-white cursor-pointer hover:border-amber-400">
+                  <input type="checkbox" id="chkNotifBrowserPush" checked onchange="updateWebNotifLivePreview()" class="mt-0.5 rounded border-stone-300 text-red-700">
+                  <span>
+                    <b class="block text-slate-800">Đẩy lên Trình duyệt</b>
+                    <span class="text-[10.5px] text-stone-500">Hiện thông báo nổi trên Chrome/Edge/Safari & màn hình</span>
+                  </span>
+                </label>
+                <label class="flex items-start gap-2 p-2.5 rounded-xl border border-stone-200 bg-white cursor-pointer hover:border-amber-400">
+                  <input type="checkbox" id="chkNotifPinTop" onchange="updateWebNotifLivePreview()" class="mt-0.5 rounded border-stone-300 text-red-700">
+                  <span>
+                    <b class="block text-slate-800">Ghim đầu trang Web</b>
+                    <span class="text-[10.5px] text-stone-500">Hiện băng thông báo nổi bật ngay đầu giao diện</span>
+                  </span>
+                </label>
+                <label class="flex items-start gap-2 p-2.5 rounded-xl border border-stone-200 bg-white cursor-pointer hover:border-amber-400">
+                  <input type="checkbox" id="chkNotifPopup" onchange="updateWebNotifLivePreview()" class="mt-0.5 rounded border-stone-300 text-red-700">
+                  <span>
+                    <b class="block text-slate-800">Bật Popup Spotlight</b>
+                    <span class="text-[10.5px] text-stone-500">Hiện hộp thoại lớn 1 lần khi người nhận mở Web</span>
+                  </span>
+                </label>
+                <div class="p-2.5 rounded-xl border border-stone-200 bg-white">
+                  <label class="block text-[11px] font-extrabold text-slate-800 mb-1">Tự ẩn sau thời điểm (Tùy chọn)</label>
+                  <input type="datetime-local" id="inpNotifExpireAt" class="w-full px-2 py-1 rounded-lg border border-stone-300 text-[11px]">
+                </div>
+              </div>
+
+              <div class="p-3 rounded-2xl bg-slate-900/95 text-white space-y-2">
+                <div class="flex items-center justify-between text-[10.5px] font-extrabold text-amber-300 uppercase tracking-wider">
+                  <span class="flex items-center gap-1.5"><i data-lucide="eye" class="w-3.5 h-3.5"></i> Xem trước thẻ hiện trên Trình duyệt</span>
+                  <span class="text-slate-400 font-semibold normal-case">traixuan.ktxhcmue.com</span>
+                </div>
+                <div id="webNotifLivePreviewBox" class="rounded-xl bg-white text-slate-900 p-3 shadow-md"></div>
+              </div>
+
+              <div class="flex items-center gap-2 pt-1">
+                <button type="button" id="btnSubmitWebNotif" onclick="submitWebNotificationForm()" class="flex-1 py-2.5 px-4 rounded-xl bg-red-700 hover:bg-red-800 text-white text-xs font-black shadow-md inline-flex items-center justify-center gap-2 transition">
+                  <i data-lucide="send" class="w-4 h-4 text-amber-300"></i>
+                  <span id="lblSubmitWebNotifBtn">Phát hành Thông báo ngay</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div id="webNotifFeedCol" class="xl:col-span-12 space-y-3">
+            <div class="glass-card rounded-2xl p-3.5 sm:p-4 border border-stone-200/90 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div class="flex items-center gap-1.5 flex-wrap" id="webNotifFilterPills">
+                <button type="button" onclick="setWebNotifFeedFilter('all')" data-nf="all" class="px-3 py-1.5 rounded-xl text-xs font-extrabold bg-red-700 text-white">Tất cả</button>
+                <button type="button" onclick="setWebNotifFeedFilter('unread')" data-nf="unread" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-stone-100 hover:bg-stone-200 text-stone-700">Chưa đọc</button>
+                <button type="button" onclick="setWebNotifFeedFilter('urgent')" data-nf="urgent" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-stone-100 hover:bg-stone-200 text-stone-700">🔴 Khẩn & Nhắc hạn</button>
+                <button type="button" onclick="setWebNotifFeedFilter('pinned')" data-nf="pinned" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-stone-100 hover:bg-stone-200 text-stone-700">📌 Đang ghim</button>
+              </div>
+              <div class="flex items-center gap-2">
+                <input type="text" id="inpSearchWebNotif" oninput="renderWebNotificationsFeedList()" placeholder="Tìm thông báo..." class="px-3 py-1.5 rounded-xl border border-stone-300 text-xs w-full sm:w-48">
+                <button type="button" onclick="markAllWebNotificationsRead()" class="px-3 py-1.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-red-900 text-xs font-extrabold shrink-0">
+                  ✓ Đã đọc hết
+                </button>
+              </div>
+            </div>
+
+            <div id="webNotifFeedList" class="space-y-3"></div>
+          </div>
+        </div>
+      </section>
+
     </main>
   </div>
 
@@ -2839,6 +3046,39 @@
 
 <div id="printMount"></div>
 
+
+<div id="drawerNotifBackdrop" onclick="if(event.target===this)closeWebNotifDrawer()" class="fixed inset-0 bg-slate-950/55 z-50 hidden justify-end">
+  <div class="bg-white w-full sm:max-w-md h-[100dvh] shadow-2xl flex flex-col">
+    <div class="tet-gradient safe-top-header text-white px-4 sm:px-5 py-3.5 flex items-center justify-between shrink-0">
+      <div class="min-w-0 pr-2">
+        <h3 class="text-sm font-extrabold flex items-center gap-2">
+          <i data-lucide="bell-ring" class="w-4 h-4 text-amber-300 shrink-0"></i>
+          <span>THÔNG BÁO HỘI TRẠI</span>
+          <span id="drawerNotifUnreadChip" class="px-2 py-0.5 rounded-full bg-amber-400 text-red-950 text-[10px] font-black">0 mới</span>
+        </h3>
+        <p class="text-[11px] text-amber-100 truncate">Cập nhật thời gian thực từ Ban Tổ chức & Tiểu trại</p>
+      </div>
+      <button type="button" onclick="closeWebNotifDrawer()" class="p-1.5 rounded-lg hover:bg-white/20 text-white shrink-0"><i data-lucide="x" class="w-5 h-5"></i></button>
+    </div>
+
+    <div id="drawerBrowserNotifBar" class="px-3.5 py-2.5 bg-amber-50/90 border-b border-amber-200/80 text-xs"></div>
+
+    <div class="px-3.5 py-2 bg-white border-b border-stone-200 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-1">
+        <button type="button" onclick="setDrawerNotifFilter('all')" id="btnDrawerNfAll" class="px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-red-700 text-white">Tất cả</button>
+        <button type="button" onclick="setDrawerNotifFilter('unread')" id="btnDrawerNfUnread" class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-stone-100 text-stone-700">Chưa đọc</button>
+      </div>
+      <div class="flex items-center gap-1.5">
+        <button type="button" onclick="markAllWebNotificationsRead()" class="px-2 py-1 rounded-lg hover:bg-stone-100 text-[11px] font-bold text-stone-600">Đã đọc hết</button>
+        <button type="button" onclick="closeWebNotifDrawer();switchTab('notifications')" class="px-2.5 py-1 rounded-lg bg-amber-100 hover:bg-amber-200 text-red-900 text-[11px] font-extrabold" id="btnDrawerOpenFullNotifTab">Bảng tin & Tạo mới →</button>
+      </div>
+    </div>
+
+    <div id="notifDrawerList" class="flex-1 overflow-y-auto p-3.5 pb-8 space-y-2.5 bg-stone-50"></div>
+  </div>
+</div>
+
+<div id="browserPushFloatHost" aria-live="polite" class="fixed top-14 sm:top-16 right-2.5 sm:right-5 left-2.5 sm:left-auto sm:w-[390px] z-[70] space-y-2.5 pointer-events-none"></div>
 
 <div id="toastHost" class="fixed bottom-20 lg:bottom-4 left-3 right-3 sm:left-auto sm:right-4 z-50 space-y-2 sm:max-w-sm pointer-events-none"></div>
 

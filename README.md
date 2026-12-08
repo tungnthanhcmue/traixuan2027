@@ -74,3 +74,13 @@ Bộ mã nguồn Frontend (Static Web App) đã được tách chuẩn 3 file đ
 ### Cập nhật V7.6 – Tối ưu hóa Tốc độ Lưu dữ liệu Siêu tốc (Optimistic UI 0ms & Fast-Delta Sync)
 - **Phản hồi giao diện 0ms (Optimistic UI) & Hàng đợi lưu nền thông minh**: Bấm **Lưu** tại các phân hệ (Cấu hình, Lịch trình, Điểm danh, Chấm điểm, Kéo co, Bốc thăm, Kinh phí, Phân công, Kho Sinh viên, Lịch trực BTC, Yêu cầu báo cáo, Nộp báo cáo qua Link/Ghi chú, Duyệt báo cáo, Chọn Size áo) cập nhật ngay lập tức trên giao diện và lưu đệm tức thì vào trình duyệt (nhấn `F5` ngay sau khi bấm Lưu vẫn giữ nguyên 100% dữ liệu).
 - **Đồng bộ Delta siêu nhẹ trên `Code.gs` (`_fastAck` & `fastDelta`)**: Loại bỏ bước đọc lại toàn bộ 20 bảng Google Sheets sau mỗi lần bấm Lưu; chỉ ghi đúng dòng/bảng thay đổi (`_attDelta` cho Điểm danh, `_studentUpserts` cho Sinh viên, ghi đơn dòng cho Đăng ký Trại & Size áo, nạp lười bảng tra cứu trong Lịch trực BTC, đẩy file Drive không giữ khóa `ScriptLock`), giúp giảm 75%–90% thời gian xử lý của Google Apps Script.
+
+## Điểm mới nổi bật ở Phiên bản V7.7 (Thông báo Web App & Thông báo đẩy Trình duyệt Đẹp mắt)
+
+1. **Trung tâm Thông báo Hội trại thời gian thực (`ThongBaoWeb` + Chuông Header + Ngăn trượt + Tab Bảng tin)**:
+   - **Admin & Thường trực BTC**: Phát hành thông báo toàn Hội trại (`15 Tiểu trại`) hoặc chọn riêng nhóm đối tượng (`Tất cả`, `Trại sinh`, `BTC & Trại trưởng/Trại phó`, `Chỉ BTC`) và từng Tiểu trại; hỗ trợ **Ghim băng thông báo nổi bật đầu trang**, **Hộp thoại Spotlight Popup** và **Đẩy thông báo lên Trình duyệt**.
+   - **Thành viên BTC phụ trách trại & Trại trưởng**: Phát hành thông báo nội bộ cho đúng Tiểu trại mình phụ trách, tích hợp 6 mẫu soạn nhanh 1 chạm, xem trước trực tiếp (Live Preview) và lưu tức thì `0ms` (`fastDelta`).
+2. **Thông báo hiện trên Trình duyệt đẹp mắt (Native Browser Notification + Thẻ nổi Glassmorphic)**:
+   - Tích hợp chuẩn HTML5 `Notification` API kèm biểu tượng **Hoa Mai Xuân 2027** sắc nét trên khay thông báo Windows / macOS / Android, bấm vào thông báo tự mở đúng mục cần thực hiện trên Web App.
+   - Đi kèm **Thẻ thông báo nổi Glassmorphic** góc trên phải màn hình, thanh đếm ngược thời gian mượt mà và âm báo chuông Xuân nhẹ nhàng (tùy chọn bật/tắt), đảm bảo hiển thị sang trọng trên 100% thiết bị kể cả iOS Safari & trình duyệt trong Zalo.
+
