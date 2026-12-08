@@ -17,6 +17,11 @@
   <meta property="og:title" content="Hội trại Xuân Đinh Mùi 2027 – Ký túc xá Trường ĐH Sư phạm TP.HCM">
   <meta property="og:description" content="Hệ thống đăng ký tham gia, chọn size áo - thẻ trại và điều hành Hội trại truyền thống Sinh viên Ký túc xá HCMUE.">
   <meta name="format-detection" content="telephone=no">
+  <link rel="icon" href="./favicon.ico" sizes="any">
+  <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <meta name="application-name" content="Trại Xuân 2027">
+  <meta name="apple-mobile-web-app-title" content="Trại Xuân 2027">
   <link rel="stylesheet" href="./style.css">
   <script>
     (function () {
@@ -181,6 +186,21 @@
       </form>
 
       
+      <div id="gateInstallDesktopCard" class="p-3 rounded-2xl bg-gradient-to-r from-amber-50 via-orange-50/80 to-amber-50 border border-amber-300/90 shadow-xs flex items-center justify-between gap-2.5">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-9 h-9 rounded-xl tet-gradient text-amber-200 flex items-center justify-center shrink-0 shadow-xs border border-amber-300/60">
+            <i data-lucide="monitor-down" class="w-4 h-4"></i>
+          </div>
+          <div class="min-w-0">
+            <div class="text-[11.5px] font-extrabold text-red-900 leading-tight truncate">Cài phần mềm trực tiếp lên Máy tính</div>
+            <div class="text-[10.5px] text-stone-600 leading-snug truncate">Tạo biểu tượng Desktop Windows / macOS • Nhận thông báo đẩy</div>
+          </div>
+        </div>
+        <button type="button" onclick="openDesktopInstallModal()" class="px-3 py-1.5 rounded-xl bg-red-800 hover:bg-red-700 text-amber-100 text-[11px] font-extrabold shadow-xs shrink-0 transition cursor-pointer">
+          💻 Cài đặt PC
+        </button>
+      </div>
+
       <div id="gatePreviewShortcut" class="pt-3 border-t border-stone-200 space-y-2">
         <div class="text-[11px] font-bold text-stone-500 text-center">Trải nghiệm nhanh trên bản xem trước (tự ẩn trên link chạy thật):</div>
         <div class="grid grid-cols-3 gap-1.5">
@@ -243,6 +263,11 @@
           <i data-lucide="gauge" class="w-3.5 h-3.5 text-amber-300 shrink-0"></i>
           <span class="hidden xl:inline">Hạn mức Mail:</span>
           <span id="lblHeaderMailQuotaNum" data-mail-quota-num="1" class="px-1.5 py-0.5 rounded-md bg-emerald-500 text-slate-950 text-[10px] font-black tabular-nums">--</span>
+        </button>
+
+        <button type="button" id="btnTopInstallDesktopApp" onclick="openDesktopInstallModal()" class="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 min-h-[36px] rounded-xl bg-white/15 hover:bg-amber-400/30 border border-amber-300/45 text-xs font-extrabold text-amber-100 transition shadow-xs" title="Cài đặt phần mềm Hội trại Xuân 2027 trực tiếp lên Máy tính (Windows / macOS)">
+          <i data-lucide="monitor-down" class="w-4 h-4 text-amber-300 shrink-0"></i>
+          <span class="hidden lg:inline">Cài App PC</span>
         </button>
 
         <button type="button" id="btnTopNotifBell" onclick="openWebNotifDrawer()" class="relative inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 min-h-[36px] rounded-xl bg-amber-400/20 hover:bg-amber-400/35 border border-amber-300/55 text-xs font-extrabold text-amber-50 transition shadow-xs" title="Thông báo Hội trại & Cài đặt thông báo trình duyệt">
@@ -3075,6 +3100,97 @@
     </div>
 
     <div id="notifDrawerList" class="flex-1 overflow-y-auto p-3.5 pb-8 space-y-2.5 bg-stone-50"></div>
+  </div>
+</div>
+
+<div id="modalDesktopInstallBackdrop" onclick="if(event.target===this)closeDesktopInstallModal()" class="fixed inset-0 bg-slate-950/65 backdrop-blur-[2px] z-[65] hidden items-center justify-center p-3 sm:p-5">
+  <div class="bg-white w-full max-w-2xl rounded-3xl shadow-2xl border-2 border-amber-300 overflow-hidden max-h-[92dvh] flex flex-col">
+    <div class="tet-gradient text-white px-5 py-4 flex items-center justify-between gap-3 shrink-0 border-b-2 border-amber-400">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-11 h-11 rounded-2xl bg-amber-400/20 border border-amber-300/70 flex items-center justify-center shrink-0 shadow-inner">
+          <img src="./icons/icon-192.png" alt="Trại Xuân 2027" class="w-8 h-8 rounded-lg object-contain" onerror="this.style.display='none'">
+        </div>
+        <div class="min-w-0">
+          <div class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-amber-400 text-red-950 text-[10px] font-black uppercase tracking-wide">Công cụ Desktop V7.8.1</div>
+          <h3 class="text-sm sm:text-base font-black text-amber-50 truncate mt-0.5">CÀI ĐẶT PHẦN MỀM TRỰC TIẾP LÊN MÁY TÍNH</h3>
+        </div>
+      </div>
+      <button type="button" onclick="closeDesktopInstallModal()" class="p-1.5 rounded-xl hover:bg-white/20 text-white shrink-0" title="Đóng">
+        <i data-lucide="x" class="w-5 h-5"></i>
+      </button>
+    </div>
+
+    <div class="p-4 sm:p-6 overflow-y-auto space-y-4 text-xs bg-gradient-to-b from-amber-50/40 via-white to-stone-50/50">
+      <div id="desktopAppInstalledStatusBanner" class="hidden p-3.5 rounded-2xl bg-emerald-50 border border-emerald-300 text-emerald-900 font-semibold flex items-center gap-2.5">
+        <span class="text-lg">✅</span>
+        <div>Bạn đang sử dụng trực tiếp trong <b>Cửa sổ Phần mềm Máy tính Hội trại Xuân 2027</b>! Bạn vẫn có thể tải bộ cài bên dưới nếu muốn chép sang cài cho máy tính khác của Ban Tổ chức.</div>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+        <div class="p-4 rounded-2xl bg-gradient-to-br from-red-50/90 via-amber-50/70 to-white border-2 border-red-200 flex flex-col justify-between gap-3 shadow-xs">
+          <div class="space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <span class="px-2.5 py-0.5 rounded-full bg-red-800 text-amber-200 text-[10px] font-extrabold">KHUYÊN DÙNG CHO WINDOWS 10 / 11</span>
+              <span class="text-[11px] font-bold text-red-800">⚡ Tự động 100%</span>
+            </div>
+            <h4 class="text-sm font-black text-slate-900 leading-snug">Bộ Tool Cài đặt Trực tiếp ra Màn hình Desktop (.CMD)</h4>
+            <p class="text-[11.5px] text-slate-600 leading-relaxed">
+              Tải tệp cài đặt gọn nhẹ, <b>nhấp đúp chạy 1 lần</b> để tự động tạo biểu tượng <b>Hoa Mai Xuân 2027</b> ngoài Màn hình chính (Desktop), thêm vào Start Menu &amp; mở ở chế độ Cửa sổ Phần mềm độc lập.
+            </p>
+            <ul class="text-[11px] text-slate-700 space-y-1 pt-0.5">
+              <li class="flex items-center gap-1.5"><span class="text-emerald-600 font-black">✓</span> Hỗ trợ 100% Unicode Tiếng Việt trên mọi Windows</li>
+              <li class="flex items-center gap-1.5"><span class="text-emerald-600 font-black">✓</span> Lưu đăng nhập 30 ngày &amp; hiện thông báo nổi</li>
+              <li class="flex items-center gap-1.5"><span class="text-emerald-600 font-black">✓</span> Có sẵn mục Gỡ cài đặt trong Windows Settings</li>
+            </ul>
+          </div>
+          <div class="space-y-1.5 pt-1">
+            <button type="button" onclick="downloadWindowsDesktopInstallerCmd()" class="w-full py-2.5 px-3.5 rounded-xl tet-gradient hover:opacity-95 text-white font-extrabold shadow-md flex items-center justify-center gap-2 transition cursor-pointer">
+              <i data-lucide="download" class="w-4 h-4 text-amber-300"></i>
+              <span>Tải Tool Cài đặt Windows (.CMD)</span>
+            </button>
+            <div class="text-[10.5px] text-stone-500 text-center leading-snug">
+              Mẹo: Sau khi tải về, nhấp đúp chạy file (nếu Windows hỏi <i>More info</i> → chọn <b>Run anyway</b>).
+            </div>
+          </div>
+        </div>
+
+        <div class="p-4 rounded-2xl bg-white border border-stone-200/90 flex flex-col justify-between gap-3 shadow-xs">
+          <div class="space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <span class="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-950 text-[10px] font-extrabold border border-amber-300">CHROME / EDGE &amp; MACBOOK</span>
+              <span id="lblPwaPromptReadyTag" class="text-[10.5px] font-bold text-emerald-700">Chuẩn Web App</span>
+            </div>
+            <h4 class="text-sm font-black text-slate-900 leading-snug">Cài đặt 1 chạm qua Trình duyệt hoặc Bộ cài macOS</h4>
+            <p id="lblPwaInstallGuideDesc" class="text-[11.5px] text-slate-600 leading-relaxed">
+              Nếu bạn đang mở trên <b>Google Chrome</b> hoặc <b>Microsoft Edge</b>, bạn có thể ghim thẳng thành Ứng dụng Máy tính chỉ với 1 cú nhấp chuột hoặc tải bộ cài tự động cho máy <b>MacBook (macOS)</b>.
+            </p>
+            <div id="boxManualPwaBrowserTip" class="p-2.5 rounded-xl bg-stone-50 border border-stone-200 text-[11px] text-slate-600 leading-relaxed">
+              💡 Trên thanh địa chỉ Chrome/Edge góc phải cũng có biểu tượng <b>⊕ Cài đặt Hội trại Xuân 2027</b> (hoặc menu <b>⋮ → Lưu và chia sẻ → Cài đặt trang làm ứng dụng</b>).
+            </div>
+          </div>
+
+          <div class="space-y-2 pt-1">
+            <button type="button" id="btnTriggerNativePwaInstall" onclick="triggerNativePwaInstall()" class="w-full py-2.5 px-3.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-red-950 font-extrabold shadow-xs flex items-center justify-center gap-2 transition cursor-pointer">
+              <i data-lucide="sparkles" class="w-4 h-4"></i>
+              <span id="lblBtnTriggerNativePwa">Cài đặt trực tiếp 1 chạm (Chrome / Edge)</span>
+            </button>
+            <button type="button" onclick="downloadMacDesktopInstallerCommand()" class="w-full py-2 px-3 rounded-xl bg-stone-100 hover:bg-stone-200 text-slate-800 font-bold border border-stone-300/80 flex items-center justify-center gap-2 transition cursor-pointer">
+              <i data-lucide="laptop" class="w-3.5 h-3.5 text-slate-700"></i>
+              <span>Tải Tool Cài đặt cho MacBook (.COMMAND)</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="p-3.5 rounded-2xl bg-amber-50/80 border border-amber-200/90 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+        <div class="text-[11px] text-amber-950 leading-relaxed">
+          <b>🔔 Kết hợp Thông báo màn hình:</b> Sau khi mở phần mềm trên máy tính, hãy bật nút <b>"Cho phép thông báo trình duyệt"</b> ở biểu tượng Chuông để nhận thông báo nổi ngay trên góc màn hình Windows/macOS.
+        </div>
+        <button type="button" onclick="closeDesktopInstallModal(); if(typeof requestBrowserPushPermission==='function'){requestBrowserPushPermission();}" class="px-3 py-1.5 rounded-xl bg-white hover:bg-amber-100 text-red-800 font-extrabold border border-amber-300 shrink-0 text-[11px] shadow-2xs cursor-pointer">
+          🔔 Bật thông báo máy tính
+        </button>
+      </div>
+    </div>
   </div>
 </div>
 

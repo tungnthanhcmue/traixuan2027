@@ -84,3 +84,13 @@ Bộ mã nguồn Frontend (Static Web App) đã được tách chuẩn 3 file đ
    - Tích hợp chuẩn HTML5 `Notification` API kèm biểu tượng **Hoa Mai Xuân 2027** sắc nét trên khay thông báo Windows / macOS / Android, bấm vào thông báo tự mở đúng mục cần thực hiện trên Web App.
    - Đi kèm **Thẻ thông báo nổi Glassmorphic** góc trên phải màn hình, thanh đếm ngược thời gian mượt mà và âm báo chuông Xuân nhẹ nhàng (tùy chọn bật/tắt), đảm bảo hiển thị sang trọng trên 100% thiết bị kể cả iOS Safari & trình duyệt trong Zalo.
 
+## 💻 Phiên bản V7.8.1 – Bộ Cài đặt Trực tiếp lên Máy tính (Desktop App & PWA Unicode)
+
+- **Bộ Tool Cài đặt Trực tiếp cho Máy tính (`HoiTraiXuan2027-BoCaiDat-MayTinh-PC.zip`)**:
+  - `CaiDat_HoiTraiXuan2027_PC.bat`: Sử dụng giao tiếp **Win32 Unicode `IShellLinkW` (`UTF-16LE`)** tạo biểu tượng **`Hội trại Xuân 2027 - KTX HCMUE`** kèm icon Hoa Mai 2027 (`HoiTraiXuan2027.ico`) ngoài Màn hình chính (Desktop) & Start Menu, tương thích 100% trên cả Windows ngôn ngữ Tiếng Anh (`Windows-1252`) lẫn Tiếng Việt mà không bao giờ lỗi dấu `?` trong tên Shortcut, đồng thời hoạt động kể cả khi bấm chạy trực tiếp trong cửa sổ nén ZIP.
+  - `ChayNgay_KhongCanCai_Portable.bat`: Mở ngay cửa sổ phần mềm không cần cài đặt.
+  - `GoCaiDat_Uninstall.bat`: Gỡ cài đặt sạch sẽ trong 1 chạm.
+  - `CaiDat_macOS.command`: Tự động đóng gói ứng dụng `Hội trại Xuân 2027.app` cho macOS.
+- **Tích hợp Công cụ Cài App Máy tính ngay trên Web App (`https://traixuan.ktxhcmue.com`)**:
+  - Chuẩn **Desktop & Mobile PWA** (`manifest.webmanifest`, `sw.js` Network-First, `icons/`).
+  - Nút **"💻 Cài đặt PC" / "Cài App PC"** ngay tại màn hình Đăng nhập và Thanh Header.

@@ -576,3 +576,25 @@ html.tx-has-saved-session #appShell {
   color: #7f1d1d;
   transform: translateY(-1px);
 }
+
+
+/* ==========================================================================
+   V7.8.1 – DESKTOP APP MODE (PWA WINDOW & PC INSTALLER MODAL)
+   ========================================================================== */
+@media all and (display-mode: standalone), all and (display-mode: window-controls-overlay) {
+  #gateInstallDesktopCard,
+  #btnTopInstallDesktopApp {
+    display: none !important;
+  }
+}
+
+html.tx-desktop-app-running #gateInstallDesktopCard,
+html.tx-desktop-app-running #btnTopInstallDesktopApp {
+  display: none !important;
+}
+
+#btnTopInstallDesktopApp:hover i,
+#btnTopInstallDesktopApp:hover svg {
+  transform: translateY(1px);
+  transition: transform 0.18s ease;
+}

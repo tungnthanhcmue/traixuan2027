@@ -1,0 +1,104 @@
+{
+  "id": "/?desktop_app=1",
+  "name": "Hội trại Xuân Đinh Mùi 2027 – KTX ĐHSP TP.HCM",
+  "short_name": "Trại Xuân 2027",
+  "description": "Phần mềm quản lý, đăng ký tiểu trại, điểm danh, duyệt ảnh thẻ, lịch trực BTC và thông báo Hội trại Xuân Đinh Mùi 2027 – Ký túc xá Trường Đại học Sư phạm TP.HCM.",
+  "lang": "vi",
+  "dir": "ltr",
+  "start_url": "./?desktop_app=1",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": [
+    "window-controls-overlay",
+    "standalone",
+    "minimal-ui"
+  ],
+  "orientation": "any",
+  "theme_color": "#881313",
+  "background_color": "#6b0f12",
+  "categories": [
+    "education",
+    "productivity",
+    "utilities"
+  ],
+  "icons": [
+    {
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-192-maskable.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "./icons/icon-512-maskable.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Bảng tin Thông báo Hội trại",
+      "short_name": "Thông báo",
+      "description": "Xem thông báo mới nhất từ Ban Tổ chức & Tiểu trại",
+      "url": "./?desktop_app=1&tab=notifications",
+      "icons": [
+        {
+          "src": "./icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Tổng quan Hội trại",
+      "short_name": "Tổng quan",
+      "description": "Mở bảng điều khiển tổng quan & tiến độ các tiểu trại",
+      "url": "./?desktop_app=1&tab=overview",
+      "icons": [
+        {
+          "src": "./icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Duyệt ảnh thẻ trại",
+      "short_name": "Duyệt ảnh thẻ",
+      "description": "Duyệt nhanh ảnh chân dung làm thẻ trại sinh",
+      "url": "./?desktop_app=1&tab=portraitreview",
+      "icons": [
+        {
+          "src": "./icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Lịch trực Ban Tổ chức",
+      "short_name": "Lịch trực BTC",
+      "description": "Xem ca trực và phân công trực Ban Tổ chức",
+      "url": "./?desktop_app=1&tab=btcduty",
+      "icons": [
+        {
+          "src": "./icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    }
+  ]
+}
