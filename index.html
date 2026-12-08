@@ -635,7 +635,7 @@
               <span>ĐĂNG KÝ SIZE ÁO - THẺ TRẠI (CHỌN SIZE ÁO &amp; GỬI ẢNH CHÂN DUNG)</span>
             </h2>
             <p class="text-xs text-slate-700 leading-relaxed">
-              <b>Hướng dẫn:</b> Tất cả Trại sinh thực hiện chọn <b>Size áo đồng phục</b> và tải lên <b>01 file Ảnh chân dung rõ mặt (3×4 / 4×6)</b> để Ban Tổ chức in <b>Thẻ Trại Xuân 2027</b>. Hệ thống <b>giữ nguyên 100% chất lượng &amp; độ phân giải file ảnh gốc (tối đa 15MB)</b> và lưu trực tiếp vào thư mục Google Drive của từng Tiểu trại để in thẻ sắc nét.
+              <b>Hướng dẫn:</b> Tất cả Trại sinh thực hiện chọn <b>Size áo đồng phục</b> và tải lên <b>01 file Ảnh chân dung rõ mặt (3×4 / 4×6)</b> để Ban Tổ chức in <b>Thẻ Trại Xuân 2027</b>. Hệ thống bắt buộc <b>file ảnh gốc sắc nét có dung lượng từ 300KB đến 15MB</b> (giữ nguyên 100% độ phân giải gốc, không nén) và lưu trực tiếp vào thư mục Google Drive của từng Tiểu trại.
             </p>
           </div>
           <div id="shirtRegAdminPreviewBar" class="flex items-center gap-2 flex-wrap text-xs w-full sm:w-auto">
@@ -696,7 +696,7 @@
                   </div>
                   <div class="flex-1 min-w-[180px] space-y-2 text-xs">
                     <div id="lblPortraitHelperInfo" class="text-[11.5px] text-slate-600 leading-relaxed">
-                      Chọn ảnh chân dung chính diện, rõ khuôn mặt từ thư viện điện thoại hoặc máy tính (giữ nguyên 100% chất lượng file ảnh gốc sắc nét để in Thẻ trại, hỗ trợ JPG, PNG, HEIC, WEBP... tối đa 15MB).
+                      Chọn ảnh chân dung chính diện, rõ khuôn mặt từ thư viện điện thoại hoặc máy tính (giữ nguyên 100% file ảnh gốc sắc nét để in Thẻ trại, hỗ trợ JPG, PNG, HEIC, WEBP... <b>dung lượng bắt buộc từ 300KB đến 15MB</b>).
                     </div>
                     <div class="flex items-center gap-2 flex-wrap">
                       <button type="button" onclick="document.getElementById('inpCamperPortraitFile').click()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-red-700 hover:bg-red-800 text-white text-xs font-extrabold shadow-xs">
@@ -806,6 +806,12 @@
                 <button type="button" id="btnGoPortraitReviewFromShirt" onclick="switchTab('portraitreview')" class="hidden px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold inline-flex items-center gap-1 shadow-2xs">
                   <i data-lucide="scan-face" class="w-3.5 h-3.5"></i> Duyệt ảnh thẻ trại
                 </button>
+                <button type="button" id="btnGoPortraitResultMailFromShirt" onclick="openPortraitReviewMailModal()" class="hidden px-3 py-1.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-extrabold inline-flex items-center gap-1 shadow-2xs">
+                  <i data-lucide="mail-check" class="w-3.5 h-3.5"></i> Mail Đã duyệt / Từ chối ảnh
+                </button>
+                <button type="button" id="btnSyncPortraitSizeFromShirt" onclick="syncPortraitSizesFromDrive(true)" class="px-2.5 py-1.5 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 font-bold inline-flex items-center gap-1" title="Đo &amp; đồng bộ dung lượng thực tế (KB/MB) từ Google Drive cho các ảnh đã tải lên">
+                  <i data-lucide="hard-drive" class="w-3.5 h-3.5"></i> Đo dung lượng ảnh
+                </button>
                 <button type="button" id="btnGoMailShirtInvite" onclick="openShirtMailCenter('invite')" class="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold inline-flex items-center gap-1">
                   <i data-lucide="mail-plus" class="w-3.5 h-3.5"></i> Gửi mail ĐK Size - Thẻ
                 </button>
@@ -828,6 +834,7 @@
                     <th class="py-2.5 px-2.5 text-center">GT</th>
                     <th class="py-2.5 px-2.5">SĐT / Phòng</th>
                     <th class="py-2.5 px-2.5 text-center">Ảnh Thẻ trại</th>
+                    <th class="py-2.5 px-2.5 text-center">Dung lượng ảnh</th>
                     <th class="py-2.5 px-2.5 text-center">Size áo</th>
                     <th class="py-2.5 px-2.5 text-center">Trạng thái Hồ sơ</th>
                     <th class="py-2.5 px-2.5">Cập nhật lúc</th>
@@ -1812,6 +1819,12 @@
               </p>
             </div>
             <div class="flex items-center gap-2 flex-wrap shrink-0">
+              <button type="button" onclick="syncPortraitSizesFromDrive(true)" class="px-3 py-2 rounded-xl bg-white/15 hover:bg-white/25 border border-white/30 text-white text-xs font-bold inline-flex items-center gap-1.5" title="Đo dung lượng thực tế (KB / MB) từ Google Drive cho các ảnh đã tải lên">
+                <i data-lucide="hard-drive" class="w-4 h-4"></i> Đo dung lượng ảnh
+              </button>
+              <button type="button" onclick="openPortraitReviewMailModal()" class="px-3.5 py-2 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 text-xs font-black inline-flex items-center gap-1.5 shadow-sm">
+                <i data-lucide="mail-check" class="w-4 h-4"></i> Gửi Mail Đã duyệt / Từ chối
+              </button>
               <button type="button" onclick="switchTab('shirtreg')" class="px-3 py-2 rounded-xl bg-white/15 hover:bg-white/25 border border-white/30 text-white text-xs font-bold inline-flex items-center gap-1.5">
                 <i data-lucide="id-card" class="w-4 h-4"></i> Bảng ĐK Size - Thẻ
               </button>
@@ -1856,6 +1869,8 @@
                 <option value="all_photo">📷 Tất cả đã tải ảnh lên</option>
                 <option value="approved">✓ Đã duyệt đạt (Sẵn sàng in)</option>
                 <option value="rejected">✕ Yêu cầu tải lại ảnh</option>
+                <option value="under_300kb">⚠️ Ảnh cũ dung lượng &lt; 300KB</option>
+                <option value="unsent_mail">📧 Đã duyệt/Từ chối chưa gửi mail</option>
                 <option value="missing_photo">⚠ Chưa nộp ảnh chân dung</option>
                 <option value="all">Toàn bộ Trại sinh phạm vi duyệt</option>
               </select>
@@ -1863,6 +1878,10 @@
             </div>
 
             <div class="flex items-center gap-2 flex-wrap">
+              <label class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 cursor-pointer font-bold text-emerald-900 select-none" title="Khi bật, mỗi lần bạn bấm Duyệt đạt, hệ thống sẽ tự động gửi luôn Email xác nhận Đã duyệt ảnh thẻ tới Gmail của Trại sinh">
+                <input type="checkbox" id="chkPrAutoMailOnApprove" class="w-4 h-4 accent-emerald-700">
+                <span>📧 Gửi mail ngay khi Duyệt</span>
+              </label>
               <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-stone-100 hover:bg-stone-200/80 border border-stone-200 cursor-pointer font-bold text-slate-700 select-none">
                 <input type="checkbox" id="chkPrSelectAllVisible" onchange="toggleSelectAllVisiblePortraits(this.checked)" class="w-4 h-4 accent-red-700">
                 <span>Chọn trang này</span>
