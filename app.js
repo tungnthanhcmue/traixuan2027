@@ -1724,11 +1724,299 @@ function buildClientUserContext(userOverride) {
     allowedCamps: Array.isArray(al) ? al : null
   };
 }
+// ============================================================================
+// [V7.6] ENGINE LƯU DỮ LIỆU SIÊU TỐC (OPTIMISTIC UI 0ms + HÀNG ĐỢI GỘP DELTA KHÔNG CHẶN GIAO DIỆN)
+// ============================================================================
+var GAS_SAVE_INFLIGHT = false;
+var GAS_SAVE_PENDING_RERUN = false;
+var GAS_SAVE_LAST_FAILED_PAYLOAD = null;
+var GAS_LOCAL_CACHE_TIMER = null;
+var HDR_FAST_SAVE_BADGE_TIMER = null;
+var FAST_MODULE_RPC_ACTIVE_COUNT = 0;
+var FAST_MODULE_RPC_QUEUES = { duty: [], reports: [], shirt: [] };
+var FAST_MODULE_RPC_BUSY = { duty: false, reports: false, shirt: false };
+
+function setGlobalFastSaveBadge_(state, customText) {
+  var el = document.getElementById('hdrFastSaveBadge');
+  if (!el) return;
+  if (HDR_FAST_SAVE_BADGE_TIMER) {
+    clearTimeout(HDR_FAST_SAVE_BADGE_TIMER);
+    HDR_FAST_SAVE_BADGE_TIMER = null;
+  }
+  if (state === 'idle') {
+    el.className = 'hidden';
+    el.innerText = '';
+    return;
+  }
+  if (state === 'saving') {
+    el.className = 'inline-flex items-center gap-1 px-2.5 py-1 min-h-[30px] rounded-full text-[11px] font-extrabold border bg-amber-300/95 text-red-950 border-amber-100 shadow-xs animate-pulse select-none';
+    el.innerText = customText || '⏳ Đang lưu...';
+  } else if (state === 'saved') {
+    if (GAS_SAVE_INFLIGHT || FAST_MODULE_RPC_ACTIVE_COUNT > 0) return;
+    el.className = 'inline-flex items-center gap-1 px-2.5 py-1 min-h-[30px] rounded-full text-[11px] font-extrabold border bg-emerald-400 text-slate-950 border-emerald-200 shadow-xs select-none';
+    el.innerText = customText || '✓ Đã lưu';
+    HDR_FAST_SAVE_BADGE_TIMER = setTimeout(function () {
+      if (!GAS_SAVE_INFLIGHT && FAST_MODULE_RPC_ACTIVE_COUNT === 0 && !GAS_SAVE_LAST_FAILED_PAYLOAD) {
+        el.className = 'hidden';
+      }
+    }, 2200);
+  } else if (state === 'error') {
+    el.className = 'inline-flex items-center gap-1 px-2.5 py-1 min-h-[30px] rounded-full text-[11px] font-extrabold border bg-rose-600 text-white border-rose-200 shadow-xs cursor-pointer hover:bg-rose-500';
+    el.innerText = customText || '⚠ Chưa lưu – Bấm thử lại';
+  }
+}
+
+function scheduleImmediateLocalDbCache_() {
+  if (!APP.user || !APP.gasDbLoaded) return;
+  if (GAS_LOCAL_CACHE_TIMER) clearTimeout(GAS_LOCAL_CACHE_TIMER);
+  GAS_LOCAL_CACHE_TIMER = setTimeout(function () {
+    GAS_LOCAL_CACHE_TIMER = null;
+    try {
+      if (APP.user && APP.gasDbLoaded) {
+        saveCachedScopedDb_(DB, APP.user, APP.mailQuota);
+      }
+    } catch (e) {}
+  }, 40);
+}
+
+function isAnyBackgroundSaveBusy_() {
+  return Boolean(
+    GAS_SAVE_TIMER ||
+    GAS_SAVE_INFLIGHT ||
+    GAS_SAVE_PENDING_RERUN ||
+    FAST_MODULE_RPC_ACTIVE_COUNT > 0 ||
+    (typeof PORTRAIT_REVIEW_SYNC_INFLIGHT !== 'undefined' && PORTRAIT_REVIEW_SYNC_INFLIGHT) ||
+    (typeof PORTRAIT_REVIEW_SYNC_QUEUE !== 'undefined' && PORTRAIT_REVIEW_SYNC_QUEUE.length > 0)
+  );
+}
+
+function enqueueFastModuleRpc_(channel, methodName, payloadObj, onSuccess, onFailure, savingLabel) {
+  if (!FAST_MODULE_RPC_QUEUES[channel]) FAST_MODULE_RPC_QUEUES[channel] = [];
+  FAST_MODULE_RPC_QUEUES[channel].push({
+    methodName: methodName,
+    payloadObj: payloadObj,
+    onSuccess: onSuccess,
+    onFailure: onFailure,
+    savingLabel: savingLabel || '⏳ Đang lưu...'
+  });
+  drainFastModuleRpcQueue_(channel);
+}
+
+function drainFastModuleRpcQueue_(channel) {
+  if (FAST_MODULE_RPC_BUSY[channel]) return;
+  var q = FAST_MODULE_RPC_QUEUES[channel];
+  if (!q || q.length === 0) return;
+  var job = q.shift();
+  FAST_MODULE_RPC_BUSY[channel] = true;
+  FAST_MODULE_RPC_ACTIVE_COUNT++;
+  setGlobalFastSaveBadge_('saving', job.savingLabel);
+
+  callGasWithRetry(job.methodName, [JSON.stringify(job.payloadObj)], function (res) {
+    FAST_MODULE_RPC_BUSY[channel] = false;
+    FAST_MODULE_RPC_ACTIVE_COUNT = Math.max(0, FAST_MODULE_RPC_ACTIVE_COUNT - 1);
+    if (!res || res.success === false) {
+      setGlobalFastSaveBadge_('error', '⚠ Lỗi lưu');
+      if (typeof job.onFailure === 'function') job.onFailure(res || { message: 'Không thể lưu dữ liệu lên máy chủ!' }, true);
+    } else {
+      setGlobalFastSaveBadge_('saved', '✓ Đã lưu');
+      if (typeof job.onSuccess === 'function') job.onSuccess(res);
+    }
+    drainFastModuleRpcQueue_(channel);
+  }, function (err) {
+    FAST_MODULE_RPC_BUSY[channel] = false;
+    FAST_MODULE_RPC_ACTIVE_COUNT = Math.max(0, FAST_MODULE_RPC_ACTIVE_COUNT - 1);
+    setGlobalFastSaveBadge_('error', '⚠ Lỗi mạng');
+    if (typeof job.onFailure === 'function') job.onFailure(err, false);
+    drainFastModuleRpcQueue_(channel);
+  }, 1);
+}
+
+function makeFastClientRecordId_(prefix) {
+  var d = new Date();
+  var p2 = function (n) { return ('0' + n).slice(-2); };
+  var stamp = p2(d.getDate()) + p2(d.getMonth() + 1) + p2(d.getHours()) + p2(d.getMinutes()) + p2(d.getSeconds());
+  var rnd = Math.floor(10 + Math.random() * 89);
+  return prefix + stamp + '_' + rnd;
+}
+
 function recordDeletedAttendanceKey(k) {
   if (!k) return;
   if (!Array.isArray(APP.pendingDeletedAttKeys)) APP.pendingDeletedAttKeys = [];
   if (APP.pendingDeletedAttKeys.indexOf(k) === -1) APP.pendingDeletedAttKeys.push(k);
 }
+
+function recordDeletedRegKey_(keyOrEmailOrMssv) {
+  var s = String(keyOrEmailOrMssv || '').trim();
+  if (!s) return;
+  if (!Array.isArray(APP.pendingDeletedRegKeys)) APP.pendingDeletedRegKeys = [];
+  if (APP.pendingDeletedRegKeys.indexOf(s) === -1) APP.pendingDeletedRegKeys.push(s);
+}
+
+function recordPendingStudentUpserts_(studentsArr) {
+  if (!Array.isArray(studentsArr) || !studentsArr.length) return;
+  if (!Array.isArray(APP.pendingStudentUpserts)) APP.pendingStudentUpserts = [];
+  studentsArr.forEach(function (sv) {
+    if (!sv) return;
+    var mk = normMssvClient(sv.MSSV);
+    var ek = String(sv.Email || '').trim().toLowerCase();
+    var hitIdx = APP.pendingStudentUpserts.findIndex(function (x) {
+      return (mk && normMssvClient(x.MSSV) === mk) || (ek && String(x.Email || '').trim().toLowerCase() === ek);
+    });
+    var copy = Object.assign({}, sv);
+    if (hitIdx >= 0) APP.pendingStudentUpserts[hitIdx] = copy;
+    else APP.pendingStudentUpserts.push(copy);
+  });
+}
+
+function computeAttendanceDeltaSinceLastSync_() {
+  var curAtt = (DB && DB.attendance && typeof DB.attendance === 'object') ? DB.attendance : {};
+  var prevAtt = (APP.lastSyncedAttendanceMap && typeof APP.lastSyncedAttendanceMap === 'object') ? APP.lastSyncedAttendanceMap : null;
+  if (!prevAtt) return null;
+  var delta = {};
+  var count = 0;
+  Object.keys(curAtt).forEach(function (k) {
+    if (String(prevAtt[k] || '') !== String(curAtt[k] || '')) {
+      delta[k] = String(curAtt[k]);
+      count++;
+    }
+  });
+  return { delta: delta, count: count };
+}
+
+function clonePlainAttendanceMap_(attObj) {
+  var out = {};
+  if (attObj && typeof attObj === 'object') {
+    Object.keys(attObj).forEach(function (k) { out[k] = String(attObj[k]); });
+  }
+  return out;
+}
+
+function retryPendingFastSaveIfNeeded() {
+  if (!isGasRuntime()) return;
+  if (GAS_SAVE_LAST_FAILED_PAYLOAD && !GAS_SAVE_INFLIGHT) {
+    var retryPkg = GAS_SAVE_LAST_FAILED_PAYLOAD;
+    GAS_SAVE_LAST_FAILED_PAYLOAD = null;
+    dispatchSaveFullWebAppDbNow_(retryPkg, 1);
+    return;
+  }
+  persistDb({ immediate: true });
+}
+window.retryPendingFastSaveIfNeeded = retryPendingFastSaveIfNeeded;
+
+function dispatchSaveFullWebAppDbNow_(payloadObj, retriesLeft) {
+  GAS_SAVE_INFLIGHT = true;
+  setGlobalFastSaveBadge_('saving', '⏳ Đang lưu...');
+  google.script.run.withSuccessHandler(function (res) {
+    GAS_SAVE_INFLIGHT = false;
+    if (!res || res.success === false) {
+      GAS_SAVE_LAST_FAILED_PAYLOAD = payloadObj;
+      setGlobalFastSaveBadge_('error', '⚠ Lỗi lưu – Thử lại');
+      showToast((res && res.message) || 'Không thể lưu dữ liệu lên Google Sheets!', 'error');
+      return;
+    }
+    GAS_SAVE_LAST_FAILED_PAYLOAD = null;
+    if (res.mailQuota !== undefined || res.quotaRemaining !== undefined) {
+      var q = res.mailQuota !== undefined ? res.mailQuota : res.quotaRemaining;
+      if (q >= 0) updateAllMailQuotaBadges(q);
+    }
+    // Với _fastAck: true, dữ liệu trên màn hình đã mới nhất nên KHÔNG gọi renderCurrentAndGlobal() tránh giật trang/mất con trỏ nhập liệu!
+    if (res.db && !res.fastAck && !GAS_SAVE_PENDING_RERUN) {
+      applyLoadedGasDb({
+        db: res.db,
+        mailQuota: res.quotaRemaining
+      });
+      renderCurrentAndGlobal();
+    } else {
+      scheduleImmediateLocalDbCache_();
+    }
+    if (GAS_SAVE_PENDING_RERUN) {
+      GAS_SAVE_PENDING_RERUN = false;
+      flushPersistDbQueue_();
+    } else {
+      setGlobalFastSaveBadge_('saved', '✓ Đã lưu');
+    }
+  }).withFailureHandler(function (err) {
+    if (retriesLeft > 0) {
+      setTimeout(function () {
+        dispatchSaveFullWebAppDbNow_(payloadObj, retriesLeft - 1);
+      }, 450);
+      return;
+    }
+    GAS_SAVE_INFLIGHT = false;
+    GAS_SAVE_LAST_FAILED_PAYLOAD = payloadObj;
+    setGlobalFastSaveBadge_('error', '⚠ Lỗi mạng – Bấm lưu lại');
+    showToast('Mạng chập chờn khi lưu dữ liệu (đã giữ an toàn trên máy, bấm huy hiệu trên thanh tiêu đề để đồng bộ lại): ' + (err && err.message ? err.message : err), 'error');
+  }).saveFullWebAppDb(JSON.stringify(payloadObj));
+}
+
+function flushPersistDbQueue_() {
+  if (!isGasRuntime() || !APP.gasDbLoaded || isCamperRoleUser()) return;
+  if (GAS_SAVE_INFLIGHT) {
+    GAS_SAVE_PENDING_RERUN = true;
+    return;
+  }
+
+  var explicitCamps = PENDING_EXPLICIT_CAMP_SAVE && isAdminUser();
+  PENDING_EXPLICIT_CAMP_SAVE = false;
+
+  var deletedAtt = Array.isArray(APP.pendingDeletedAttKeys) ? APP.pendingDeletedAttKeys.slice() : [];
+  APP.pendingDeletedAttKeys = [];
+
+  var deletedRegs = Array.isArray(APP.pendingDeletedRegKeys) ? APP.pendingDeletedRegKeys.slice() : [];
+  APP.pendingDeletedRegKeys = [];
+
+  var studentUpserts = Array.isArray(APP.pendingStudentUpserts) ? APP.pendingStudentUpserts.slice() : [];
+  APP.pendingStudentUpserts = [];
+
+  var dirtyKeys = getModifiedDbKeysSinceSync(DB).filter(function (k) {
+    return k !== 'camps' || explicitCamps;
+  });
+
+  if (!dirtyKeys.length && !deletedAtt.length && !deletedRegs.length && !studentUpserts.length) {
+    return;
+  }
+
+  var payload = {
+    _fastAck: true,
+    _dirtyKeys: dirtyKeys.slice(),
+    _saveCampsExplicit: explicitCamps,
+    _isScopedPayload: !!(DB && DB._isScopedPayload),
+    _deletedAttKeys: deletedAtt,
+    _deletedRegKeys: deletedRegs,
+    _userCtx: buildClientUserContext()
+  };
+
+  dirtyKeys.forEach(function (k) {
+    if (k === 'students' && studentUpserts.length > 0 && studentUpserts.length <= 80) {
+      // Chỉ truyền danh sách sinh viên vừa thêm/sửa (~vài trăm byte) thay vì gửi lại toàn bộ 2.000 dòng DataSinhVien!
+      payload._studentUpserts = studentUpserts;
+    } else if (k === 'attendance') {
+      var attDiff = computeAttendanceDeltaSinceLastSync_();
+      if (attDiff && (attDiff.count + deletedAtt.length) <= 150) {
+        payload._attDelta = attDiff.delta;
+      } else {
+        payload.attendance = DB.attendance;
+      }
+    } else {
+      payload[k] = DB[k];
+    }
+
+    if (!APP.serverSheetSnapshots) APP.serverSheetSnapshots = {};
+    try {
+      APP.serverSheetSnapshots[k] = JSON.stringify(DB[k]);
+    } catch (e) {}
+  });
+
+  if (studentUpserts.length > 0 && !payload._studentUpserts && !payload.students) {
+    payload._studentUpserts = studentUpserts;
+  }
+  if (dirtyKeys.indexOf('attendance') !== -1 || deletedAtt.length > 0) {
+    APP.lastSyncedAttendanceMap = clonePlainAttendanceMap_(DB.attendance);
+  }
+
+  dispatchSaveFullWebAppDbNow_(payload, 1);
+}
+
 function persistDb(opts) {
   if (opts && opts.saveCamps && isAdminUser()) {
     PENDING_EXPLICIT_CAMP_SAVE = true;
@@ -1736,53 +2024,21 @@ function persistDb(opts) {
   try {
     if (!isGasRuntime()) {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(DB));
+      return;
     }
   } catch (e) {}
+
   if (isGasRuntime()) {
     if (!APP.gasDbLoaded) return;
     if (isCamperRoleUser()) return;
+    // Lưu tức thì vào bộ nhớ đệm trình duyệt để nhấn F5 ngay lập tức sau khi bấm Lưu không bao giờ mất dữ liệu
+    scheduleImmediateLocalDbCache_();
     if (GAS_SAVE_TIMER) clearTimeout(GAS_SAVE_TIMER);
+    var delayMs = (opts && (opts.immediate || opts.saveCamps)) ? 20 : 120;
     GAS_SAVE_TIMER = setTimeout(function () {
-      var explicitCamps = PENDING_EXPLICIT_CAMP_SAVE && isAdminUser();
-      PENDING_EXPLICIT_CAMP_SAVE = false;
-      var deletedAtt = Array.isArray(APP.pendingDeletedAttKeys) ? APP.pendingDeletedAttKeys.slice() : [];
-      APP.pendingDeletedAttKeys = [];
-      var dirtyKeys = getModifiedDbKeysSinceSync(DB).filter(function (k) {
-        return k !== 'camps' || explicitCamps;
-      });
-      if (!dirtyKeys.length && !deletedAtt.length) return;
-      if (deletedAtt.length && dirtyKeys.indexOf('attendance') === -1) dirtyKeys.push('attendance');
-      try {
-        var payload = {
-          _dirtyKeys: dirtyKeys,
-          _saveCampsExplicit: explicitCamps,
-          _isScopedPayload: !!(DB && DB._isScopedPayload),
-          _deletedAttKeys: deletedAtt,
-          _userCtx: buildClientUserContext()
-        };
-        dirtyKeys.forEach(function (k) {
-          payload[k] = DB[k];
-        });
-        dirtyKeys.forEach(function (k) {
-          if (!APP.serverSheetSnapshots) APP.serverSheetSnapshots = {};
-          try {
-            APP.serverSheetSnapshots[k] = JSON.stringify(DB[k]);
-          } catch (e) {}
-        });
-        google.script.run.withSuccessHandler(function (res) {
-          if (res && (res.mailQuota !== undefined || res.quotaRemaining !== undefined)) {
-            updateAllMailQuotaBadges(res.mailQuota !== undefined ? res.mailQuota : res.quotaRemaining);
-          }
-          if (res && res.db) {
-            applyLoadedGasDb({
-              db: res.db,
-              mailQuota: res.quotaRemaining
-            });
-            renderCurrentAndGlobal();
-          }
-        }).withFailureHandler(function () {}).saveFullWebAppDb(JSON.stringify(payload));
-      } catch (e) {}
-    }, 550);
+      GAS_SAVE_TIMER = null;
+      flushPersistDbQueue_();
+    }, delayMs);
   }
 }
 function nowVNStr() {
@@ -2620,6 +2876,7 @@ function captureServerDbSnapshot(dbObj) {
       APP.serverSheetSnapshots[k] = '';
     }
   });
+  APP.lastSyncedAttendanceMap = clonePlainAttendanceMap_(dbObj.attendance);
 }
 function getModifiedDbKeysSinceSync(dbObj) {
   var snaps = APP.serverSheetSnapshots || {};
@@ -4363,11 +4620,33 @@ function studentRegisterCamp(email, maTrai) {
       if (APP.user && isCamperRoleUser()) APP.user.maTrai = maTrai;
       sendSimulatedCampEmail(newReg, false);
       if (isGasRuntime()) {
-        var regPayload = Object.assign({}, newReg, { _userCtx: buildClientUserContext() });
-        google.script.run.withSuccessHandler(function (res) {
-          if (res && res.success) applyLoadedGasDb(res);
-          renderCurrentAndGlobal();
-        }).withFailureHandler(function () {}).registerStudentCampGas(JSON.stringify(regPayload));
+        scheduleImmediateLocalDbCache_();
+        var regPayload = Object.assign({}, newReg, { fastDelta: true, _userCtx: buildClientUserContext() });
+        setGlobalFastSaveBadge_('saving', '⏳ Đang chốt trại...');
+        callGasWithRetry('registerStudentCampGas', [JSON.stringify(regPayload)], function (res) {
+          if (res && res.success === false) {
+            setGlobalFastSaveBadge_('error', '⚠ Lỗi đăng ký');
+            showToast(res.message || 'Không thể lưu đăng ký Tiểu trại!', 'error');
+            return;
+          }
+          if (res && res.fastDelta && res.savedReg) {
+            var hitIdx = (DB.regs || []).findIndex(function (r) {
+              return (newReg.MSSV && normMssvClient(r.MSSV) === normMssvClient(newReg.MSSV)) ||
+                     (newReg.Email && String(r.Email || '').toLowerCase() === String(newReg.Email).toLowerCase());
+            });
+            if (hitIdx >= 0) DB.regs[hitIdx] = Object.assign({}, DB.regs[hitIdx], res.savedReg);
+            captureServerDbSnapshot(DB);
+            scheduleImmediateLocalDbCache_();
+            setGlobalFastSaveBadge_('saved', '✓ Đã chốt trại');
+          } else if (res && res.db) {
+            applyLoadedGasDb(res);
+            renderCurrentAndGlobal();
+            setGlobalFastSaveBadge_('saved', '✓ Đã chốt trại');
+          }
+        }, function (err) {
+          setGlobalFastSaveBadge_('error', '⚠ Lỗi mạng');
+          showToast('Lỗi kết nối khi lưu đăng ký Tiểu trại: ' + (err && err.message ? err.message : err), 'error');
+        }, 1);
       }
     }
     syncClientShirtRegsToMainRegs(DB);
@@ -5340,34 +5619,36 @@ function submitMyShirtRegistration() {
   }) || {};
 
   if (isGasRuntime()) {
-    // Không chèn chuỗi base64 ảnh gốc (lên tới 15MB) vào DB/localStorage để tránh tràn bộ nhớ trình duyệt, nhưng ghi lại ngay dung lượng ảnh lúc tải lên!
-    upsertCamperShirtRegLocal(reg, chosenSize, noteStr, actor, isAdmin, '', pendingMeta ? pendingMeta.kb : 0);
-    var btn = document.getElementById('btnSubmitMyShirtReg');
-    if (btn) {
-      btn.disabled = true;
-      var szTag = pendingMeta && pendingMeta.sizeLabel ? (' (' + pendingMeta.sizeLabel + ')') : '';
-      btn.innerText = pendingPhoto ? ('Đang tải file ảnh gốc' + szTag + ' lên Drive...') : 'Đang lưu đăng ký...';
-    }
-    google.script.run.withSuccessHandler(function (res) {
-      if (res && res.success === false) {
-        if (btn) btn.disabled = false;
-        renderCurrentAndGlobal();
-        showToast(res.message || 'Không thể lưu hồ sơ Size áo - Thẻ trại!', 'error');
-        return;
+    var applyFastShirtServerDelta_ = function (resObj) {
+      if (resObj && resObj.fastDelta) {
+        if (resObj.savedShirtReg) {
+          if (!Array.isArray(DB.shirtRegs)) DB.shirtRegs = [];
+          var mk0 = normMssvClient(resObj.savedShirtReg.MSSV);
+          var ek0 = String(resObj.savedShirtReg.Email || '').trim().toLowerCase();
+          var srIdx = DB.shirtRegs.findIndex(function (x) {
+            return (mk0 && normMssvClient(x.MSSV) === mk0) || (ek0 && String(x.Email || '').trim().toLowerCase() === ek0);
+          });
+          if (srIdx >= 0) DB.shirtRegs[srIdx] = Object.assign({}, DB.shirtRegs[srIdx], resObj.savedShirtReg);
+          else DB.shirtRegs.push(resObj.savedShirtReg);
+        }
+        if (resObj.savedRegPatch && Array.isArray(DB.regs)) {
+          var mk1 = normMssvClient(resObj.savedRegPatch.MSSV || reg.MSSV);
+          var ek1 = String(resObj.savedRegPatch.Email || reg.Email || '').trim().toLowerCase();
+          var rgIdx = DB.regs.findIndex(function (x) {
+            return (mk1 && normMssvClient(x.MSSV) === mk1) || (ek1 && String(x.Email || '').trim().toLowerCase() === ek1);
+          });
+          if (rgIdx >= 0) DB.regs[rgIdx] = Object.assign({}, DB.regs[rgIdx], resObj.savedRegPatch);
+        }
+        syncClientShirtRegsToMainRegs(DB);
+        captureServerDbSnapshot(DB);
+        scheduleImmediateLocalDbCache_();
+      } else if (resObj && resObj.db) {
+        applyLoadedGasDb(resObj);
       }
-      PENDING_CAMPER_PORTRAIT_DATA_URL = '';
-      PENDING_CAMPER_PORTRAIT_META = null;
-      revokePortraitBlobUrl_('camper');
-      var fInp = document.getElementById('inpCamperPortraitFile');
-      if (fInp) fInp.value = '';
-      if (res && res.success) applyLoadedGasDb(res);
-      renderCurrentAndGlobal();
-      showToast((res && res.message) || ('Đã lưu đăng ký Size ' + chosenSize + ' & Thẻ trại thành công!'));
-    }).withFailureHandler(function (err) {
-      if (btn) btn.disabled = false;
-      renderCurrentAndGlobal();
-      showToast('Lỗi kết nối máy chủ khi tải lên: ' + (err && err.message ? err.message : err), 'error');
-    }).submitCamperShirtSizeGas(JSON.stringify({
+    };
+
+    var shirtPayload = {
+      fastDelta: true,
       MSSV: reg.MSSV,
       Email: reg.Email,
       HoTen: reg.HoTen,
@@ -5387,7 +5668,55 @@ function submitMyShirtRegistration() {
       NguoiCapNhat: actor,
       isAdminOverride: isAdmin,
       _userCtx: buildClientUserContext()
-    }));
+    };
+
+    // Trường hợp 1: Chỉ chọn/đổi Size áo hoặc Ghi chú (không tải ảnh nặng) -> Phản hồi Optimistic 0ms tức thì!
+    if (!pendingPhoto) {
+      upsertCamperShirtRegLocal(reg, chosenSize, noteStr, actor, isAdmin, '', 0);
+      captureServerDbSnapshot(DB);
+      scheduleImmediateLocalDbCache_();
+      renderCurrentAndGlobal();
+      showToast('✓ Đã lưu đăng ký Size áo ' + chosenSize + ' thành công!');
+      enqueueFastModuleRpc_('shirt', 'submitCamperShirtSizeGas', shirtPayload, function (res) {
+        applyFastShirtServerDelta_(res);
+      }, function (err) {
+        showToast('Lỗi đồng bộ Size áo lên máy chủ: ' + (err && err.message ? err.message : err), 'error');
+      }, '⏳ Đang lưu Size áo...');
+      return;
+    }
+
+    // Trường hợp 2: Có tải lên file ảnh gốc (300KB – 15MB) -> Hiển thị tiến trình đẩy file lên Google Drive, sau đó ghi 1 dòng siêu nhanh
+    upsertCamperShirtRegLocal(reg, chosenSize, noteStr, actor, isAdmin, '', pendingMeta ? pendingMeta.kb : 0);
+    var btn = document.getElementById('btnSubmitMyShirtReg');
+    if (btn) {
+      btn.disabled = true;
+      var szTag = pendingMeta && pendingMeta.sizeLabel ? (' (' + pendingMeta.sizeLabel + ')') : '';
+      btn.innerText = 'Đang tải file ảnh gốc' + szTag + ' lên Drive...';
+    }
+    setGlobalFastSaveBadge_('saving', '⏳ Đang tải ảnh gốc...');
+    google.script.run.withSuccessHandler(function (res) {
+      if (res && res.success === false) {
+        setGlobalFastSaveBadge_('error', '⚠ Lỗi tải ảnh');
+        if (btn) btn.disabled = false;
+        renderCurrentAndGlobal();
+        showToast(res.message || 'Không thể lưu hồ sơ Size áo - Thẻ trại!', 'error');
+        return;
+      }
+      PENDING_CAMPER_PORTRAIT_DATA_URL = '';
+      PENDING_CAMPER_PORTRAIT_META = null;
+      revokePortraitBlobUrl_('camper');
+      var fInp = document.getElementById('inpCamperPortraitFile');
+      if (fInp) fInp.value = '';
+      applyFastShirtServerDelta_(res);
+      setGlobalFastSaveBadge_('saved', '✓ Đã lưu ảnh & Size');
+      renderCurrentAndGlobal();
+      showToast((res && res.message) || ('Đã lưu đăng ký Size ' + chosenSize + ' & Thẻ trại thành công!'));
+    }).withFailureHandler(function (err) {
+      setGlobalFastSaveBadge_('error', '⚠ Lỗi mạng');
+      if (btn) btn.disabled = false;
+      renderCurrentAndGlobal();
+      showToast('Lỗi kết nối máy chủ khi tải lên: ' + (err && err.message ? err.message : err), 'error');
+    }).submitCamperShirtSizeGas(JSON.stringify(shirtPayload));
     return;
   }
 
@@ -5489,36 +5818,8 @@ function saveAdminQuickShirtModal() {
   var newMeta = PENDING_ADMIN_PORTRAIT_META || null;
 
   if (isGasRuntime()) {
-    upsertCamperShirtRegLocal(reg, sz, note, 'Admin', true, '', newMeta ? newMeta.kb : 0);
-    var bSave = document.getElementById('btnAdminSaveShirtModal');
-    if (bSave) {
-      bSave.disabled = true;
-      var sLbl = newMeta && newMeta.sizeLabel ? (' (' + newMeta.sizeLabel + ')') : '';
-      bSave.innerText = newPhoto ? ('Đang tải ảnh gốc' + sLbl + '...') : 'Đang lưu...';
-    }
-    google.script.run.withSuccessHandler(function (res) {
-      if (res && res.success === false) {
-        if (bSave) {
-          bSave.disabled = false;
-          bSave.innerText = 'Lưu Size áo & Ảnh gốc';
-        }
-        showToast(res.message || 'Không thể lưu ảnh chân dung lên Google Drive!', 'error');
-        return;
-      }
-      PENDING_ADMIN_PORTRAIT_DATA_URL = '';
-      PENDING_ADMIN_PORTRAIT_META = null;
-      revokePortraitBlobUrl_('admin');
-      if (res && res.success) applyLoadedGasDb(res);
-      closeModal();
-      renderCurrentAndGlobal();
-      showToast((res && res.message) || ('Đã lưu Size ' + sz + ' cho ' + reg.HoTen + '!'));
-    }).withFailureHandler(function (err) {
-      if (bSave) {
-        bSave.disabled = false;
-        bSave.innerText = 'Lưu Size áo & Ảnh gốc';
-      }
-      showToast('Lỗi kết nối khi tải file ảnh gốc lên Drive: ' + (err && err.message ? err.message : err), 'error');
-    }).submitCamperShirtSizeGas(JSON.stringify({
+    var adminShirtPayload = {
+      fastDelta: true,
       MSSV: reg.MSSV,
       Email: reg.Email,
       HoTen: reg.HoTen,
@@ -5538,7 +5839,85 @@ function saveAdminQuickShirtModal() {
       NguoiCapNhat: 'Admin',
       isAdminOverride: true,
       _userCtx: buildClientUserContext()
-    }));
+    };
+
+    var mergeAdminShirtDelta_ = function (resObj) {
+      if (resObj && resObj.fastDelta) {
+        if (resObj.savedShirtReg) {
+          if (!Array.isArray(DB.shirtRegs)) DB.shirtRegs = [];
+          var mk0 = normMssvClient(resObj.savedShirtReg.MSSV);
+          var ek0 = String(resObj.savedShirtReg.Email || '').trim().toLowerCase();
+          var srIdx = DB.shirtRegs.findIndex(function (x) {
+            return (mk0 && normMssvClient(x.MSSV) === mk0) || (ek0 && String(x.Email || '').trim().toLowerCase() === ek0);
+          });
+          if (srIdx >= 0) DB.shirtRegs[srIdx] = Object.assign({}, DB.shirtRegs[srIdx], resObj.savedShirtReg);
+          else DB.shirtRegs.push(resObj.savedShirtReg);
+        }
+        if (resObj.savedRegPatch && Array.isArray(DB.regs)) {
+          var mk1 = normMssvClient(resObj.savedRegPatch.MSSV || reg.MSSV);
+          var ek1 = String(resObj.savedRegPatch.Email || reg.Email || '').trim().toLowerCase();
+          var rgIdx = DB.regs.findIndex(function (x) {
+            return (mk1 && normMssvClient(x.MSSV) === mk1) || (ek1 && String(x.Email || '').trim().toLowerCase() === ek1);
+          });
+          if (rgIdx >= 0) DB.regs[rgIdx] = Object.assign({}, DB.regs[rgIdx], resObj.savedRegPatch);
+        }
+        syncClientShirtRegsToMainRegs(DB);
+        captureServerDbSnapshot(DB);
+        scheduleImmediateLocalDbCache_();
+      } else if (resObj && resObj.db) {
+        applyLoadedGasDb(resObj);
+      }
+    };
+
+    if (!newPhoto) {
+      upsertCamperShirtRegLocal(reg, sz, note, 'Admin', true, '', 0);
+      captureServerDbSnapshot(DB);
+      scheduleImmediateLocalDbCache_();
+      closeModal();
+      renderCurrentAndGlobal();
+      showToast('✓ Đã lưu Size ' + sz + ' cho ' + reg.HoTen + ' (' + reg.MSSV + ')!');
+      enqueueFastModuleRpc_('shirt', 'submitCamperShirtSizeGas', adminShirtPayload, function (res) {
+        mergeAdminShirtDelta_(res);
+      }, function (err) {
+        showToast('Lỗi đồng bộ Size áo: ' + (err && err.message ? err.message : err), 'error');
+      }, '⏳ Đang lưu Size áo...');
+      return;
+    }
+
+    upsertCamperShirtRegLocal(reg, sz, note, 'Admin', true, '', newMeta ? newMeta.kb : 0);
+    var bSave = document.getElementById('btnAdminSaveShirtModal');
+    if (bSave) {
+      bSave.disabled = true;
+      var sLbl = newMeta && newMeta.sizeLabel ? (' (' + newMeta.sizeLabel + ')') : '';
+      bSave.innerText = 'Đang tải ảnh gốc' + sLbl + '...';
+    }
+    setGlobalFastSaveBadge_('saving', '⏳ Đang tải ảnh gốc...');
+    google.script.run.withSuccessHandler(function (res) {
+      if (res && res.success === false) {
+        setGlobalFastSaveBadge_('error', '⚠ Lỗi tải ảnh');
+        if (bSave) {
+          bSave.disabled = false;
+          bSave.innerText = 'Lưu Size áo & Ảnh gốc';
+        }
+        showToast(res.message || 'Không thể lưu ảnh chân dung lên Google Drive!', 'error');
+        return;
+      }
+      PENDING_ADMIN_PORTRAIT_DATA_URL = '';
+      PENDING_ADMIN_PORTRAIT_META = null;
+      revokePortraitBlobUrl_('admin');
+      mergeAdminShirtDelta_(res);
+      setGlobalFastSaveBadge_('saved', '✓ Đã lưu ảnh & Size');
+      closeModal();
+      renderCurrentAndGlobal();
+      showToast((res && res.message) || ('Đã lưu Size ' + sz + ' cho ' + reg.HoTen + '!'));
+    }).withFailureHandler(function (err) {
+      setGlobalFastSaveBadge_('error', '⚠ Lỗi mạng');
+      if (bSave) {
+        bSave.disabled = false;
+        bSave.innerText = 'Lưu Size áo & Ảnh gốc';
+      }
+      showToast('Lỗi kết nối khi tải file ảnh gốc lên Drive: ' + (err && err.message ? err.message : err), 'error');
+    }).submitCamperShirtSizeGas(JSON.stringify(adminShirtPayload));
     return;
   }
 
@@ -9031,10 +9410,15 @@ function removeRegByAdmin(email) {
     return;
   }
   askActionConfirm('Hủy đăng ký Trại sinh (Giữ nguyên trong DataSinhVien)', "B\u1EA1n ch\u1EAFc ch\u1EAFn mu\u1ED1n h\u1EE7y t\u01B0 c\xE1ch Tr\u1EA1i sinh c\u1EE7a <b>".concat(esc(email), "<\/b> kh\u1ECFi b\u1EA3ng <b>DangKyTrai<\/b>? (H\u1ED3 s\u01A1 g\u1ED1c c\u1EE7a sinh vi\xEAn trong <b>DataSinhVien<\/b> v\u1EABn \u0111\u01B0\u1EE3c gi\u1EEF nguy\xEAn)."), 'Xác nhận hủy ĐK trại', function () {
-    DB.regs = DB.regs.filter(function (r) {
-      return r.Email.toLowerCase() !== email.toLowerCase();
+    var targetToDel = DB.regs.find(function (r) {
+      return String(r.Email || '').toLowerCase() === email.toLowerCase();
     });
-    persistDb();
+    recordDeletedRegKey_(email);
+    if (targetToDel && targetToDel.MSSV) recordDeletedRegKey_(targetToDel.MSSV);
+    DB.regs = DB.regs.filter(function (r) {
+      return String(r.Email || '').toLowerCase() !== email.toLowerCase();
+    });
+    persistDb({ immediate: true });
     renderCurrentAndGlobal();
     showToast('Đã hủy đăng ký trại sinh (hồ sơ gốc trong DataSinhVien vẫn giữ nguyên).');
   });
@@ -9092,7 +9476,8 @@ function saveStudentMasterModal() {
       SDT: obj.SDT
     });
   }
-  persistDb();
+  recordPendingStudentUpserts_([obj]);
+  persistDb({ immediate: true });
   closeModal();
   renderCurrentAndGlobal();
   showToast("\u0110\xE3 c\u1EADp nh\u1EADt sinh vi\xEAn ".concat(name, " (").concat(mssv, ") v\xE0o DataSinhVien!"));
@@ -9149,8 +9534,9 @@ function processBulkStudentsImport() {
       DB.students.push(rec);
       added++;
     }
+    recordPendingStudentUpserts_([rec]);
   });
-  persistDb();
+  persistDb({ immediate: true });
   closeModal();
   renderCurrentAndGlobal();
   showToast("\u0110\xE3 b\u1ED5 sung ".concat(added, " SV m\u1EDBi v\xE0 c\u1EADp nh\u1EADt ").concat(updated, " SV v\xE0o DataSinhVien (gi\u1EEF nguy\xEAn to\xE0n b\u1ED9 SV c\u0169)!"));
@@ -10770,7 +11156,7 @@ function startTimers() {
     APP.syncLeft--;
     if (APP.syncLeft <= 0) {
       APP.syncLeft = 300;
-      if (!document.hidden && isGasRuntime() && APP.user && APP.gasDbLoaded && !GAS_SAVE_TIMER) {
+      if (!document.hidden && isGasRuntime() && APP.user && APP.gasDbLoaded && !isAnyBackgroundSaveBusy_()) {
         triggerSyncData(true);
       }
     }
@@ -10797,10 +11183,17 @@ function triggerSyncData() {
   var silent = arguments.length > 0 && arguments[0] !== undefined ? arguments[0] : false;
   APP.syncLeft = 300;
   if (isGasRuntime()) {
+    if (silent && isAnyBackgroundSaveBusy_()) return;
+    if (!silent && GAS_SAVE_TIMER) {
+      clearTimeout(GAS_SAVE_TIMER);
+      GAS_SAVE_TIMER = null;
+      flushPersistDbQueue_();
+    }
     if (!silent) showToast('Đang làm mới dữ liệu theo phạm vi tài khoản...', 'info');
     var method = APP.user ? 'loadWebAppDbForUserGas' : 'loadFullWebAppDb';
     var args = APP.user ? [JSON.stringify(buildClientUserContext())] : [];
     callGasWithRetry(method, args, function (res) {
+      if (silent && isAnyBackgroundSaveBusy_()) return;
       if (res && res.success) {
         applyLoadedGasDb(res);
         renderCurrentAndGlobal();
@@ -13362,8 +13755,10 @@ function saveReportRequestModal(editMaYeuCau) {
     !PENDING_REPORT_TEMPLATE_UPLOAD &&
     !manualUrl
   );
+  var finalMaYeuCau = editMaYeuCau || makeFastClientRecordId_('BC');
   var reqPayload = {
-    MaYeuCau: editMaYeuCau || '',
+    fastDelta: true,
+    MaYeuCau: finalMaYeuCau,
     TieuDe: title,
     GhiChuYeuCau: note,
     HanNop: deadline,
@@ -13376,25 +13771,86 @@ function saveReportRequestModal(editMaYeuCau) {
     _userCtx: buildClientUserContext()
   };
 
+  var applyFastReportReqDelta_ = function (resObj) {
+    if (resObj && resObj.fastDelta && Array.isArray(resObj.reportRequests)) {
+      DB.reportRequests = resObj.reportRequests;
+      scheduleImmediateLocalDbCache_();
+    } else if (resObj && resObj.db) {
+      applyLoadedGasDb({ db: resObj.db });
+    }
+  };
+
   if (isGasRuntime()) {
+    // Nếu không đính kèm file biểu mẫu mới lên Drive -> Đóng hộp thoại & cập nhật giao diện tức thì (0ms)!
+    if (!PENDING_REPORT_TEMPLATE_UPLOAD) {
+      if (!Array.isArray(DB.reportRequests)) DB.reportRequests = [];
+      var prevSnapshotReqs = JSON.parse(JSON.stringify(DB.reportRequests));
+      var nowFast = nowVNStr();
+      var actorFast = (APP.user && APP.user.fullName) || 'Ban Tổ chức';
+      var roleFast = (APP.user && (APP.user.roleShort || APP.user.roleName || APP.user.role)) || 'Admin';
+      var optRec = {
+        MaYeuCau: finalMaYeuCau,
+        TieuDe: title,
+        GhiChuYeuCau: note,
+        HanNop: deadline,
+        PhamViTrai: phamVi,
+        TrangThai: isOpen ? 'Đang mở' : 'Đã khóa',
+        ChoPhepNopTre: allowLate ? 'TRUE' : 'FALSE',
+        TenFileMau: keepOldDriveFile ? (existingReqObj.TenFileMau || '') : (manualUrl ? ((existingReqObj && existingReqObj.TenFileMau) || 'Biểu mẫu đính kèm BTC') : ''),
+        LinkFileMau: keepOldDriveFile ? (existingReqObj.LinkFileMau || '') : manualUrl,
+        FileIdMau: keepOldDriveFile ? (existingReqObj.FileIdMau || '') : '',
+        NguoiTao: existingReqObj ? (existingReqObj.NguoiTao || actorFast) : actorFast,
+        VaiTroNguoiTao: existingReqObj ? (existingReqObj.VaiTroNguoiTao || roleFast) : roleFast,
+        ThoiGianTao: existingReqObj ? (existingReqObj.ThoiGianTao || nowFast) : nowFast
+      };
+      if (editMaYeuCau) {
+        var eIdx = DB.reportRequests.findIndex(function (r) { return r.MaYeuCau === editMaYeuCau; });
+        if (eIdx >= 0) DB.reportRequests[eIdx] = optRec;
+        else DB.reportRequests.unshift(optRec);
+      } else {
+        DB.reportRequests.unshift(optRec);
+      }
+      SELECTED_REPORT_REQ_ID = finalMaYeuCau;
+      scheduleImmediateLocalDbCache_();
+      closeModal();
+      renderCurrentAndGlobal();
+      showToast(editMaYeuCau ? ('✓ Đã cập nhật yêu cầu nộp báo cáo [' + finalMaYeuCau + ']!') : ('✓ Đã phát hành yêu cầu nộp báo cáo mới [' + finalMaYeuCau + ']!'));
+
+      enqueueFastModuleRpc_('reports', 'saveReportRequestGas', reqPayload, function (res) {
+        applyFastReportReqDelta_(res);
+        if (APP.activeTab === 'reports' && typeof renderReportsModule === 'function') renderReportsModule();
+      }, function (err) {
+        DB.reportRequests = prevSnapshotReqs;
+        scheduleImmediateLocalDbCache_();
+        renderCurrentAndGlobal();
+        showToast('Không lưu được yêu cầu báo cáo lên máy chủ: ' + ((err && err.message) || err), 'error');
+      }, '⏳ Đang lưu yêu cầu...');
+      return;
+    }
+
     var btn = document.getElementById('btnConfirmSaveRepReq');
     if (btn) {
       btn.disabled = true;
-      btn.innerText = PENDING_REPORT_TEMPLATE_UPLOAD ? 'Đang tải biểu mẫu lên Drive & lưu...' : 'Đang lưu yêu cầu...';
+      btn.innerText = 'Đang tải biểu mẫu lên Drive & lưu...';
     }
+    setGlobalFastSaveBadge_('saving', '⏳ Đang tải biểu mẫu...');
     callGasWithRetry('saveReportRequestGas', [JSON.stringify(reqPayload)], function (res) {
       if (btn) btn.disabled = false;
       if (!res || !res.success) {
+        setGlobalFastSaveBadge_('error', '⚠ Lỗi lưu');
         if (btn) btn.innerText = editMaYeuCau ? '💾 Lưu cập nhật yêu cầu' : '🚀 Phát hành yêu cầu nộp báo cáo';
         showToast((res && res.message) || 'Không thể lưu yêu cầu nộp báo cáo!', 'error');
         return;
       }
       PENDING_REPORT_TEMPLATE_UPLOAD = null;
-      if (res.db) applyLoadedGasDb({ db: res.db });
+      applyFastReportReqDelta_(res);
+      SELECTED_REPORT_REQ_ID = finalMaYeuCau;
+      setGlobalFastSaveBadge_('saved', '✓ Đã lưu');
       closeModal();
       renderCurrentAndGlobal();
       showToast(res.message || '✓ Đã lưu yêu cầu nộp báo cáo thành công!');
     }, function (err) {
+      setGlobalFastSaveBadge_('error', '⚠ Lỗi mạng');
       if (btn) {
         btn.disabled = false;
         btn.innerText = editMaYeuCau ? '💾 Lưu cập nhật yêu cầu' : '🚀 Phát hành yêu cầu nộp báo cáo';
@@ -13456,8 +13912,10 @@ function toggleLockReportRequest(maYeuCau) {
   if (!canManageReportRequests()) return;
   var req = (DB.reportRequests || []).find(function (r) { return r.MaYeuCau === maYeuCau; });
   if (!req) return;
-  var nextStatus = String(req.TrangThai || 'Đang mở') === 'Đã khóa' ? 'Đang mở' : 'Đã khóa';
+  var prevStatus = String(req.TrangThai || 'Đang mở');
+  var nextStatus = prevStatus === 'Đã khóa' ? 'Đang mở' : 'Đã khóa';
   var payload = {
+    fastDelta: true,
     MaYeuCau: req.MaYeuCau,
     TieuDe: req.TieuDe,
     GhiChuYeuCau: req.GhiChuYeuCau || '',
@@ -13468,22 +13926,26 @@ function toggleLockReportRequest(maYeuCau) {
     KeepExistingFileMau: true,
     _userCtx: buildClientUserContext()
   };
+  req.TrangThai = nextStatus;
   if (isGasRuntime()) {
-    showToast('Đang cập nhật trạng thái đợt nộp báo cáo...', 'info');
-    callGasWithRetry('saveReportRequestGas', [JSON.stringify(payload)], function (res) {
-      if (!res || !res.success) {
-        showToast((res && res.message) || 'Không cập nhật được trạng thái!', 'error');
-        return;
+    scheduleImmediateLocalDbCache_();
+    renderCurrentAndGlobal();
+    showToast('✓ Đã chuyển trạng thái yêu cầu sang: ' + nextStatus);
+    enqueueFastModuleRpc_('reports', 'saveReportRequestGas', payload, function (res) {
+      if (res && res.fastDelta && Array.isArray(res.reportRequests)) {
+        DB.reportRequests = res.reportRequests;
+        scheduleImmediateLocalDbCache_();
+      } else if (res && res.db) {
+        applyLoadedGasDb({ db: res.db });
       }
-      if (res.db) applyLoadedGasDb({ db: res.db });
-      renderCurrentAndGlobal();
-      showToast('✓ Đã chuyển trạng thái yêu cầu sang: ' + nextStatus);
     }, function (err) {
-      showToast('Lỗi máy chủ: ' + formatGasDutyRpcError_(err), 'error');
-    }, 0);
+      req.TrangThai = prevStatus;
+      scheduleImmediateLocalDbCache_();
+      renderCurrentAndGlobal();
+      showToast('Lỗi máy chủ khi đổi trạng thái: ' + formatGasDutyRpcError_(err), 'error');
+    }, '⏳ Đang lưu...');
     return;
   }
-  req.TrangThai = nextStatus;
   persistDb();
   renderCurrentAndGlobal();
   showToast('✓ Đã chuyển trạng thái yêu cầu sang: ' + nextStatus);
@@ -13499,22 +13961,34 @@ function deleteReportRequest(maYeuCau) {
     'Bạn có chắc chắn muốn xóa đợt yêu cầu <b>[' + esc(req.MaYeuCau) + '] ' + esc(req.TieuDe) + '</b> không? Dữ liệu bài nộp gắn với đợt này trên bảng tổng hợp cũng sẽ được gỡ bỏ.',
     'Xác nhận xóa',
     function () {
-      if (isGasRuntime()) {
-        callGasWithRetry('deleteReportRequestGas', [JSON.stringify({ MaYeuCau: maYeuCau, _userCtx: buildClientUserContext() })], function (res) {
-          if (!res || !res.success) {
-            showToast((res && res.message) || 'Không xóa được yêu cầu!', 'error');
-            return;
-          }
-          if (res.db) applyLoadedGasDb({ db: res.db });
-          renderCurrentAndGlobal();
-          showToast(res.message || '✓ Đã xóa yêu cầu nộp báo cáo!');
-        }, function (err) {
-          showToast('Lỗi máy chủ khi xóa yêu cầu: ' + (err && err.message ? err.message : err), 'error');
-        }, 0);
-        return;
-      }
+      var backupReqs = JSON.parse(JSON.stringify(DB.reportRequests || []));
+      var backupSubs = JSON.parse(JSON.stringify(DB.reportSubmissions || []));
       DB.reportRequests = (DB.reportRequests || []).filter(function (r) { return r.MaYeuCau !== maYeuCau; });
       DB.reportSubmissions = (DB.reportSubmissions || []).filter(function (s) { return s.MaYeuCau !== maYeuCau; });
+      if (isGasRuntime()) {
+        scheduleImmediateLocalDbCache_();
+        renderCurrentAndGlobal();
+        showToast('✓ Đã xóa yêu cầu nộp báo cáo [' + maYeuCau + ']!');
+        enqueueFastModuleRpc_('reports', 'deleteReportRequestGas', {
+          fastDelta: true,
+          MaYeuCau: maYeuCau,
+          _userCtx: buildClientUserContext()
+        }, function (res) {
+          if (res && res.fastDelta && Array.isArray(res.reportRequests)) {
+            DB.reportRequests = res.reportRequests;
+            scheduleImmediateLocalDbCache_();
+          } else if (res && res.db) {
+            applyLoadedGasDb({ db: res.db });
+          }
+        }, function (err) {
+          DB.reportRequests = backupReqs;
+          DB.reportSubmissions = backupSubs;
+          scheduleImmediateLocalDbCache_();
+          renderCurrentAndGlobal();
+          showToast('Lỗi máy chủ khi xóa yêu cầu: ' + ((err && err.message) || err), 'error');
+        }, '⏳ Đang xóa...');
+        return;
+      }
       persistDb();
       renderCurrentAndGlobal();
       showToast('✓ Đã xóa yêu cầu nộp báo cáo!');
@@ -13680,6 +14154,7 @@ function confirmSubmitCampReport(maYeuCau) {
   }
 
   var payload = {
+    fastDelta: true,
     MaYeuCau: maYeuCau,
     MaTrai: maTrai,
     GhiChu: note,
@@ -13689,28 +14164,99 @@ function confirmSubmitCampReport(maYeuCau) {
     _userCtx: buildClientUserContext()
   };
 
+  var applyFastReportSubDelta_ = function (resObj) {
+    if (resObj && resObj.fastDelta) {
+      if (Array.isArray(resObj.reportSubmissions)) {
+        DB.reportSubmissions = resObj.reportSubmissions;
+      } else if (resObj.savedSubmission) {
+        if (!Array.isArray(DB.reportSubmissions)) DB.reportSubmissions = [];
+        var sIdx = DB.reportSubmissions.findIndex(function (s) {
+          return s.MaYeuCau === maYeuCau && s.MaTrai === maTrai;
+        });
+        if (sIdx >= 0) DB.reportSubmissions[sIdx] = resObj.savedSubmission;
+        else DB.reportSubmissions.unshift(resObj.savedSubmission);
+      }
+      scheduleImmediateLocalDbCache_();
+    } else if (resObj && resObj.db) {
+      applyLoadedGasDb({ db: resObj.db });
+    }
+  };
+
   if (isGasRuntime()) {
+    // Nếu chỉ nộp qua Link hoặc cập nhật Ghi chú (không tải tệp nhị phân nặng lên Drive) -> Phản hồi tức thì 0ms!
+    if (!PENDING_REPORT_SUBMIT_UPLOAD) {
+      if (!Array.isArray(DB.reportSubmissions)) DB.reportSubmissions = [];
+      var backupSubsFast = JSON.parse(JSON.stringify(DB.reportSubmissions));
+      var campFast = (DB.camps || []).find(function (c) { return c.MaTrai === maTrai; }) || { TenTrai: maTrai };
+      var isLateFast = isReportRequestPastDeadline(req);
+      var optSub = existingSub ? Object.assign({}, existingSub) : {
+        MaNop: 'SUB_' + maYeuCau + '_' + maTrai,
+        MaYeuCau: maYeuCau,
+        MaTrai: maTrai,
+        TenTrai: campFast.TenTrai || maTrai,
+        NhanXetBTC: ''
+      };
+      optSub.GhiChu = note;
+      if (REMOVE_EXISTING_REPORT_SUBMIT_FILE || !existingAtt.hasFile) {
+        optSub.TenFile = '';
+        optSub.LinkFile = '';
+        optSub.FileId = '';
+        optSub.LoaiFile = '';
+        optSub.DungLuongKB = 0;
+      }
+      optSub.LinkNopNgoai = extLink;
+      optSub.TrangThaiNop = isLateFast ? 'Nộp trễ' : 'Đã nộp';
+      optSub.NguoiNop = (APP.user && APP.user.fullName) || 'Ban điều hành trại';
+      optSub.VaiTroNguoiNop = (APP.user && (APP.user.roleShort || APP.user.roleName || APP.user.role)) || '';
+      optSub.ThoiGianNop = nowVNStr();
+
+      var exIdxFast = DB.reportSubmissions.findIndex(function (s) {
+        return s.MaYeuCau === maYeuCau && s.MaTrai === maTrai;
+      });
+      if (exIdxFast >= 0) DB.reportSubmissions[exIdxFast] = optSub;
+      else DB.reportSubmissions.unshift(optSub);
+
+      REMOVE_EXISTING_REPORT_SUBMIT_FILE = false;
+      scheduleImmediateLocalDbCache_();
+      closeModal();
+      renderCurrentAndGlobal();
+      showToast('✓ Đã nộp báo cáo của ' + (campFast.TenTrai || maTrai) + ' thành công!');
+
+      enqueueFastModuleRpc_('reports', 'submitCampReportGas', payload, function (res) {
+        applyFastReportSubDelta_(res);
+        if (APP.activeTab === 'reports' && typeof renderReportsModule === 'function') renderReportsModule();
+      }, function (err) {
+        DB.reportSubmissions = backupSubsFast;
+        scheduleImmediateLocalDbCache_();
+        renderCurrentAndGlobal();
+        showToast('Không lưu được bài nộp lên máy chủ: ' + ((err && err.message) || err), 'error');
+      }, '⏳ Đang nộp báo cáo...');
+      return;
+    }
+
     var btn = document.getElementById('btnConfirmSubmitCampReport');
     if (btn) {
       btn.disabled = true;
-      btn.innerText = PENDING_REPORT_SUBMIT_UPLOAD
-        ? ('Đang tải tệp (' + formatFileSizeKbLabel(PENDING_REPORT_SUBMIT_UPLOAD.sizeKB) + ') lên Google Drive...')
-        : 'Đang lưu báo cáo...';
+      btn.innerText = 'Đang tải tệp (' + formatFileSizeKbLabel(PENDING_REPORT_SUBMIT_UPLOAD.sizeKB) + ') lên Google Drive...';
     }
+    setGlobalFastSaveBadge_('saving', '⏳ Đang tải tệp báo cáo...');
     callGasWithRetry('submitCampReportGas', [JSON.stringify(payload)], function (res) {
       if (btn) btn.disabled = false;
       if (!res || !res.success) {
+        setGlobalFastSaveBadge_('error', '⚠ Lỗi nộp tệp');
         if (btn) btn.innerText = existingSub ? '💾 Cập nhật báo cáo Tiểu trại' : '📤 Xác nhận Nộp báo cáo';
         showToast((res && res.message) || 'Không thể nộp báo cáo, vui lòng thử lại!', 'error');
         return;
       }
       PENDING_REPORT_SUBMIT_UPLOAD = null;
       REMOVE_EXISTING_REPORT_SUBMIT_FILE = false;
-      if (res.db) applyLoadedGasDb({ db: res.db });
+      applyFastReportSubDelta_(res);
+      setGlobalFastSaveBadge_('saved', '✓ Đã nộp báo cáo');
       closeModal();
       renderCurrentAndGlobal();
       showToast(res.message || ('✓ Đã nộp báo cáo của ' + maTrai + ' thành công!'));
     }, function (err) {
+      setGlobalFastSaveBadge_('error', '⚠ Lỗi mạng');
       if (btn) {
         btn.disabled = false;
         btn.innerText = existingSub ? '💾 Cập nhật báo cáo Tiểu trại' : '📤 Xác nhận Nộp báo cáo';
@@ -13816,29 +14362,42 @@ function saveReviewCampReportModal(maYeuCau, maTrai) {
   var comment = String((document.getElementById('inpRepReviewComment') || {}).value || '').trim();
 
   if (isGasRuntime()) {
-    var btn = document.getElementById('btnSaveRepReview');
-    if (btn) { btn.disabled = true; btn.innerText = 'Đang lưu...'; }
-    callGasWithRetry('reviewCampReportGas', [JSON.stringify({
+    var subTarget = findCampSubmissionForRequest(maYeuCau, maTrai);
+    var prevSt = subTarget ? subTarget.TrangThaiNop : '';
+    var prevCmt = subTarget ? subTarget.NhanXetBTC : '';
+    if (subTarget) {
+      subTarget.TrangThaiNop = nextSt;
+      subTarget.NhanXetBTC = comment;
+    }
+    scheduleImmediateLocalDbCache_();
+    closeModal();
+    renderCurrentAndGlobal();
+    showToast('✓ Đã cập nhật trạng thái duyệt & nhận xét cho ' + maTrai + '!');
+
+    enqueueFastModuleRpc_('reports', 'reviewCampReportGas', {
+      fastDelta: true,
       MaYeuCau: maYeuCau,
       MaTrai: maTrai,
       TrangThaiNop: nextSt,
       NhanXetBTC: comment,
       _userCtx: buildClientUserContext()
-    })], function (res) {
-      if (btn) btn.disabled = false;
-      if (!res || !res.success) {
-        if (btn) btn.innerText = '✔ Lưu kết quả duyệt';
-        showToast((res && res.message) || 'Không lưu được nhận xét!', 'error');
-        return;
+    }, function (res) {
+      if (res && res.fastDelta && Array.isArray(res.reportSubmissions)) {
+        DB.reportSubmissions = res.reportSubmissions;
+        scheduleImmediateLocalDbCache_();
+        if (APP.activeTab === 'reports' && typeof renderReportsModule === 'function') renderReportsModule();
+      } else if (res && res.db) {
+        applyLoadedGasDb({ db: res.db });
       }
-      if (res.db) applyLoadedGasDb({ db: res.db });
-      closeModal();
-      renderCurrentAndGlobal();
-      showToast(res.message || '✓ Đã lưu nhận xét & trạng thái báo cáo!');
     }, function (err) {
-      if (btn) { btn.disabled = false; btn.innerText = '✔ Lưu kết quả duyệt'; }
-      showToast('Lỗi máy chủ: ' + formatGasDutyRpcError_(err), 'error');
-    }, 0);
+      if (subTarget) {
+        subTarget.TrangThaiNop = prevSt;
+        subTarget.NhanXetBTC = prevCmt;
+      }
+      scheduleImmediateLocalDbCache_();
+      renderCurrentAndGlobal();
+      showToast('Lỗi máy chủ khi lưu nhận xét: ' + formatGasDutyRpcError_(err), 'error');
+    }, '⏳ Đang lưu nhận xét...');
     return;
   }
 
@@ -16924,8 +17483,10 @@ function saveBtcDutyShiftModal(editMaCaTruc) {
   var leadPerson = pickedAssignees.find(function (a) { return a.isLead; }) || pickedAssignees[0];
   var truongCaStr = leadPerson.fullName + (leadPerson.phone ? (' (' + leadPerson.phone + ')') : '');
 
+  var finalMaCaTruc = editMaCaTruc || makeFastClientRecordId_('TRUC_');
   var payload = {
-    MaCaTruc: editMaCaTruc || '',
+    fastDelta: true,
+    MaCaTruc: finalMaCaTruc,
     NgayTruc: ngayTruc,
     KhungGio: khungGio || '07g00 – 11g30',
     TenCaTruc: tenCa,
@@ -16940,29 +17501,70 @@ function saveBtcDutyShiftModal(editMaCaTruc) {
   };
 
   if (isGasRuntime()) {
-    var btn = document.getElementById('btnConfirmSaveBtcDuty');
-    if (btn) {
-      btn.disabled = true;
-      btn.innerText = 'Đang lưu ca trực...';
-    }
-    callGasWithRetry('saveBtcDutyShiftGas', [JSON.stringify(payload)], function (res) {
-      if (btn) btn.disabled = false;
-      if (!res || !res.success) {
-        if (btn) btn.innerText = editMaCaTruc ? '💾 Lưu cập nhật ca trực' : '🚀 Lưu ca trực Ban Tổ chức';
-        showToast((res && res.message) || 'Không lưu được ca trực BTC!', 'error');
-        return;
+    // [V7.6] Phản hồi Optimistic UI tức thì (0ms): Đóng hộp thoại & hiển thị ngay ca trực vừa lưu, đồng bộ ngầm qua hàng đợi FIFO!
+    if (!Array.isArray(DB.lichTrucBtc)) DB.lichTrucBtc = [];
+    var backupDutyList = JSON.parse(JSON.stringify(DB.lichTrucBtc));
+    var prevDutyObj = editMaCaTruc
+      ? DB.lichTrucBtc.find(function (x) { return x.MaCaTruc === editMaCaTruc; })
+      : null;
+    var keepRemind = Boolean(prevDutyObj && normalizeDutyYmdClient_(prevDutyObj.NgayTruc) === ngayTruc);
+
+    var optimisticShift = {
+      MaCaTruc: finalMaCaTruc,
+      NgayTruc: ngayTruc,
+      KhungGio: khungGio || '07g00 – 11g30',
+      TenCaTruc: tenCa,
+      ViTriTruc: viTri,
+      TieuBanPhuTrach: tieuBan,
+      NhiemVuTruc: nhiemVu,
+      TruongCa: truongCaStr,
+      Assignees: pickedAssignees,
+      NguoiTrucHienThi: pickedAssignees.map(function (a) { return a.fullName + (a.isLead ? ' [Trưởng ca]' : ''); }).join('; '),
+      EmailNguoiTruc: pickedAssignees.map(function (a) { return a.email; }).filter(Boolean).join('; '),
+      SDTNguoiTruc: pickedAssignees.map(function (a) { return a.phone; }).filter(Boolean).join('; '),
+      TuDongNhacMail: autoRemind ? 'TRUE' : 'FALSE',
+      TrangThaiMailNhac: keepRemind
+        ? (prevDutyObj.TrangThaiMailNhac || (autoRemind ? 'Chờ tự động nhắc trước 1 ngày' : 'Tắt nhắc tự động'))
+        : (autoRemind ? 'Chờ tự động nhắc trước 1 ngày' : 'Tắt nhắc tự động'),
+      ThoiGianGuiMailNhac: keepRemind ? (prevDutyObj.ThoiGianGuiMailNhac || '') : '',
+      NgayDaNhacTuDong: keepRemind ? (prevDutyObj.NgayDaNhacTuDong || '') : '',
+      TrangThaiCa: stCa,
+      NguoiCapNhat: (APP.user && APP.user.fullName) || 'BTC',
+      CapNhatLuc: nowVNStr()
+    };
+
+    var eIdxDuty = editMaCaTruc ? DB.lichTrucBtc.findIndex(function (x) { return x.MaCaTruc === editMaCaTruc; }) : -1;
+    if (eIdxDuty >= 0) DB.lichTrucBtc[eIdxDuty] = optimisticShift;
+    else DB.lichTrucBtc.push(optimisticShift);
+
+    DB.lichTrucBtc.sort(function (a, b) {
+      var dc = String(a.NgayTruc || '9999-99-99').localeCompare(String(b.NgayTruc || '9999-99-99'));
+      return dc !== 0 ? dc : String(a.KhungGio || '').localeCompare(String(b.KhungGio || ''));
+    });
+
+    scheduleImmediateLocalDbCache_();
+    closeModal();
+    renderCurrentAndGlobal();
+    showToast('✓ Đã lưu ca trực Ban Tổ chức!');
+
+    enqueueFastModuleRpc_('duty', 'saveBtcDutyShiftGas', payload, function (res) {
+      if (res && res.fastDelta && Array.isArray(res.lichTrucBtc)) {
+        DB.lichTrucBtc = res.lichTrucBtc;
+        scheduleImmediateLocalDbCache_();
+        updateOrgDutySubTabBadge_();
+        if (APP.activeTab === 'btcduty' && typeof renderBtcDutyScheduleModule === 'function') {
+          renderBtcDutyScheduleModule();
+        }
+      } else if (res && res.db) {
+        applyLoadedGasDb({ db: res.db, mailQuota: res.mailQuota });
+        renderCurrentAndGlobal();
       }
-      if (res.db) applyLoadedGasDb({ db: res.db, mailQuota: res.mailQuota });
-      closeModal();
-      renderCurrentAndGlobal();
-      showToast(res.message || '✓ Đã lưu ca trực Ban Tổ chức!');
     }, function (err) {
-      if (btn) {
-        btn.disabled = false;
-        btn.innerText = editMaCaTruc ? '💾 Lưu cập nhật ca trực' : '🚀 Lưu ca trực Ban Tổ chức';
-      }
+      DB.lichTrucBtc = backupDutyList;
+      scheduleImmediateLocalDbCache_();
+      renderCurrentAndGlobal();
       showToast('Lỗi máy chủ khi lưu ca trực: ' + formatGasDutyRpcError_(err), 'error');
-    }, 0);
+    }, '⏳ Đang lưu ca trực...');
     return;
   }
 
@@ -16995,21 +17597,36 @@ function deleteBtcDutyShift(maCaTruc) {
     'Bạn có chắc chắn muốn xóa ca trực <b>[' + esc(formatDutyDateVnClient_(sh.NgayTruc)) + ' • ' + esc(sh.KhungGio) + '] ' + esc(sh.TenCaTruc) + '</b> không?',
     'Xác nhận xóa',
     function () {
+      var backupDutyDel = JSON.parse(JSON.stringify(DB.lichTrucBtc || []));
+      DB.lichTrucBtc = (DB.lichTrucBtc || []).filter(function (x) { return x.MaCaTruc !== maCaTruc; });
       if (isGasRuntime()) {
-        callGasWithRetry('deleteBtcDutyShiftGas', [JSON.stringify({ MaCaTruc: maCaTruc, _userCtx: buildClientUserContext() })], function (res) {
-          if (!res || !res.success) {
-            showToast((res && res.message) || 'Không xóa được ca trực!', 'error');
-            return;
+        scheduleImmediateLocalDbCache_();
+        renderCurrentAndGlobal();
+        showToast('✓ Đã xóa ca trực [' + maCaTruc + ']!');
+        enqueueFastModuleRpc_('duty', 'deleteBtcDutyShiftGas', {
+          fastDelta: true,
+          MaCaTruc: maCaTruc,
+          _userCtx: buildClientUserContext()
+        }, function (res) {
+          if (res && res.fastDelta && Array.isArray(res.lichTrucBtc)) {
+            DB.lichTrucBtc = res.lichTrucBtc;
+            scheduleImmediateLocalDbCache_();
+            updateOrgDutySubTabBadge_();
+            if (APP.activeTab === 'btcduty' && typeof renderBtcDutyScheduleModule === 'function') {
+              renderBtcDutyScheduleModule();
+            }
+          } else if (res && res.db) {
+            applyLoadedGasDb({ db: res.db });
+            renderCurrentAndGlobal();
           }
-          if (res.db) applyLoadedGasDb({ db: res.db });
-          renderCurrentAndGlobal();
-          showToast(res.message || '✓ Đã xóa ca trực!');
         }, function (err) {
-          showToast('Lỗi máy chủ: ' + formatGasDutyRpcError_(err), 'error');
-        }, 0);
+          DB.lichTrucBtc = backupDutyDel;
+          scheduleImmediateLocalDbCache_();
+          renderCurrentAndGlobal();
+          showToast('Lỗi máy chủ khi xóa ca trực: ' + formatGasDutyRpcError_(err), 'error');
+        }, '⏳ Đang xóa ca trực...');
         return;
       }
-      DB.lichTrucBtc = (DB.lichTrucBtc || []).filter(function (x) { return x.MaCaTruc !== maCaTruc; });
       persistDb();
       renderCurrentAndGlobal();
       showToast('✓ Đã xóa ca trực!');
@@ -17109,16 +17726,25 @@ function seedDefaultBtcDutySchedule2027() {
     'Tạo 06 ca trực mẫu',
     function () {
       if (isGasRuntime()) {
+        setGlobalFastSaveBadge_('saving', '⏳ Đang tạo 6 ca mẫu...');
         showToast('Đang khởi tạo 06 ca trực mẫu trên Google Sheets...', 'info');
-        callGasWithRetry('saveBtcDutyShiftGas', [JSON.stringify({ batchShifts: sampleShifts, _userCtx: buildClientUserContext() })], function (res) {
+        callGasWithRetry('saveBtcDutyShiftGas', [JSON.stringify({ fastDelta: true, batchShifts: sampleShifts, _userCtx: buildClientUserContext() })], function (res) {
           if (!res || !res.success) {
+            setGlobalFastSaveBadge_('error', '⚠ Lỗi tạo mẫu');
             showToast((res && res.message) || 'Không tạo được lịch trực mẫu!', 'error');
             return;
           }
-          if (res.db) applyLoadedGasDb({ db: res.db, mailQuota: res.mailQuota });
+          if (res.fastDelta && Array.isArray(res.lichTrucBtc)) {
+            DB.lichTrucBtc = res.lichTrucBtc;
+            scheduleImmediateLocalDbCache_();
+          } else if (res.db) {
+            applyLoadedGasDb({ db: res.db, mailQuota: res.mailQuota });
+          }
+          setGlobalFastSaveBadge_('saved', '✓ Đã tạo 6 ca');
           renderCurrentAndGlobal();
           showToast(res.message || '✓ Đã tạo 06 ca trực mẫu thành công!');
         }, function (err) {
+          setGlobalFastSaveBadge_('error', '⚠ Lỗi mạng');
           showToast('Lỗi máy chủ: ' + formatGasDutyRpcError_(err), 'error');
         }, 0);
         return;
@@ -17161,7 +17787,9 @@ function saveBtcDutyAutoTriggerConfig() {
     btn.disabled = true;
     btn.innerText = 'Đang cài đặt...';
   }
+  setGlobalFastSaveBadge_('saving', '⏳ Đang cài Trigger...');
   callGasWithRetry('configureBtcDutyAutoTriggerGas', [JSON.stringify({
+    fastDelta: true,
     autoEnabled: enabled,
     remindHour: hourVal,
     webAppUrl: webUrl,
@@ -17172,11 +17800,18 @@ function saveBtcDutyAutoTriggerConfig() {
       btn.innerHTML = '<i data-lucide="zap" class="w-3.5 h-3.5"></i> Lưu & Kích hoạt Trigger';
     }
     if (!res || !res.success) {
+      setGlobalFastSaveBadge_('error', '⚠ Lỗi Trigger');
       showToast((res && res.message) || 'Không lưu được cấu hình Trigger!', 'error');
       refreshIcons();
       return;
     }
-    if (res.db) applyLoadedGasDb({ db: res.db, mailQuota: res.mailQuota });
+    if (res.fastDelta && res.dutyTriggerInfo) {
+      DB.dutyTriggerInfo = Object.assign({}, DB.dutyTriggerInfo || {}, res.dutyTriggerInfo);
+      scheduleImmediateLocalDbCache_();
+    } else if (res.db) {
+      applyLoadedGasDb({ db: res.db, mailQuota: res.mailQuota });
+    }
+    setGlobalFastSaveBadge_('saved', '✓ Đã lưu Trigger');
     renderCurrentAndGlobal();
     showToast(res.message || '✓ Đã cập nhật cấu hình tự động nhắc trước 1 ngày!');
   }, function (err) {

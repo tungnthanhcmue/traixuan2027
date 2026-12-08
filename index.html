@@ -256,6 +256,8 @@
           <span class="hidden md:inline">Đồng bộ DS trại</span>
         </button>
 
+        <span id="hdrFastSaveBadge" onclick="retryPendingFastSaveIfNeeded()" class="hidden items-center gap-1 px-2.5 py-1 min-h-[30px] rounded-full text-[11px] font-extrabold border shadow-xs select-none transition-all duration-150" title="Trạng thái lưu dữ liệu tự động"></span>
+
         <button type="button" onclick="triggerSyncData(false)" class="inline-flex items-center justify-center gap-1.5 px-2 sm:px-2.5 py-1.5 min-h-[36px] rounded-xl bg-white/15 hover:bg-white/25 text-xs font-semibold transition" title="Lưu & Đồng bộ dữ liệu ngay">
           <i data-lucide="refresh-cw" class="w-4 h-4 sm:w-3.5 sm:h-3.5 text-emerald-300"></i>
           <span id="lblSyncCountdown" class="hidden sm:inline tabular-nums">05:00</span>
