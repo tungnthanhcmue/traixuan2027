@@ -316,6 +316,10 @@
             <span class="flex items-center gap-2.5 text-left"><i data-lucide="id-card" class="w-4 h-4 shrink-0"></i> <span>Đăng ký size áo - Thẻ trại</span></span>
             <span id="navBadgeShirtReg" class="text-[10px] px-1.5 py-0.5 rounded-full bg-red-100 text-red-800 font-extrabold shrink-0">Mới</span>
           </button>
+          <button type="button" data-tab="portraitreview" id="navBtnPortraitReview" onclick="switchTab('portraitreview')" class="nav-item-btn hidden w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold text-slate-700">
+            <span class="flex items-center gap-2.5 text-left"><i data-lucide="scan-face" class="w-4 h-4 text-red-700 shrink-0"></i> <span>Duyệt ảnh thẻ trại</span></span>
+            <span id="navBadgePortraitReview" class="text-[10px] px-1.5 py-0.5 rounded-full bg-amber-100 text-red-800 font-extrabold shrink-0">0</span>
+          </button>
           <button type="button" data-tab="camps" onclick="switchTab('camps')" class="nav-item-btn w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold text-slate-700">
             <span class="flex items-center gap-2.5"><i data-lucide="tent" class="w-4 h-4"></i> Tiểu trại</span>
             <span id="navBadgeCampsCount" class="text-[10px] px-1.5 py-0.5 rounded-full bg-amber-100 text-red-800 font-extrabold">15</span>
@@ -786,6 +790,9 @@
                 <select id="fltShirtRegCamp" onchange="APP.expandFullTable.shirtreg=false; renderShirtRegModule()" class="font-semibold border border-stone-300 rounded-xl px-3 py-1.5 bg-white flex-1 sm:flex-initial"></select>
                 <select id="fltShirtRegStatus" onchange="APP.expandFullTable.shirtreg=false; renderShirtRegModule()" class="font-semibold border border-stone-300 rounded-xl px-3 py-1.5 bg-white flex-1 sm:flex-initial">
                   <option value="all">Tất cả trạng thái Size &amp; Ảnh thẻ</option>
+                  <option value="pending_review">⏳ Ảnh thẻ đang Chờ duyệt</option>
+                  <option value="approved_photo">✓ Ảnh thẻ Đã duyệt đạt</option>
+                  <option value="rejected_photo">✕ Ảnh thẻ Yêu cầu tải lại</option>
                   <option value="missing_any">Thiếu Size áo hoặc Ảnh thẻ</option>
                   <option value="missing">Chưa đăng ký Size áo</option>
                   <option value="missing_photo">Chưa tải Ảnh chân dung</option>
@@ -796,6 +803,9 @@
                 <input type="text" id="fltShirtRegQuery" oninput="APP.expandFullTable.shirtreg=false; debouncedUiSearch('shirtreg', renderShirtRegModule)" placeholder="Tìm MSSV, họ tên, SĐT, phòng..." class="border border-stone-300 rounded-xl px-3 py-1.5 bg-white w-full sm:w-56">
               </div>
               <div class="flex items-center gap-2 flex-wrap">
+                <button type="button" id="btnGoPortraitReviewFromShirt" onclick="switchTab('portraitreview')" class="hidden px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold inline-flex items-center gap-1 shadow-2xs">
+                  <i data-lucide="scan-face" class="w-3.5 h-3.5"></i> Duyệt ảnh thẻ trại
+                </button>
                 <button type="button" id="btnGoMailShirtInvite" onclick="openShirtMailCenter('invite')" class="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold inline-flex items-center gap-1">
                   <i data-lucide="mail-plus" class="w-3.5 h-3.5"></i> Gửi mail ĐK Size - Thẻ
                 </button>
@@ -1786,6 +1796,93 @@
 
       
 
+
+      <section id="pane-portraitreview" class="tab-pane hidden space-y-4">
+        <div class="glass-card rounded-2xl overflow-hidden border-2 border-amber-300/80">
+          <div class="p-4 sm:p-5 tet-gradient text-white flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="space-y-1">
+              <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-400/20 border border-amber-300/40 text-amber-200 text-[10.5px] font-extrabold uppercase tracking-wider">
+                <i data-lucide="scan-face" class="w-3.5 h-3.5"></i> Kiểm duyệt hồ sơ in Thẻ Trại Xuân 2027
+              </div>
+              <h2 class="text-base sm:text-lg font-black tracking-tight flex items-center gap-2">
+                DUYỆT ẢNH CHÂN DUNG LÀM THẺ TRẠI
+              </h2>
+              <p id="portraitReviewRoleSubtitle" class="text-xs text-amber-100/95 leading-relaxed">
+                Kiểm tra độ sắc nét, khung hình chính diện 3×4 và phê duyệt file ảnh gốc để chuyển in Thẻ Trại sinh chính thức.
+              </p>
+            </div>
+            <div class="flex items-center gap-2 flex-wrap shrink-0">
+              <button type="button" onclick="switchTab('shirtreg')" class="px-3 py-2 rounded-xl bg-white/15 hover:bg-white/25 border border-white/30 text-white text-xs font-bold inline-flex items-center gap-1.5">
+                <i data-lucide="id-card" class="w-4 h-4"></i> Bảng ĐK Size - Thẻ
+              </button>
+              <button type="button" onclick="exportPortraitApprovalExcel()" class="px-3.5 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-red-950 text-xs font-extrabold inline-flex items-center gap-1.5 shadow-sm">
+                <i data-lucide="file-spreadsheet" class="w-4 h-4"></i> Xuất Excel Ảnh in Thẻ
+              </button>
+            </div>
+          </div>
+
+          <div id="portraitReviewScopeBanner" class="px-4 py-2.5 bg-amber-50/90 border-t border-amber-200 text-xs text-amber-950 flex items-center justify-between gap-2 flex-wrap"></div>
+        </div>
+
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3 text-xs">
+          <button type="button" onclick="setPortraitReviewQuickFilter('all_photo')" class="text-left glass-card rounded-2xl p-3 sm:p-3.5 border-l-4 border-l-sky-600 hover:shadow-md transition">
+            <div class="text-stone-500 font-bold uppercase text-[10.5px] sm:text-xs">ĐÃ NỘP ẢNH THẺ</div>
+            <div class="text-lg sm:text-xl font-black text-sky-700 mt-0.5"><span id="kpiPrHasPhoto">0</span> <span class="text-xs font-bold text-stone-400">/ <span id="kpiPrTotalCampers">0</span> TS</span></div>
+            <div class="text-[10.5px] text-stone-500 mt-0.5">File ảnh gốc trên Drive</div>
+          </button>
+          <button type="button" onclick="setPortraitReviewQuickFilter('pending')" class="text-left glass-card rounded-2xl p-3 sm:p-3.5 border-l-4 border-l-amber-500 hover:shadow-md transition">
+            <div class="text-stone-500 font-bold uppercase text-[10.5px] sm:text-xs">ĐANG CHỜ DUYỆT</div>
+            <div class="text-lg sm:text-xl font-black text-amber-700 mt-0.5"><span id="kpiPrPending">0</span> ảnh</div>
+            <div class="text-[10.5px] text-amber-800 font-semibold mt-0.5">Bấm để lọc ảnh chờ duyệt</div>
+          </button>
+          <button type="button" onclick="setPortraitReviewQuickFilter('approved')" class="text-left glass-card rounded-2xl p-3 sm:p-3.5 border-l-4 border-l-emerald-600 hover:shadow-md transition">
+            <div class="text-stone-500 font-bold uppercase text-[10.5px] sm:text-xs">ĐÃ DUYỆT ĐẠT (IN THẺ)</div>
+            <div class="text-lg sm:text-xl font-black text-emerald-700 mt-0.5"><span id="kpiPrApproved">0</span> ảnh</div>
+            <div class="text-[10.5px] text-emerald-800 font-semibold mt-0.5">Đủ chuẩn in Thẻ trại</div>
+          </button>
+          <button type="button" onclick="setPortraitReviewQuickFilter('rejected')" class="text-left glass-card rounded-2xl p-3 sm:p-3.5 border-l-4 border-l-rose-600 hover:shadow-md transition">
+            <div class="text-stone-500 font-bold uppercase text-[10.5px] sm:text-xs">YÊU CẦU TẢI LẠI / THIẾU</div>
+            <div class="text-lg sm:text-xl font-black text-rose-700 mt-0.5"><span id="kpiPrRejected">0</span> cần tải lại</div>
+            <div id="lblKpiPrMissingPhoto" class="text-[10.5px] text-stone-500 mt-0.5">Chưa nộp ảnh: 0 TS</div>
+          </button>
+        </div>
+
+        <div class="glass-card rounded-2xl p-3.5 sm:p-4 space-y-3">
+          <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 text-xs">
+            <div class="flex items-center gap-2 flex-wrap flex-1">
+              <select id="fltPrCamp" onchange="onChangePortraitReviewFilter()" class="font-bold border border-stone-300 rounded-xl px-3 py-2 bg-white text-slate-800 flex-1 sm:flex-initial"></select>
+              <select id="fltPrStatus" onchange="onChangePortraitReviewFilter()" class="font-bold border border-stone-300 rounded-xl px-3 py-2 bg-white text-slate-800 flex-1 sm:flex-initial">
+                <option value="pending">⏳ Chờ duyệt ảnh thẻ</option>
+                <option value="all_photo">📷 Tất cả đã tải ảnh lên</option>
+                <option value="approved">✓ Đã duyệt đạt (Sẵn sàng in)</option>
+                <option value="rejected">✕ Yêu cầu tải lại ảnh</option>
+                <option value="missing_photo">⚠ Chưa nộp ảnh chân dung</option>
+                <option value="all">Toàn bộ Trại sinh phạm vi duyệt</option>
+              </select>
+              <input type="text" id="fltPrQuery" oninput="APP.expandFullTable.portraitreview=false; debouncedUiSearch('portraitreview', renderPortraitReviewModule)" placeholder="Tìm MSSV, họ tên, phòng, SĐT..." class="border border-stone-300 rounded-xl px-3 py-2 bg-white w-full sm:w-60">
+            </div>
+
+            <div class="flex items-center gap-2 flex-wrap">
+              <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-stone-100 hover:bg-stone-200/80 border border-stone-200 cursor-pointer font-bold text-slate-700 select-none">
+                <input type="checkbox" id="chkPrSelectAllVisible" onchange="toggleSelectAllVisiblePortraits(this.checked)" class="w-4 h-4 accent-red-700">
+                <span>Chọn trang này</span>
+              </label>
+              <button type="button" id="btnPrBatchApproveSelected" onclick="batchApproveSelectedPortraits()" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold inline-flex items-center gap-1 disabled:opacity-45 disabled:cursor-not-allowed">
+                <i data-lucide="check-check" class="w-3.5 h-3.5"></i> <span id="lblBtnPrBatchApproveSelected">Duyệt đã chọn (0)</span>
+              </button>
+              <button type="button" id="btnPrApproveAllPending" onclick="approveAllFilteredPendingPortraits()" class="px-3 py-1.5 rounded-xl bg-red-700 hover:bg-red-800 text-white font-extrabold inline-flex items-center gap-1">
+                <i data-lucide="sparkles" class="w-3.5 h-3.5"></i> Duyệt tất cả Chờ duyệt
+              </button>
+            </div>
+          </div>
+
+          <div id="portraitReviewSummaryLine" class="text-[11.5px] text-stone-600 flex items-center justify-between gap-2 flex-wrap pt-1 border-t border-stone-100"></div>
+
+          <div id="portraitReviewCardsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3.5"></div>
+          <div id="portraitReviewLoadMoreWrap" class="hidden pt-2 text-center"></div>
+        </div>
+      </section>
+
       <section id="pane-reports" class="tab-pane hidden space-y-5">
         <div class="glass-card rounded-2xl overflow-hidden border-2 border-amber-300/80">
           <div class="p-4 sm:p-5 tet-gradient text-white flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -2177,6 +2274,7 @@
                     <option value="missing_any">Thiếu Size áo hoặc Ảnh thẻ trại (Cần nhắc)</option>
                     <option value="missing_size">Chưa đăng ký Size áo</option>
                     <option value="missing_photo">Chưa tải lên Ảnh chân dung Thẻ trại</option>
+                    <option value="rejected_photo">Ảnh thẻ bị từ chối / Yêu cầu tải lại</option>
                     <option value="all">Tất cả Trại sinh trong phạm vi</option>
                     <option value="unsent_mail">Chưa từng gửi Email thông báo</option>
                     <option value="done_size">Đã hoàn tất đủ Size áo &amp; Ảnh thẻ</option>

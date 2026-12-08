@@ -29,3 +29,11 @@ Bộ mã nguồn Frontend (Static Web App) đã được tách chuẩn 3 file đ
 ## Cập nhật V6.9 (Giữ nguyên 100% File gốc Ảnh chân dung Thẻ trại sắc nét – Tối đa 15MB)
 - **Giữ nguyên 100% chất lượng & độ phân giải file ảnh gốc (Không nén / Không thu nhỏ)**: Loại bỏ hoàn toàn bước vẽ lại và nén giảm chất lượng qua Canvas; hệ thống đọc nguyên vẹn dữ liệu byte gốc của file ảnh chân dung từ điện thoại/máy ảnh (`.jpg`, `.jpeg`, `.png`, `.webp`, `.heic`, `.heif`, `.tiff`, `.bmp`) với dung lượng tối đa **15MB** và lưu nguyên bản vào thư mục Google Drive `AnhChanDung_TheTrai_HoiTraiXuan2027` theo từng Tiểu trại.
 - **Tải trực tiếp File ảnh gốc sắc nét để in Thẻ trại & Hiển thị mượt**: Bổ sung nút **Tải file ảnh gốc** và **Mở trên Drive** trong hộp thoại xem ảnh chân dung cùng 2 cột link xem/tải trực tiếp file gốc khi xuất Excel cho đội in thẻ, đồng thời dùng ảnh thu nhỏ nhẹ của Drive trên bảng danh sách để trang web vẫn cuộn nhanh trên 4G.
+
+## Cập nhật V7.0 – Chức năng Duyệt Ảnh chân dung làm Thẻ trại
+- **Phân quyền duyệt ảnh thẻ nghiêm ngặt (cả giao diện Web App & Backend `Code.gs`)**:
+  - **Admin & Thường trực BTC**: Xem và duyệt ảnh thẻ (Duyệt đạt / Yêu cầu tải lại / Duyệt hàng loạt) cho **toàn bộ 15 Tiểu trại (`TT01` – `TT15`)**.
+  - **Thành viên BTC, Trại trưởng, Trại phó**: Xem và duyệt ảnh thẻ **trong đúng phạm vi Tiểu trại mình phụ trách**.
+  - **Trại sinh**: Không hiển thị menu duyệt; xem trực tiếp trạng thái duyệt ảnh của cá nhân (`Chờ duyệt`, `Đã duyệt`, `Yêu cầu tải lại` kèm lý do) tại mục **Đăng ký size áo - Thẻ trại** và được mở khóa tải lại ảnh mới ngay khi cần chỉnh sửa.
+- **Lưu vết trên Google Sheets (`DangKySizeAo` & `DangKyTrai`)**: Tự động bổ sung 4 cột `TrangThaiDuyetAnh`, `NguoiDuyetAnh`, `ThoiGianDuyetAnh`, `GhiChuDuyetAnh` và xuất Excel riêng sheet `AnhThe_DaDuyet_InThe` kèm link tải trực tiếp file ảnh gốc sắc nét (tối đa 15MB) để in thẻ.
+

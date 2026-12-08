@@ -356,3 +356,67 @@ html.tx-has-saved-session #gateLoginScreen {
 html.tx-has-saved-session #appShell {
   display: flex !important;
 }
+
+/* ==================== V7.0: DUYỆT ẢNH THẺ LÀM THẺ TRẠI ==================== */
+.portrait-review-card {
+  background: #ffffff;
+  border: 1.5px solid #e7e5e4;
+  border-radius: 1rem;
+  overflow: hidden;
+  transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+  display: flex;
+  flex-direction: column;
+}
+.portrait-review-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 24px -10px rgba(15, 23, 42, 0.18);
+  border-color: #cbd5e1;
+}
+.portrait-review-card.is-approved {
+  border-color: #86efac;
+  background: linear-gradient(180deg, #ffffff 0%, #f0fdf4 100%);
+}
+.portrait-review-card.is-rejected {
+  border-color: #fda4af;
+  background: linear-gradient(180deg, #ffffff 0%, #fff1f2 100%);
+}
+.portrait-review-card.is-pending {
+  border-color: #fcd34d;
+}
+.portrait-frame-3x4 {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  max-height: 290px;
+  background: #f5f5f4;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.portrait-frame-3x4 img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 20%;
+  transition: transform 0.22s ease;
+}
+.portrait-frame-3x4:hover img {
+  transform: scale(1.03);
+}
+.reject-preset-chip {
+  border: 1px solid #fecdd3;
+  background: #fff1f2;
+  color: #9f1239;
+  border-radius: 9999px;
+  padding: 0.32rem 0.7rem;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+.reject-preset-chip:hover {
+  background: #ffe4e6;
+  border-color: #fb7185;
+}
+
