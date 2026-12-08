@@ -30,6 +30,18 @@ Bộ mã nguồn Frontend (Static Web App) đã được tách chuẩn 3 file đ
 - **Giữ nguyên 100% chất lượng & độ phân giải file ảnh gốc (Không nén / Không thu nhỏ)**: Loại bỏ hoàn toàn bước vẽ lại và nén giảm chất lượng qua Canvas; hệ thống đọc nguyên vẹn dữ liệu byte gốc của file ảnh chân dung từ điện thoại/máy ảnh (`.jpg`, `.jpeg`, `.png`, `.webp`, `.heic`, `.heif`, `.tiff`, `.bmp`) với dung lượng tối đa **15MB** và lưu nguyên bản vào thư mục Google Drive `AnhChanDung_TheTrai_HoiTraiXuan2027` theo từng Tiểu trại.
 - **Tải trực tiếp File ảnh gốc sắc nét để in Thẻ trại & Hiển thị mượt**: Bổ sung nút **Tải file ảnh gốc** và **Mở trên Drive** trong hộp thoại xem ảnh chân dung cùng 2 cột link xem/tải trực tiếp file gốc khi xuất Excel cho đội in thẻ, đồng thời dùng ảnh thu nhỏ nhẹ của Drive trên bảng danh sách để trang web vẫn cuộn nhanh trên 4G.
 
+## Cập nhật V7.5 – Sửa lỗi Phân công Lịch trực BTC & Tách Tab `Lịch trực BTC` riêng biệt
+
+1. **Tách `Lịch trực BTC` thành Tab độc lập trên thanh menu chính**:
+   - Đưa **`Lịch trực BTC`** ra làm một Tab chính riêng biệt ngay dưới mục `Ban tổ chức` (kèm huy hiệu đếm số ca trực theo thời gian thực và tự động giữ đúng tab khi nhấn `F5`).
+   - Trả tab **`Ban tổ chức`** về đúng 3 mục gọn gàng: `1. Phân công BTC`, `2. Kinh phí Hội trại`, `3. In Nghị định 30 & Bằng khen`.
+   - Phân quyền: **Admin** và **Thường trực BTC** có toàn quyền tạo/sửa/xóa ca trực, khởi tạo khung trực mẫu `30/12 – 01/01`, cấu hình Trigger tự động nhắc Gmail trước 01 ngày và phát lệnh gửi nhắc ngay; **Thành viên BTC** xem lịch trực toàn đoàn và lọc riêng `Ca trực của tôi`.
+2. **Sửa triệt để lỗi Phân công Lịch trực BTC không hoạt động**:
+   - Khắc phục dứt điểm lỗi thiếu hàm tiện ích toàn cục (`toggleEl`, `stripVN`) và thứ tự khởi chạy `bootApp()` khiến màn hình Lịch trực BTC và hộp thoại `+ Thêm ca trực BTC` không phản hồi ở bản trước.
+   - Bổ sung bộ đếm trực tiếp `Đã chọn: X người trực`, nút `Chọn đang lọc / Bỏ chọn`, tự động tích chọn khi bấm chọn `Trưởng ca`, và tự động ghi nhận người trực nhập tay ở ô `+ Thêm nhanh người trực` khi bấm `Lưu ca trực`.
+3. **Lưu ý khi cập nhật `Code.gs` trên Google Apps Script**:
+   - Sau khi dán `Code.gs` mới vào trình biên tập Apps Script và bấm **Lưu (`Ctrl + S`)**, hãy vào **Triển khai (Deploy) → Quản lý triển khai (Manage deployments) → Bấm biểu tượng cây bút (Chỉnh sửa) → Phiên bản: chọn "Phiên bản mới (New version)" → Triển khai** để đường dẫn API `/exec` nhận đầy đủ các hàm lưu Lịch trực BTC mới (không bị đổi URL API).
+
 ## Cập nhật V7.0 – Chức năng Duyệt Ảnh chân dung làm Thẻ trại
 - **Phân quyền duyệt ảnh thẻ nghiêm ngặt (cả giao diện Web App & Backend `Code.gs`)**:
   - **Admin & Thường trực BTC**: Xem và duyệt ảnh thẻ (Duyệt đạt / Yêu cầu tải lại / Duyệt hàng loạt) cho **toàn bộ 15 Tiểu trại (`TT01` – `TT15`)**.

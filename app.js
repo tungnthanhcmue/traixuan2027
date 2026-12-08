@@ -1829,6 +1829,31 @@ function canAccessCampPortalTab(userOverride) {
   if (!u) return false;
   return u.role === 'admin' || isCamperRoleUser(u);
 }
+function toggleEl(id, show) {
+  var el = typeof id === 'string' ? document.getElementById(id) : id;
+  if (el && el.classList) {
+    el.classList.toggle('hidden', !show);
+  }
+}
+window.toggleEl = toggleEl;
+
+function stripVN(str) {
+  if (str === null || str === undefined) return '';
+  var s = String(str);
+  try {
+    s = s.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  } catch (e) {}
+  return s.replace(/[đĐ]/g, 'd').toLowerCase().replace(/\s+/g, ' ').trim();
+}
+window.stripVN = stripVN;
+
+function canAccessBtcDutyTab(userOverride) {
+  var u = userOverride || APP.user;
+  if (!u || isCamperRoleUser(u)) return false;
+  return u.role === 'admin' || isBtcMemberRole(u);
+}
+window.canAccessBtcDutyTab = canAccessBtcDutyTab;
+
 function canAccessOrgTab(userOverride) {
   var u = userOverride || APP.user;
   if (!u || isCamperRoleUser(u)) return false;
@@ -3252,7 +3277,7 @@ function loginStaffModal() {
       completeGasLogin(res, btn, defaultLbl, true);
     }, function (err) {
       finishAuthLock(btn, defaultLbl);
-      showToast('Lỗi máy chủ: ' + (err && err.message ? err.message : err), 'error');
+      showToast('Lỗi máy chủ: ' + formatGasDutyRpcError_(err), 'error');
     }, 1);
     return;
   }
@@ -3410,11 +3435,13 @@ function applyRoleVisibility() {
   toggleEl('navBtnReports', canSeeReports);
   toggleEl('navBtnScoringRewards', canSeeScoring);
   toggleEl('navBtnStudents', canSeeStudents);
+  var canSeeBtcDuty = canAccessBtcDutyTab(u);
   var allowShirtMail = canSendShirtSizeMail(u);
   var allowWholeMeetMail = canSendWholeCampMeetingMail(u);
   var allowSubMeetMail = canSendSubCampMeetingMail(u);
   var allowAnyNewMailMenu = allowShirtMail || allowWholeMeetMail || allowSubMeetMail;
   toggleEl('navBtnBudget', canSeeOrgMenu);
+  toggleEl('navBtnBtcDuty', canSeeBtcDuty);
   toggleEl('navMailSectionWrap', allowAnyNewMailMenu);
   toggleEl('navBtnMailShirt', allowShirtMail);
   toggleEl('navBtnMailWholeMeeting', allowWholeMeetMail);
@@ -3450,7 +3477,6 @@ function applyRoleVisibility() {
   }
   APP.rewardsPillar = 'team';
   toggleEl('btnOrgTabTasks', canSeeOrgMenu);
-  toggleEl('btnOrgTabDuty', canSeeOrgMenu);
   toggleEl('btnOrgTabBudget', canSeeBudgetTbl);
   toggleEl('btnNd30DocKinhPhi', canSeeBudgetTbl);
   toggleEl('btnOrgTabPrint', canSeePrint);
@@ -3458,13 +3484,13 @@ function applyRoleVisibility() {
   var orgSubEl = document.getElementById('lblOrgPaneSubtitle');
   if (orgTitleEl) {
     orgTitleEl.innerText = hasFullOrgView
-      ? 'BAN TỔ CHỨC (PHÂN CÔNG • LỊCH TRỰC BTC • KINH PHÍ • NGHỊ ĐỊNH 30)'
-      : 'BAN TỔ CHỨC – PHÂN CÔNG NHIỆM VỤ & LỊCH TRỰC BAN TỔ CHỨC';
+      ? 'BAN TỔ CHỨC (PHÂN CÔNG NHIỆM VỤ • KINH PHÍ • VĂN BẢN NGHỊ ĐỊNH 30)'
+      : 'BAN TỔ CHỨC – PHÂN CÔNG NHIỆM VỤ 7 TIỂU BAN CHUYÊN MÔN';
   }
   if (orgSubEl) {
     orgSubEl.innerText = hasFullOrgView
-      ? 'Điều phối 7 Tiểu ban chuyên môn, Lịch trực Ban Tổ chức (tự động nhắc Gmail trước 1 ngày), kinh phí và văn bản hành chính chuẩn Nghị định 30/2020/NĐ-CP'
-      : 'Theo dõi tiến độ 7 Tiểu ban chuyên môn và Lịch trực Ban Tổ chức Hội trại Xuân Đinh Mùi 2027';
+      ? 'Điều phối tiến độ 7 Tiểu ban chuyên môn, quản lý dự trù – quyết toán ngân sách và xuất bản văn bản hành chính A4 chuẩn Nghị định 30/2020/NĐ-CP'
+      : 'Theo dõi tiến độ phối hợp của 7 Tiểu ban chuyên môn Ban Tổ chức Hội trại Xuân Đinh Mùi 2027';
   }
   toggleEl('btnSubTabScoreCfg', isAdmin);
   toggleEl('keoCoRuleInputs', canSaveKeoCoRulesPerm(u));
@@ -3501,13 +3527,17 @@ function applyRoleVisibility() {
   if (!canEditStudentsModule(u) && APP.studentsSub !== 'reg') {
     APP.studentsSub = 'reg';
   }
-  if (!hasFullOrgView && APP.orgSubTab && APP.orgSubTab !== 'tasks' && APP.orgSubTab !== 'duty') {
+  if (APP.orgSubTab === 'duty') {
+    APP.orgSubTab = 'tasks';
+  }
+  if (!hasFullOrgView && APP.orgSubTab && APP.orgSubTab !== 'tasks') {
     APP.orgSubTab = 'tasks';
   }
   var fallbackTab = isCamper ? 'portal' : 'dashboard';
   var needRedirect = false;
   if (APP.activeTab === 'portal' && !canSeePortal) needRedirect = true;
   if (APP.activeTab === 'budget' && !canSeeOrgMenu) needRedirect = true;
+  if (APP.activeTab === 'btcduty' && !canSeeBtcDuty) needRedirect = true;
   if (APP.activeTab === 'admin' && (isCamper || !p.manage_users)) needRedirect = true;
   if (APP.activeTab === 'students' && !canSeeStudents) needRedirect = true;
   if (APP.activeTab === 'checkin' && !canSeeCheckin) needRedirect = true;
@@ -3611,21 +3641,23 @@ function switchRewardsPillar() {
   refreshIcons();
 }
 function switchOrgSubTab(sub) {
+  if (sub === 'duty') {
+    switchTab('btcduty');
+    return;
+  }
   if (!canAccessOrgTab()) {
     switchTab('dashboard');
     return;
   }
-  var allowed = ['tasks', 'duty'];
+  var allowed = ['tasks'];
   if (canViewBtcBudget()) allowed.push('budget');
   if (canUseOrgPrint()) allowed.push('print');
   var target = allowed.indexOf(sub) !== -1 ? sub : allowed[0];
   APP.orgSubTab = target;
   var elTasks = document.getElementById('orgTasksWrap');
-  var elDuty = document.getElementById('orgDutyScheduleWrap');
   var elBudget = document.getElementById('budgetSectionWrap');
   var elPrint = document.getElementById('orgPrintWrap');
   if (elTasks) elTasks.classList.toggle('hidden', target !== 'tasks');
-  if (elDuty) elDuty.classList.toggle('hidden', target !== 'duty');
   if (elBudget) elBudget.classList.toggle('hidden', target !== 'budget');
   if (elPrint) elPrint.classList.toggle('hidden', target !== 'print');
   var setBtn = function setBtn(id, act) {
@@ -3634,12 +3666,9 @@ function switchOrgSubTab(sub) {
     b.className = 'px-3.5 py-2 rounded-lg inline-flex items-center gap-1.5 transition ' + (act ? 'bg-red-700 text-white shadow-xs' : 'text-stone-600 hover:text-red-800');
   };
   setBtn('btnOrgTabTasks', target === 'tasks');
-  setBtn('btnOrgTabDuty', target === 'duty');
   setBtn('btnOrgTabBudget', target === 'budget');
   setBtn('btnOrgTabPrint', target === 'print');
-  updateOrgDutySubTabBadge_();
   if (target === 'tasks' || target === 'budget') renderBudgetAndTasks();
-  if (target === 'duty') renderBtcDutyScheduleModule();
   if (target === 'print') previewNd30Doc(APP.currentNd30Doc || 'kehoach');
   refreshIcons();
 }
@@ -3657,6 +3686,10 @@ function switchTab(tabId) {
   }
   if (tabId === 'budget' && !canAccessOrgTab()) {
     showToast('Mục Ban tổ chức chỉ hiển thị đối với Admin và Thành viên BTC!', 'error');
+    tabId = 'dashboard';
+  }
+  if (tabId === 'btcduty' && !canAccessBtcDutyTab()) {
+    showToast('Mục Lịch trực BTC chỉ hiển thị đối với Admin và Ban Tổ chức!', 'error');
     tabId = 'dashboard';
   }
   if (tabId === 'admin' && (isCamperRoleUser() || !getUserPerms().manage_users)) {
@@ -3707,7 +3740,7 @@ function switchTab(tabId) {
   if (window.innerWidth < 1024 && typeof window.scrollTo === 'function') {
     window.scrollTo({ top: 0, behavior: 'auto' });
   }
-  if (['mailshirt', 'mailwhole', 'mailsub', 'students', 'admin'].indexOf(APP.activeTab) !== -1) {
+  if (['mailshirt', 'mailwhole', 'mailsub', 'btcduty', 'students', 'admin'].indexOf(APP.activeTab) !== -1) {
     refreshLiveMailQuota(true);
   }
   if (APP.user) {
@@ -3796,6 +3829,9 @@ function renderActiveTab() {
       break;
     case 'budget':
       switchOrgSubTab(APP.orgSubTab || 'tasks');
+      break;
+    case 'btcduty':
+      renderBtcDutyScheduleModule();
       break;
     case 'mailshirt':
       renderShirtMailModule();
@@ -13443,7 +13479,7 @@ function toggleLockReportRequest(maYeuCau) {
       renderCurrentAndGlobal();
       showToast('✓ Đã chuyển trạng thái yêu cầu sang: ' + nextStatus);
     }, function (err) {
-      showToast('Lỗi máy chủ: ' + (err && err.message ? err.message : err), 'error');
+      showToast('Lỗi máy chủ: ' + formatGasDutyRpcError_(err), 'error');
     }, 0);
     return;
   }
@@ -13801,7 +13837,7 @@ function saveReviewCampReportModal(maYeuCau, maTrai) {
       showToast(res.message || '✓ Đã lưu nhận xét & trạng thái báo cáo!');
     }, function (err) {
       if (btn) { btn.disabled = false; btn.innerText = '✔ Lưu kết quả duyệt'; }
-      showToast('Lỗi máy chủ: ' + (err && err.message ? err.message : err), 'error');
+      showToast('Lỗi máy chủ: ' + formatGasDutyRpcError_(err), 'error');
     }, 0);
     return;
   }
@@ -15955,11 +15991,7 @@ function submitPortraitReviewMailBatch() {
 }
 window.submitPortraitReviewMailBatch = submitPortraitReviewMailBatch;
 
-if (document.readyState === 'loading') {
-  document.addEventListener('DOMContentLoaded', bootApp);
-} else {
-  bootApp();
-}
+// [V7.5] Khối khởi chạy bootApp() được đặt ở cuối tệp sau khi toàn bộ phân hệ đã nạp hoàn tất.
 
 
 // ============================================================================
@@ -16047,11 +16079,19 @@ function isUserInDutyShift_(shift, userObj) {
 }
 
 function updateOrgDutySubTabBadge_() {
-  var badge = document.getElementById('badgeOrgDutyCount');
-  if (!badge) return;
   var list = (DB && Array.isArray(DB.lichTrucBtc)) ? DB.lichTrucBtc : [];
-  badge.innerText = list.length + ' ca';
+  var navBadge = document.getElementById('navBadgeBtcDuty');
+  if (navBadge) {
+    navBadge.innerText = list.length + ' ca';
+    navBadge.className = 'text-[10px] px-1.5 py-0.5 rounded-full font-extrabold shrink-0 ' +
+      (list.length > 0 ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-red-800');
+  }
+  var subBadge = document.getElementById('badgeOrgDutyCount');
+  if (subBadge) {
+    subBadge.innerText = list.length + ' ca';
+  }
 }
+window.updateOrgDutySubTabBadge_ = updateOrgDutySubTabBadge_;
 
 function collectBtcStaffRosterForDuty_() {
   var roster = [];
@@ -16522,18 +16562,68 @@ function removeExtraManualDutyRowModal_(idx) {
 }
 window.removeExtraManualDutyRowModal_ = removeExtraManualDutyRowModal_;
 
+function updateDutyModalSelectedCounter_() {
+  var lbl = document.getElementById('lblDutySelectedCount');
+  if (!lbl) return;
+  var c1 = document.querySelectorAll('.chk-duty-roster:checked').length;
+  var c2 = document.querySelectorAll('.chk-extra-duty:checked').length;
+  var total = c1 + c2;
+  lbl.innerText = 'Đã chọn: ' + total + ' người trực';
+  lbl.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-extrabold ' +
+    (total > 0 ? 'bg-emerald-100 text-emerald-900 border border-emerald-300' : 'bg-amber-100 text-red-900 border border-amber-300');
+}
+window.updateDutyModalSelectedCounter_ = updateDutyModalSelectedCounter_;
+
+function onDutyLeadRadioChange_(val) {
+  var s = String(val || '');
+  if (s.indexOf('roster:') === 0) {
+    var idx = s.split(':')[1];
+    var cb = document.querySelector('.chk-duty-roster[data-idx="' + idx + '"]');
+    if (cb && !cb.checked) cb.checked = true;
+  } else if (s.indexOf('extra:') === 0) {
+    var eIdx = s.split(':')[1];
+    var eCb = document.querySelector('.chk-extra-duty[data-idx="' + eIdx + '"]');
+    if (eCb && !eCb.checked) eCb.checked = true;
+  }
+  updateDutyModalSelectedCounter_();
+}
+window.onDutyLeadRadioChange_ = onDutyLeadRadioChange_;
+
+function toggleAllVisibleDutyRosterModal_(checkFlag) {
+  document.querySelectorAll('#dutyRosterPickerList .duty-roster-row').forEach(function (row) {
+    if (!checkFlag || !row.classList.contains('hidden')) {
+      var cb = row.querySelector('.chk-duty-roster');
+      if (cb) cb.checked = !!checkFlag;
+    }
+  });
+  if (!checkFlag) {
+    document.querySelectorAll('.chk-extra-duty').forEach(function (cb) { cb.checked = false; });
+  }
+  updateDutyModalSelectedCounter_();
+}
+window.toggleAllVisibleDutyRosterModal_ = toggleAllVisibleDutyRosterModal_;
+
+function formatGasDutyRpcError_(err) {
+  var msg = String((err && err.message) || err || '');
+  if (msg.indexOf('Hàm API không hợp lệ') !== -1 || msg.indexOf('saveBtcDutyShiftGas') !== -1) {
+    return 'Apps Script chưa cập nhật Phiên bản mới! Hãy dán Code.gs mới và bấm Triển khai -> Quản lý triển khai -> Sửa -> Phiên bản mới.';
+  }
+  return msg;
+}
+
 function renderDutyModalExtraRows_() {
   var box = document.getElementById('dutyExtraAssigneesBox');
   if (!box) return;
   if (!BTC_DUTY_MODAL_EXTRA_ASSIGNEES.length) {
     box.innerHTML = '';
+    updateDutyModalSelectedCounter_();
     return;
   }
   box.innerHTML = BTC_DUTY_MODAL_EXTRA_ASSIGNEES.map(function (m, idx) {
     return (
       '<div class="p-2 rounded-xl bg-amber-50 border border-amber-200 grid grid-cols-1 sm:grid-cols-12 gap-2 items-center text-xs" data-extra-duty-idx="' + idx + '">' +
         '<div class="sm:col-span-4 font-extrabold text-slate-900 flex items-center gap-1.5">' +
-          '<input type="checkbox" class="chk-extra-duty w-4 h-4 accent-red-700" data-idx="' + idx + '" checked>' +
+          '<input type="checkbox" onchange="updateDutyModalSelectedCounter_()" class="chk-extra-duty w-4 h-4 accent-red-700" data-idx="' + idx + '" ' + (m.checked !== false ? 'checked' : '') + '>' +
           '<span>' + esc(m.fullName) + ' <span class="text-[10.5px] text-stone-500">(' + esc(m.roleLabel) + ')</span></span>' +
         '</div>' +
         '<div class="sm:col-span-4">' +
@@ -16544,13 +16634,14 @@ function renderDutyModalExtraRows_() {
         '</div>' +
         '<div class="sm:col-span-2 flex items-center justify-between gap-1">' +
           '<label class="inline-flex items-center gap-1 text-[11px] font-bold text-amber-900 cursor-pointer">' +
-            '<input type="radio" name="radDutyLeadPerson" value="extra:' + idx + '" ' + (m.isLead ? 'checked' : '') + ' class="accent-amber-600"> Tr.Ca' +
+            '<input type="radio" name="radDutyLeadPerson" value="extra:' + idx + '" onchange="onDutyLeadRadioChange_(this.value)" ' + (m.isLead ? 'checked' : '') + ' class="accent-amber-600"> Tr.Ca' +
           '</label>' +
           '<button type="button" onclick="removeExtraManualDutyRowModal_(' + idx + ')" class="text-rose-600 font-extrabold hover:underline text-[11px]">Xóa</button>' +
         '</div>' +
       '</div>'
     );
   }).join('');
+  updateDutyModalSelectedCounter_();
 }
 
 function filterDutyRosterPickerInModal_(kw) {
@@ -16630,7 +16721,7 @@ function openBtcDutyShiftModal(editMaCaTruc, presetDateYmd) {
     return (
       '<div class="duty-roster-row p-2 rounded-xl border border-stone-200 bg-white hover:border-red-300 grid grid-cols-1 sm:grid-cols-12 gap-2 items-center" data-roster-idx="' + idx + '" data-search="' + esc(searchHay) + '">' +
         '<label class="sm:col-span-4 flex items-center gap-2 cursor-pointer min-w-0">' +
-          '<input type="checkbox" class="chk-duty-roster w-4 h-4 accent-red-700 shrink-0" data-idx="' + idx + '" ' + (isChk ? 'checked' : '') + '>' +
+          '<input type="checkbox" onchange="updateDutyModalSelectedCounter_()" class="chk-duty-roster w-4 h-4 accent-red-700 shrink-0" data-idx="' + idx + '" ' + (isChk ? 'checked' : '') + '>' +
           '<div class="min-w-0">' +
             '<div class="font-extrabold text-slate-900 truncate">' + esc(r.fullName) + '</div>' +
             '<div class="text-[10.5px] text-stone-500 truncate">' + esc(r.roleLabel) + (r.scopeLabel ? (' • ' + esc(r.scopeLabel)) : '') + '</div>' +
@@ -16644,7 +16735,7 @@ function openBtcDutyShiftModal(editMaCaTruc, presetDateYmd) {
         '</div>' +
         '<div class="sm:col-span-2 text-right">' +
           '<label class="inline-flex items-center gap-1 text-[11px] font-bold text-amber-900 cursor-pointer">' +
-            '<input type="radio" name="radDutyLeadPerson" value="roster:' + idx + '" ' + (isLead ? 'checked' : '') + ' class="accent-amber-600">' +
+            '<input type="radio" name="radDutyLeadPerson" value="roster:' + idx + '" onchange="onDutyLeadRadioChange_(this.value)" ' + (isLead ? 'checked' : '') + ' class="accent-amber-600">' +
             '<span>Trưởng ca</span>' +
           '</label>' +
         '</div>' +
@@ -16714,8 +16805,15 @@ function openBtcDutyShiftModal(editMaCaTruc, presetDateYmd) {
 
       '<div class="space-y-2 rounded-2xl bg-stone-50 border border-stone-200 p-3">' +
         '<div class="flex items-center justify-between gap-2 flex-wrap">' +
-          '<label class="font-extrabold text-red-900">7. Phân công Thành viên Ban Tổ chức trực ca này (Tích chọn 1 hoặc nhiều người & kiểm tra Gmail nhận nhắc)</label>' +
-          '<input type="text" oninput="filterDutyRosterPickerInModal_(this.value)" placeholder="Lọc nhanh tên BTC..." class="px-2.5 py-1 rounded-lg border border-stone-300 bg-white text-xs w-48">' +
+          '<div class="flex items-center gap-2 flex-wrap">' +
+            '<label class="font-extrabold text-red-900">7. Phân công Thành viên Ban Tổ chức trực ca này</label>' +
+            '<span id="lblDutySelectedCount" class="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-amber-100 text-red-900 border border-amber-300">Đã chọn: 0 người trực</span>' +
+          '</div>' +
+          '<div class="flex items-center gap-1.5 flex-wrap">' +
+            '<button type="button" onclick="toggleAllVisibleDutyRosterModal_(true)" class="px-2 py-1 rounded-lg bg-white hover:bg-amber-50 border border-stone-300 text-[11px] font-bold text-slate-700">Chọn đang lọc</button>' +
+            '<button type="button" onclick="toggleAllVisibleDutyRosterModal_(false)" class="px-2 py-1 rounded-lg bg-white hover:bg-stone-100 border border-stone-300 text-[11px] font-semibold text-stone-600">Bỏ chọn</button>' +
+            '<input type="text" oninput="filterDutyRosterPickerInModal_(this.value)" placeholder="Lọc nhanh tên BTC..." class="px-2.5 py-1 rounded-lg border border-stone-300 bg-white text-xs w-44">' +
+          '</div>' +
         '</div>' +
         '<div id="dutyRosterPickerList" class="space-y-1.5 max-h-52 overflow-y-auto pr-1">' +
           (rosterRowsHtml || '<div class="text-stone-500 py-3 text-center">Chưa có danh sách tài khoản BTC, hãy thêm trực tiếp nhân sự ở khung bên dưới.</div>') +
@@ -16769,6 +16867,12 @@ function saveBtcDutyShiftModal(editMaCaTruc) {
   if (!tenCa) {
     showToast('Vui lòng nhập Tên ca trực / Nội dung trực!', 'error');
     return;
+  }
+
+  // Tự động thu nhận dòng nhập tay nếu người dùng đã gõ Họ tên nhưng chưa bấm nút "+ Thêm"
+  var pendingExtraNameEl = document.getElementById('inpExtraDutyName');
+  if (pendingExtraNameEl && String(pendingExtraNameEl.value || '').trim()) {
+    addExtraManualDutyRowModal_();
   }
 
   var leadRadio = document.querySelector('input[name="radDutyLeadPerson"]:checked');
@@ -16857,7 +16961,7 @@ function saveBtcDutyShiftModal(editMaCaTruc) {
         btn.disabled = false;
         btn.innerText = editMaCaTruc ? '💾 Lưu cập nhật ca trực' : '🚀 Lưu ca trực Ban Tổ chức';
       }
-      showToast('Lỗi máy chủ khi lưu ca trực: ' + (err && err.message ? err.message : err), 'error');
+      showToast('Lỗi máy chủ khi lưu ca trực: ' + formatGasDutyRpcError_(err), 'error');
     }, 0);
     return;
   }
@@ -16901,7 +17005,7 @@ function deleteBtcDutyShift(maCaTruc) {
           renderCurrentAndGlobal();
           showToast(res.message || '✓ Đã xóa ca trực!');
         }, function (err) {
-          showToast('Lỗi máy chủ: ' + (err && err.message ? err.message : err), 'error');
+          showToast('Lỗi máy chủ: ' + formatGasDutyRpcError_(err), 'error');
         }, 0);
         return;
       }
@@ -17015,7 +17119,7 @@ function seedDefaultBtcDutySchedule2027() {
           renderCurrentAndGlobal();
           showToast(res.message || '✓ Đã tạo 06 ca trực mẫu thành công!');
         }, function (err) {
-          showToast('Lỗi máy chủ: ' + (err && err.message ? err.message : err), 'error');
+          showToast('Lỗi máy chủ: ' + formatGasDutyRpcError_(err), 'error');
         }, 0);
         return;
       }
@@ -17081,7 +17185,7 @@ function saveBtcDutyAutoTriggerConfig() {
       btn.innerHTML = '<i data-lucide="zap" class="w-3.5 h-3.5"></i> Lưu & Kích hoạt Trigger';
     }
     refreshIcons();
-    showToast('Lỗi máy chủ: ' + (err && err.message ? err.message : err), 'error');
+    showToast('Lỗi máy chủ: ' + formatGasDutyRpcError_(err), 'error');
   }, 0);
 }
 window.saveBtcDutyAutoTriggerConfig = saveBtcDutyAutoTriggerConfig;
@@ -17171,7 +17275,7 @@ function triggerTomorrowBtcDutyReminderNow() {
         showToast(res.message);
       }, function (err) {
         if (btn) btn.disabled = false;
-        showToast('Lỗi máy chủ: ' + (err && err.message ? err.message : err), 'error');
+        showToast('Lỗi máy chủ: ' + formatGasDutyRpcError_(err), 'error');
       }, 0);
     }
   );
@@ -17254,7 +17358,7 @@ function confirmSendBtcDutyRemindByDate() {
       btn.disabled = false;
       btn.innerText = '📧 Phát hành Email nhắc lịch';
     }
-    showToast('Lỗi máy chủ: ' + (err && err.message ? err.message : err), 'error');
+    showToast('Lỗi máy chủ: ' + formatGasDutyRpcError_(err), 'error');
   }, 0);
 }
 window.confirmSendBtcDutyRemindByDate = confirmSendBtcDutyRemindByDate;
@@ -17297,3 +17401,9 @@ function exportBtcDutyScheduleExcel() {
 }
 window.exportBtcDutyScheduleExcel = exportBtcDutyScheduleExcel;
 
+// Khởi chạy ứng dụng sau khi toàn bộ phân hệ (bao gồm Tab Lịch trực BTC V7.5) đã sẵn sàng
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', bootApp);
+} else {
+  bootApp();
+}
