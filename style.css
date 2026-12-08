@@ -431,3 +431,12 @@ html.tx-has-saved-session #appShell {
   border-color: #fb7185;
 }
 
+/* V7.3: Lịch trực Ban Tổ chức responsive polish */
+#dutyRosterPickerList::-webkit-scrollbar {
+  width: 6px;
+}
+#dutyRosterPickerList::-webkit-scrollbar-thumb {
+  background: #d6d3d1;
+  border-radius: 9999px;
+}
+

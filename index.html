@@ -1665,11 +1665,15 @@
             <button type="button" id="btnOrgTabTasks" onclick="switchOrgSubTab('tasks')" class="px-3.5 py-2 rounded-lg bg-red-700 text-white shadow-xs inline-flex items-center gap-1.5">
               <i data-lucide="list-checks" class="w-4 h-4"></i> 1. Phân công BTC
             </button>
+            <button type="button" id="btnOrgTabDuty" onclick="switchOrgSubTab('duty')" class="px-3.5 py-2 rounded-lg text-stone-600 hover:text-red-800 inline-flex items-center gap-1.5">
+              <i data-lucide="calendar-check-2" class="w-4 h-4"></i> 2. Lịch trực BTC
+              <span id="badgeOrgDutyCount" class="px-1.5 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-100 text-red-900">0 ca</span>
+            </button>
             <button type="button" id="btnOrgTabBudget" onclick="switchOrgSubTab('budget')" class="px-3.5 py-2 rounded-lg text-stone-600 hover:text-red-800 inline-flex items-center gap-1.5">
-              <i data-lucide="wallet" class="w-4 h-4"></i> 2. Kinh phí Hội trại
+              <i data-lucide="wallet" class="w-4 h-4"></i> 3. Kinh phí Hội trại
             </button>
             <button type="button" id="btnOrgTabPrint" onclick="switchOrgSubTab('print')" class="px-3.5 py-2 rounded-lg text-stone-600 hover:text-red-800 inline-flex items-center gap-1.5">
-              <i data-lucide="printer" class="w-4 h-4"></i> 3. In Nghị định 30 & Bằng khen
+              <i data-lucide="printer" class="w-4 h-4"></i> 4. In Nghị định 30 & Bằng khen
             </button>
           </div>
         </div>
@@ -1701,6 +1705,119 @@
         </div>
 
         
+
+        <div id="orgDutyScheduleWrap" class="hidden space-y-4">
+          <div class="glass-card rounded-2xl overflow-hidden border-2 border-amber-300/85">
+            <div class="p-4 sm:p-5 tet-gradient text-white flex flex-col lg:flex-row lg:items-center justify-between gap-3.5">
+              <div class="space-y-1">
+                <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-400/20 border border-amber-300/40 text-amber-200 text-[10.5px] font-extrabold uppercase tracking-wider">
+                  <i data-lucide="bell-ring" class="w-3.5 h-3.5"></i> Điều phối Ca trực & Nhắc hẹn Gmail tự động trước 01 ngày
+                </div>
+                <h3 class="text-base sm:text-lg font-black tracking-tight">LỊCH TRỰC BAN TỔ CHỨC HỘI TRẠI XUÂN ĐINH MÙI 2027</h3>
+                <p id="lblDutyRoleDesc" class="text-xs text-amber-100/95 leading-relaxed">
+                  Phân công trực bàn điều hành, sân khấu – kỹ thuật, an ninh – PCCC – y tế, hậu cần và tự động gửi Email nhắc lịch cho từng thành viên trước 01 ngày.
+                </p>
+              </div>
+              <div class="flex items-center gap-2 flex-wrap shrink-0">
+                <button type="button" id="btnSeedSampleBtcDuty" onclick="seedDefaultBtcDutySchedule2027()" class="px-3 py-2 rounded-xl bg-white/15 hover:bg-white/25 border border-white/35 text-white text-xs font-extrabold inline-flex items-center gap-1.5">
+                  <i data-lucide="sparkles" class="w-4 h-4"></i> Tạo khung trực mẫu (30/12 – 01/01)
+                </button>
+                <button type="button" onclick="exportBtcDutyScheduleExcel()" class="px-3.5 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-red-950 text-xs font-extrabold inline-flex items-center gap-1.5 shadow-xs">
+                  <i data-lucide="file-spreadsheet" class="w-4 h-4"></i> Xuất Excel Lịch trực
+                </button>
+                <button type="button" id="btnAddBtcDutyShift" onclick="openBtcDutyShiftModal()" class="px-4 py-2 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 text-xs font-black inline-flex items-center gap-1.5 shadow-sm">
+                  <i data-lucide="plus-circle" class="w-4 h-4"></i> + Thêm ca trực BTC
+                </button>
+              </div>
+            </div>
+
+            <div id="btcDutyAutoTriggerBar" class="p-3.5 sm:p-4 bg-gradient-to-r from-amber-50 via-white to-red-50/50 border-t border-amber-200 flex flex-col xl:flex-row xl:items-center justify-between gap-3 text-xs">
+              <div class="flex items-start sm:items-center gap-2.5 flex-wrap">
+                <span id="badgeBtcDutyAutoState" class="px-2.5 py-1 rounded-full font-extrabold bg-emerald-100 text-emerald-900 border border-emerald-300 inline-flex items-center gap-1">
+                  ⏰ Tự động nhắc trước 1 ngày: Đang BẬT
+                </span>
+                <span id="lblBtcDutyTriggerDetail" class="text-slate-700 font-semibold leading-relaxed">
+                  Hệ thống tự động quét các ca trực diễn ra vào ngày mai và gửi Email nhắc cho từng thành viên BTC.
+                </span>
+              </div>
+
+              <div id="btcDutyAdminAutoControls" class="flex items-center gap-2 flex-wrap shrink-0">
+                <label class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-white border border-stone-300 font-bold text-slate-800 cursor-pointer">
+                  <input id="chkBtcDutyAutoEnable" type="checkbox" checked class="w-4 h-4 accent-red-700">
+                  <span>Tự động gửi trước 1 ngày</span>
+                </label>
+                <div class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-white border border-stone-300">
+                  <span class="text-stone-500 font-semibold">Giờ gửi:</span>
+                  <select id="selBtcDutyRemindHour" class="font-extrabold text-red-800 bg-transparent focus:outline-none">
+                    <option value="6">06g00 sáng</option>
+                    <option value="7" selected>07g00 sáng</option>
+                    <option value="8">08g00 sáng</option>
+                    <option value="9">09g00 sáng</option>
+                    <option value="12">12g00 trưa</option>
+                    <option value="18">18g00 chiều</option>
+                    <option value="20">20g00 tối</option>
+                  </select>
+                </div>
+                <button type="button" id="btnSaveBtcDutyTrigger" onclick="saveBtcDutyAutoTriggerConfig()" class="px-3 py-1.5 rounded-xl bg-red-700 hover:bg-red-800 text-white font-extrabold inline-flex items-center gap-1 shadow-2xs">
+                  <i data-lucide="zap" class="w-3.5 h-3.5"></i> Lưu & Kích hoạt Trigger
+                </button>
+                <button type="button" id="btnRunTomorrowDutyRemindNow" onclick="triggerTomorrowBtcDutyReminderNow()" class="px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-extrabold inline-flex items-center gap-1 shadow-2xs">
+                  <i data-lucide="send" class="w-3.5 h-3.5"></i> Nhắc ca Ngày mai ngay
+                </button>
+                <button type="button" id="btnOpenDutyRemindByDate" onclick="openBtcDutyRemindByDateModal()" class="px-3 py-1.5 rounded-xl bg-stone-100 hover:bg-stone-200 border border-stone-300 text-slate-800 font-bold inline-flex items-center gap-1">
+                  <i data-lucide="mail" class="w-3.5 h-3.5"></i> Gửi theo ngày...
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3 text-xs">
+            <div class="glass-card rounded-2xl p-3.5 border-l-4 border-l-red-700">
+              <div class="text-stone-500 font-bold uppercase text-[10.5px]">TỔNG CA TRỰC BTC</div>
+              <div class="text-lg sm:text-xl font-black text-slate-900 mt-0.5"><span id="kpiDutyTotalShifts">0</span> ca</div>
+              <div id="kpiDutyTotalAssigneesSub" class="text-[10.5px] text-stone-500 font-semibold mt-0.5">0 lượt thành viên trực</div>
+            </div>
+            <div class="glass-card rounded-2xl p-3.5 border-l-4 border-l-amber-500">
+              <div class="text-stone-500 font-bold uppercase text-[10.5px]">CA TRỰC NGÀY MAI (SẮP NHẮC)</div>
+              <div class="text-lg sm:text-xl font-black text-amber-700 mt-0.5"><span id="kpiDutyTomorrowShifts">0</span> ca</div>
+              <div id="kpiDutyTomorrowDateSub" class="text-[10.5px] text-amber-900 font-semibold mt-0.5">Tự động nhắc trước 1 ngày</div>
+            </div>
+            <button type="button" onclick="toggleMyBtcDutyFilter()" class="text-left glass-card rounded-2xl p-3.5 border-l-4 border-l-emerald-600 hover:shadow-md transition">
+              <div class="text-stone-500 font-bold uppercase text-[10.5px]">CA TRỰC CỦA TÔI</div>
+              <div class="text-lg sm:text-xl font-black text-emerald-700 mt-0.5"><span id="kpiDutyMyShifts">0</span> ca</div>
+              <div id="kpiDutyMyShiftsSub" class="text-[10.5px] text-emerald-800 font-semibold mt-0.5">Bấm để lọc riêng ca của bạn</div>
+            </button>
+            <div class="glass-card rounded-2xl p-3.5 border-l-4 border-l-sky-600">
+              <div class="text-stone-500 font-bold uppercase text-[10.5px]">ĐỒNG BỘ GMAIL NHẮC LỊCH</div>
+              <div class="text-lg sm:text-xl font-black text-sky-800 mt-0.5"><span id="kpiDutyReadyEmails">0</span>/<span id="kpiDutyAllSlots">0</span></div>
+              <div id="kpiDutyQuotaSub" class="text-[10.5px] text-sky-700 font-semibold mt-0.5">Lượt trực đã có Gmail nhận nhắc</div>
+            </div>
+          </div>
+
+          <div class="glass-card rounded-2xl p-3.5 flex flex-col md:flex-row md:items-center justify-between gap-2.5 text-xs">
+            <div class="flex items-center gap-2 flex-wrap flex-1">
+              <div class="relative flex-1 min-w-[210px]">
+                <input id="fltBtcDutyQuery" type="text" oninput="debouncedUiSearch('btcduty', renderBtcDutyScheduleModule)" placeholder="Tìm tên người trực, chốt trực, nhiệm vụ, SĐT, Gmail..." class="w-full pl-8 pr-3 py-2 rounded-xl border border-stone-300 focus:border-red-600 focus:outline-none text-xs">
+                <i data-lucide="search" class="w-3.5 h-3.5 text-stone-400 absolute left-2.5 top-2.5"></i>
+              </div>
+              <select id="fltBtcDutyDate" onchange="renderBtcDutyScheduleModule()" class="px-3 py-2 rounded-xl border border-stone-300 bg-white font-bold text-slate-800 text-xs">
+                <option value="">Tất cả ngày trực</option>
+              </select>
+              <select id="fltBtcDutyTeam" onchange="renderBtcDutyScheduleModule()" class="px-3 py-2 rounded-xl border border-stone-300 bg-white font-semibold text-slate-700 text-xs">
+                <option value="">Tất cả Tiểu ban / Khối trực</option>
+              </select>
+              <button type="button" id="btnToggleOnlyMyDuty" onclick="toggleMyBtcDutyFilter()" class="px-3 py-2 rounded-xl border border-stone-300 bg-white hover:bg-amber-50 text-slate-800 font-extrabold inline-flex items-center gap-1.5">
+                <i data-lucide="user-check" class="w-3.5 h-3.5"></i> Ca trực của tôi
+              </button>
+            </div>
+            <button type="button" onclick="reloadBtcDutyFromServer()" class="px-3 py-2 rounded-xl bg-stone-100 hover:bg-stone-200 border border-stone-300 text-slate-700 font-extrabold inline-flex items-center justify-center gap-1.5 shrink-0">
+              <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Làm mới
+            </button>
+          </div>
+
+          <div id="btcDutyDaysContainer" class="space-y-4"></div>
+        </div>
+
         <div id="budgetSectionWrap" class="hidden space-y-4">
           <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
             <div class="lg:col-span-8 glass-card rounded-2xl overflow-hidden">
@@ -1959,7 +2076,7 @@
             <div class="rounded-2xl bg-white border border-stone-200 p-3.5 flex flex-col md:flex-row md:items-center justify-between gap-2.5 text-xs">
               <div class="flex items-center gap-2 flex-wrap flex-1">
                 <div class="relative flex-1 min-w-[200px]">
-                  <input id="fltReportQuery" type="text" oninput="debouncedUiSearch(renderReportsModule)" placeholder="Tìm tiêu đề báo cáo, ghi chú, tên file, người nộp..." class="w-full pl-8 pr-3 py-2 rounded-xl border border-stone-300 focus:border-red-600 focus:outline-none text-xs">
+                  <input id="fltReportQuery" type="text" oninput="debouncedUiSearch('reports', renderReportsModule)" placeholder="Tìm tiêu đề báo cáo, ghi chú, tên file, người nộp..." class="w-full pl-8 pr-3 py-2 rounded-xl border border-stone-300 focus:border-red-600 focus:outline-none text-xs">
                   <i data-lucide="search" class="w-3.5 h-3.5 text-stone-400 absolute left-2.5 top-2.5"></i>
                 </div>
                 <select id="fltReportCamp" onchange="renderReportsModule()" class="px-3 py-2 rounded-xl border border-stone-300 bg-white font-bold text-slate-800 text-xs">

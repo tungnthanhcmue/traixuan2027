@@ -45,3 +45,12 @@ Bộ mã nguồn Frontend (Static Web App) đã được tách chuẩn 3 file đ
 ## Cập nhật V7.2 (Từ chối đồng loạt & Duyệt ảnh siêu tốc không trễ)
 - **Từ chối đồng loạt ảnh chân dung không đạt**: Tích chọn nhiều thẻ, bấm chọn nhanh `⚡ Chọn < 300KB` hoặc `✕ Từ chối loạt lọc`, nhập lý do chung và gửi đồng loạt Email đề nghị Trại sinh cập nhật lại ảnh chuẩn `300KB – 15MB`.
 - **Duyệt ảnh siêu tốc 0ms (chống treo/lag)**: Thumbnail lưới `=w400` giải mã bất đồng bộ nhẹ hơn 15 lần, vá trực tiếp từng thẻ DOM không tải lại lưới ảnh, hàng đợi đồng bộ nền không khóa nút bấm và API `fastDelta` ghi trực tiếp ô Sheet trong ~0.4 giây.
+
+## Cập nhật V7.3 (Sửa lỗi Tạo yêu cầu Báo cáo & Bổ sung Lịch trực Ban Tổ chức + Tự động nhắc Mail trước 1 ngày)
+- **Sửa triệt để lỗi tạo/sửa/xóa Yêu cầu nộp báo cáo mới (`Code.gs` & `index.html`, `app.js`)**:
+  - Khắc phục lỗi gọi nhầm hàm chưa định nghĩa `writeTableObjects_` trong `saveReportRequestGas`, `deleteReportRequestGas`, `submitCampReportGas`, `reviewCampReportGas` sang hàm chuẩn `writeSheetObjects_` kèm cố định định dạng văn bản cho cột `HanNop` (`YYYY-MM-DDTHH:mm`) và sửa lỗi truyền khóa tìm kiếm `debouncedUiSearch('reports', renderReportsModule)`.
+- **Phân hệ mới `2. Lịch trực BTC` trong mục `Ban tổ chức` (`#pane-budget`, sheet `LichTrucBTC`)**:
+  - **Admin & Thường trực BTC**: Tạo/sửa/xóa ca trực, khởi tạo nhanh 06 ca trực mẫu bám sát chương trình Hội trại Xuân (30/12/2026 – 01/01/2027), tích chọn nhiều thành viên BTC trực chung 1 ca (tự động điền SĐT & Gmail từ dữ liệu hệ thống), xuất Excel Lịch trực BTC.
+  - **Thành viên BTC**: Theo dõi toàn bộ Lịch trực Ban Tổ chức và bấm lọc nhanh **Ca trực của tôi**.
+  - **Tự động gửi Email nhắc hẹn trước 1 ngày**: Cài đặt Bộ hẹn giờ Google Apps Script (`autoSendBtcDutyReminderEmailsTrigger`) chạy hàng ngày theo khung giờ chọn trên Web App kết hợp cơ chế quét dự phòng thông minh chống bỏ sót và chống gửi trùng (`NgayDaNhacTuDong`).
+
