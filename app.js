@@ -12521,6 +12521,93 @@ function toggleExpandReportReqCard(maYeuCau) {
 }
 window.toggleExpandReportReqCard = toggleExpandReportReqCard;
 
+var REMOVE_EXISTING_REPORT_SUBMIT_FILE = false;
+
+function normalizeOptionalReportUrlClient_(rawUrl) {
+  var u = String(rawUrl === undefined || rawUrl === null ? '' : rawUrl).trim();
+  if (!u) return { ok: true, url: '' };
+  if (!/^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//.test(u)) {
+    u = 'https://' + u;
+  }
+  try {
+    var parsed = new URL(u);
+    if ((parsed.protocol !== 'http:' && parsed.protocol !== 'https:') || !parsed.hostname || parsed.hostname.indexOf('.') === -1 || /\s/.test(u)) {
+      return {
+        ok: false,
+        message: 'Đường dẫn (Link) nộp báo cáo chưa đúng định dạng! Vui lòng dán link hợp lệ (ví dụ: https://drive.google.com/...) hoặc để trống vì không bắt buộc.'
+      };
+    }
+    return { ok: true, url: u };
+  } catch (e) {
+    return {
+      ok: false,
+      message: 'Đường dẫn (Link) nộp báo cáo chưa đúng định dạng! Vui lòng dán link hợp lệ (ví dụ: https://drive.google.com/...) hoặc để trống vì không bắt buộc.'
+    };
+  }
+}
+
+function getFriendlyReportLinkProviderLabel_(url) {
+  var u = String(url || '').trim();
+  if (!u) return 'Link báo cáo';
+  try {
+    var host = new URL(u).hostname.toLowerCase().replace(/^www\./, '');
+    if (host.indexOf('docs.google.com') !== -1) {
+      if (u.indexOf('/spreadsheets') !== -1) return 'Google Sheets';
+      if (u.indexOf('/presentation') !== -1) return 'Google Slides';
+      if (u.indexOf('/forms') !== -1) return 'Google Forms';
+      return 'Google Docs';
+    }
+    if (host.indexOf('drive.google.com') !== -1) return 'Google Drive';
+    if (host.indexOf('canva.com') !== -1) return 'Canva';
+    if (host.indexOf('onedrive.live.com') !== -1 || host.indexOf('sharepoint.com') !== -1 || host.indexOf('1drv.ms') !== -1) return 'OneDrive';
+    if (host.indexOf('youtube.com') !== -1 || host.indexOf('youtu.be') !== -1) return 'YouTube';
+    if (host.indexOf('photos.app.goo.gl') !== -1 || host.indexOf('photos.google.com') !== -1) return 'Google Photos';
+    return host;
+  } catch (e) {
+    return 'Link trực tuyến';
+  }
+}
+
+function extractReportSubmissionAttachments_(sub) {
+  if (!sub) {
+    return {
+      hasFile: false,
+      fileUrl: '',
+      fileName: '',
+      sizeKB: 0,
+      hasLink: false,
+      linkUrl: '',
+      linkProvider: ''
+    };
+  }
+  var rawExt = String(sub.LinkNopNgoai || '').trim();
+  var rawFileUrl = String(sub.LinkFile || '').trim();
+  var rawFileName = String(sub.TenFile || '').trim();
+  var rawLoai = String(sub.LoaiFile || '').trim();
+  var rawFileId = String(sub.FileId || '').trim();
+  var isLegacyLinkOnly = Boolean(!rawExt && rawFileUrl && !rawFileId && (rawLoai === 'link' || rawFileName.indexOf('Liên kết tài liệu báo cáo') === 0));
+
+  var finalFileUrl = isLegacyLinkOnly ? '' : rawFileUrl;
+  var finalFileName = isLegacyLinkOnly ? '' : (rawFileName || (finalFileUrl ? 'Tệp báo cáo đính kèm' : ''));
+  var finalSizeKB = isLegacyLinkOnly ? 0 : (Number(sub.DungLuongKB) || 0);
+  var finalLinkUrl = isLegacyLinkOnly ? rawFileUrl : rawExt;
+
+  // Tránh trùng lặp nếu link ngoài giống hệt link file Drive
+  if (finalFileUrl && finalLinkUrl && finalFileUrl === finalLinkUrl) {
+    finalLinkUrl = '';
+  }
+
+  return {
+    hasFile: Boolean(finalFileUrl),
+    fileUrl: finalFileUrl,
+    fileName: finalFileName,
+    sizeKB: finalSizeKB,
+    hasLink: Boolean(finalLinkUrl),
+    linkUrl: finalLinkUrl,
+    linkProvider: finalLinkUrl ? getFriendlyReportLinkProviderLabel_(finalLinkUrl) : ''
+  };
+}
+
 function renderReportsModule() {
   if (!canAccessReportsModule()) return;
   updateReportsNavBadge();
@@ -12538,23 +12625,23 @@ function renderReportsModule() {
   var roleSub = document.getElementById('reportsRoleSubtitle');
   if (isManager) {
     if (roleSub) {
-      roleSub.innerText = 'Tạo đợt yêu cầu nộp báo cáo mới (kèm ghi chú hướng dẫn & tệp biểu mẫu), theo dõi tiến độ nộp của 15 Tiểu trại theo thời gian thực và duyệt hồ sơ.';
+      roleSub.innerText = 'Tạo đợt yêu cầu nộp báo cáo mới (kèm ghi chú hướng dẫn & tệp biểu mẫu), theo dõi tệp tải lên hoặc link nộp báo cáo của 15 Tiểu trại theo thời gian thực và duyệt hồ sơ.';
     }
     if (roleBanner) {
       roleBanner.innerHTML =
-        '<span>👑 <b>Quyền điều phối (' + esc(u.roleName || 'Admin / Thường trực BTC') + '):</b> Bạn có toàn quyền <b>Tạo yêu cầu nộp báo cáo mới</b>, đính kèm biểu mẫu, xem/tải file báo cáo của tất cả <b>15 Tiểu trại</b> và ghi nhận xét phản hồi.</span>' +
-        '<span class="text-[11px] font-bold text-red-800">Thư mục lưu trữ tự động: Google Drive / BaoCao_HoiTraiXuan2027</span>';
+        '<span>👑 <b>Quyền điều phối (' + esc(u.roleName || 'Admin / Thường trực BTC') + '):</b> Bạn có toàn quyền <b>Tạo yêu cầu nộp báo cáo mới</b>, đính kèm biểu mẫu, xem tệp tải lên &amp; link báo cáo của tất cả <b>15 Tiểu trại</b> và ghi nhận xét phản hồi.</span>' +
+        '<span class="text-[11px] font-bold text-red-800">Lưu tệp: Google Drive / BaoCao_HoiTraiXuan2027 • Hỗ trợ nộp kèm Link trực tuyến</span>';
     }
   } else {
     var myCampNames = myCamps.length
       ? myCamps.map(function (mc) { return campMap[mc] ? (mc + ' – ' + campMap[mc].TenTrai) : mc; }).join('; ')
       : 'Chưa được phân công Tiểu trại';
     if (roleSub) {
-      roleSub.innerText = 'Xem yêu cầu từ Ban Tổ chức, nhập ghi chú báo cáo và tải tệp đính kèm trực tiếp cho Tiểu trại bạn phụ trách.';
+      roleSub.innerText = 'Xem yêu cầu từ Ban Tổ chức, nhập ghi chú, tải tệp đính kèm hoặc nộp qua đường dẫn/link trực tuyến (không bắt buộc) cho Tiểu trại bạn phụ trách.';
     }
     if (roleBanner) {
       roleBanner.innerHTML =
-        '<span>⛺ <b>Quyền nộp báo cáo Tiểu trại (' + esc(u.roleName || u.role) + '):</b> Tài khoản <b>' + esc(u.fullName || u.username) + '</b> được nộp và cập nhật báo cáo cho: <b class="text-red-800">' + esc(myCampNames) + '</b>.</span>';
+        '<span>⛺ <b>Quyền nộp báo cáo Tiểu trại (' + esc(u.roleName || u.role) + '):</b> Tài khoản <b>' + esc(u.fullName || u.username) + '</b> được nộp báo cáo (tải tệp hoặc gắn link không bắt buộc) cho: <b class="text-red-800">' + esc(myCampNames) + '</b>.</span>';
     }
   }
 
@@ -12661,7 +12748,7 @@ function renderReportsModule() {
       var subMatch = checkCamps.some(function (mc) {
         var sb = findCampSubmissionForRequest(req.MaYeuCau, mc);
         if (!sb) return false;
-        var shay = (sb.MaTrai + ' ' + (sb.TenTrai || '') + ' ' + (sb.GhiChu || '') + ' ' + (sb.TenFile || '') + ' ' + (sb.NguoiNop || '') + ' ' + (sb.NhanXetBTC || '')).toLowerCase();
+        var shay = (sb.MaTrai + ' ' + (sb.TenTrai || '') + ' ' + (sb.GhiChu || '') + ' ' + (sb.TenFile || '') + ' ' + (sb.LinkNopNgoai || '') + ' ' + (sb.LinkFile || '') + ' ' + (sb.NguoiNop || '') + ' ' + (sb.NhanXetBTC || '')).toLowerCase();
         return shay.indexOf(q) !== -1;
       });
       if (hay.indexOf(q) === -1 && !subMatch) return false;
@@ -12766,12 +12853,26 @@ function renderReportsModule() {
             stBadge = '<span class="px-2 py-0.5 rounded-full bg-sky-100 text-sky-800 text-[10.5px] font-extrabold">✓ Đã nộp</span>';
           }
         }
-        var fileCell = (sub && sub.LinkFile)
-          ? ('<a href="' + esc(sub.LinkFile) + '" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 border border-blue-200 text-blue-800 font-extrabold text-[11px] break-all">' +
-              '<span>📎 ' + esc(sub.TenFile || 'Mở file báo cáo') + '</span>' +
-              (sub.DungLuongKB ? ('<span class="text-[10px] text-blue-600 font-semibold">(' + esc(formatFileSizeKbLabel(sub.DungLuongKB)) + ')</span>') : '') +
-            '</a>')
-          : '<span class="text-stone-400 text-[11px]">Chưa có file</span>';
+        var att = extractReportSubmissionAttachments_(sub);
+        var attParts = [];
+        if (att.hasFile) {
+          attParts.push(
+            '<a href="' + esc(att.fileUrl) + '" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 border border-blue-200 text-blue-800 font-extrabold text-[11px] break-all">' +
+              '<span>📎 ' + esc(att.fileName || 'Mở tệp tải lên') + '</span>' +
+              (att.sizeKB ? ('<span class="text-[10px] text-blue-600 font-semibold">(' + esc(formatFileSizeKbLabel(att.sizeKB)) + ')</span>') : '') +
+            '</a>'
+          );
+        }
+        if (att.hasLink) {
+          attParts.push(
+            '<a href="' + esc(att.linkUrl) + '" target="_blank" rel="noopener noreferrer" title="' + esc(att.linkUrl) + '" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-violet-50 hover:bg-violet-100 border border-violet-200 text-violet-900 font-extrabold text-[11px] break-all">' +
+              '<span>🔗 Mở link nộp (' + esc(att.linkProvider) + ') ↗</span>' +
+            '</a>'
+          );
+        }
+        var fileCell = attParts.length
+          ? ('<div class="flex flex-col items-start gap-1">' + attParts.join('') + '</div>')
+          : '<span class="text-stone-400 text-[11px]">' + (sub ? 'Chỉ nộp ghi chú' : 'Chưa có tệp / link') + '</span>';
 
         var noteCell = (sub && sub.GhiChu)
           ? ('<div class="text-slate-700 whitespace-pre-line leading-relaxed max-w-xs">' + esc(sub.GhiChu) + '</div>')
@@ -12802,7 +12903,7 @@ function renderReportsModule() {
           '</td>' +
           '<td data-label="Trạng thái" class="py-2 px-2.5 text-center whitespace-nowrap">' + stBadge + '</td>' +
           '<td data-label="Ghi chú báo cáo" class="py-2 px-2.5">' + noteCell + '</td>' +
-          '<td data-label="Tệp đính kèm" class="py-2 px-2.5">' + fileCell + '</td>' +
+          '<td data-label="Tệp / Link nộp" class="py-2 px-2.5">' + fileCell + '</td>' +
           '<td data-label="Người nộp" class="py-2 px-2.5">' + submitterCell + '</td>' +
           '<td data-label="Nhận xét BTC" class="py-2 px-2.5">' + reviewCell + '</td>' +
           '<td data-label="Thao tác" class="py-2 px-2.5 text-center whitespace-nowrap mob-actions-wrap">' + rowActs + '</td>' +
@@ -12834,7 +12935,7 @@ function renderReportsModule() {
                       '<th class="py-2.5 px-2.5">Tiểu trại</th>' +
                       '<th class="py-2.5 px-2.5 text-center">Trạng thái</th>' +
                       '<th class="py-2.5 px-2.5">Ghi chú của Tiểu trại</th>' +
-                      '<th class="py-2.5 px-2.5">Tệp báo cáo đã tải lên</th>' +
+                      '<th class="py-2.5 px-2.5">Tệp tải lên / Link nộp</th>' +
                       '<th class="py-2.5 px-2.5">Người nộp &amp; Thời gian</th>' +
                       '<th class="py-2.5 px-2.5">Nhận xét từ BTC</th>' +
                       '<th class="py-2.5 px-2.5 text-center">Thao tác</th>' +
@@ -12856,7 +12957,7 @@ function renderReportsModule() {
           : ('<button type="button" onclick="openSubmitCampReportModal(\'' + esc(req.MaYeuCau) + '\', \'' + esc(mc) + '\')" class="px-4 py-2 rounded-xl ' +
               (sub ? 'bg-amber-500 hover:bg-amber-600 text-white' : 'bg-gradient-to-r from-red-700 to-red-600 hover:from-red-800 hover:to-red-700 text-white') +
               ' text-xs font-extrabold shadow-sm inline-flex items-center gap-1.5">' +
-              '<span>' + (sub ? '✏️ Cập nhật Ghi chú / Tải lại File' : '📤 Nộp báo cáo (Ghi chú & Tải file)') + '</span>' +
+              '<span>' + (sub ? '✏️ Cập nhật File / Link / Ghi chú' : '📤 Nộp báo cáo (Tải file / Gắn link)') + '</span>' +
             '</button>');
 
         if (!sub) {
@@ -12868,10 +12969,28 @@ function renderReportsModule() {
                   '<span class="font-extrabold text-slate-900 text-xs">' + esc(cObj.TenTrai || mc) + '</span>' +
                   '<span class="px-2 py-0.5 rounded-full bg-red-100 text-red-800 text-[10.5px] font-extrabold">⚠ Chưa nộp báo cáo này</span>' +
                 '</div>' +
-                '<div class="text-[11.5px] text-amber-950">Bấm nút nộp báo cáo để điền ghi chú và tải tệp báo cáo của Tiểu trại lên hệ thống.</div>' +
+                '<div class="text-[11.5px] text-amber-950">Bấm nút nộp báo cáo để điền ghi chú, tải tệp lên hệ thống hoặc nộp qua đường dẫn/link trực tuyến (không bắt buộc).</div>' +
               '</div>' +
               '<div class="shrink-0">' + submitBtnHtml + '</div>' +
             '</div>'
+          );
+        }
+
+        var att = extractReportSubmissionAttachments_(sub);
+        var myAttBlocks = [];
+        if (att.hasFile) {
+          myAttBlocks.push(
+            '<a href="' + esc(att.fileUrl) + '" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 border border-blue-200 text-blue-800 font-extrabold text-xs break-all">' +
+              '<span>📎 ' + esc(att.fileName || 'Xem tệp báo cáo trên Drive') + ' ↗</span>' +
+              (att.sizeKB ? ('<span class="text-[10px] text-blue-600">(' + esc(formatFileSizeKbLabel(att.sizeKB)) + ')</span>') : '') +
+            '</a>'
+          );
+        }
+        if (att.hasLink) {
+          myAttBlocks.push(
+            '<a href="' + esc(att.linkUrl) + '" target="_blank" rel="noopener noreferrer" title="' + esc(att.linkUrl) + '" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-violet-50 hover:bg-violet-100 border border-violet-200 text-violet-900 font-extrabold text-xs break-all">' +
+              '<span>🔗 Mở link báo cáo (' + esc(att.linkProvider) + ') ↗</span>' +
+            '</a>'
           );
         }
 
@@ -12899,14 +13018,11 @@ function renderReportsModule() {
                 '<div class="text-slate-800 whitespace-pre-line leading-relaxed">' + (sub.GhiChu ? esc(sub.GhiChu) : '<span class="text-stone-400 italic">Không có ghi chú văn bản</span>') + '</div>' +
               '</div>' +
               '<div class="md:col-span-5 space-y-1.5 md:border-l md:border-stone-200 md:pl-3">' +
-                '<div class="text-[10.5px] font-extrabold uppercase text-stone-500">📎 Tệp báo cáo đã tải lên:</div>' +
-                (sub.LinkFile
-                  ? ('<a href="' + esc(sub.LinkFile) + '" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 border border-blue-200 text-blue-800 font-extrabold text-xs break-all">' +
-                      '<span>' + esc(sub.TenFile || 'Xem tệp báo cáo trên Drive') + ' ↗</span>' +
-                      (sub.DungLuongKB ? ('<span class="text-[10px] text-blue-600">(' + esc(formatFileSizeKbLabel(sub.DungLuongKB)) + ')</span>') : '') +
-                    '</a>')
-                  : '<div class="text-stone-400">Không đính kèm tệp</div>') +
-                '<div class="text-[11px] text-stone-500">Người nộp: <b>' + esc(sub.NguoiNop || '—') + '</b> (' + esc(sub.VaiTroNguoiNop || '') + ') • Lúc: <b>' + esc(sub.ThoiGianNop || '—') + '</b></div>' +
+                '<div class="text-[10.5px] font-extrabold uppercase text-stone-500">📎 Tệp tải lên &amp; 🔗 Link nộp báo cáo:</div>' +
+                (myAttBlocks.length
+                  ? ('<div class="flex flex-col items-start gap-1.5">' + myAttBlocks.join('') + '</div>')
+                  : '<div class="text-stone-400 italic">Không đính kèm tệp hoặc link</div>') +
+                '<div class="text-[11px] text-stone-500 pt-0.5">Người nộp: <b>' + esc(sub.NguoiNop || '—') + '</b> (' + esc(sub.VaiTroNguoiNop || '') + ') • Lúc: <b>' + esc(sub.ThoiGianNop || '—') + '</b></div>' +
               '</div>' +
             '</div>' +
             (sub.NhanXetBTC
@@ -13009,9 +13125,36 @@ function clearPendingReportTemplateFile() {
 window.clearPendingReportTemplateFile = clearPendingReportTemplateFile;
 
 function onPickReportSubmitFile(inp) {
+  REMOVE_EXISTING_REPORT_SUBMIT_FILE = false;
+  var badgeOld = document.getElementById('boxRepSubExistingFile');
+  if (badgeOld) badgeOld.classList.remove('opacity-55', 'line-through');
+  var btnUndoRemove = document.getElementById('btnToggleRemoveExistingRepFile');
+  if (btnUndoRemove) btnUndoRemove.innerText = '✕ Gỡ tệp đã nộp này';
   readReportAttachmentInput_(inp, 'submit');
 }
 window.onPickReportSubmitFile = onPickReportSubmitFile;
+
+function toggleRemoveExistingReportFile() {
+  REMOVE_EXISTING_REPORT_SUBMIT_FILE = !REMOVE_EXISTING_REPORT_SUBMIT_FILE;
+  var box = document.getElementById('boxRepSubExistingFile');
+  var btn = document.getElementById('btnToggleRemoveExistingRepFile');
+  if (box) {
+    box.classList.toggle('opacity-55', REMOVE_EXISTING_REPORT_SUBMIT_FILE);
+  }
+  if (btn) {
+    btn.innerText = REMOVE_EXISTING_REPORT_SUBMIT_FILE ? '↩ Giữ lại tệp đã nộp' : '✕ Gỡ tệp đã nộp này';
+  }
+}
+window.toggleRemoveExistingReportFile = toggleRemoveExistingReportFile;
+
+function clearReportSubmitExternalLinkInput() {
+  var inp = document.getElementById('inpRepSubExternalLink');
+  if (inp) {
+    inp.value = '';
+    inp.focus();
+  }
+}
+window.clearReportSubmitExternalLinkInput = clearReportSubmitExternalLinkInput;
 
 function clearPendingReportSubmitFile() {
   PENDING_REPORT_SUBMIT_UPLOAD = null;
@@ -13379,9 +13522,11 @@ function openSubmitCampReportModal(maYeuCau, preselectedCamp) {
   }
 
   PENDING_REPORT_SUBMIT_UPLOAD = null;
+  REMOVE_EXISTING_REPORT_SUBMIT_FILE = false;
   var campMap = {};
   (DB.camps || []).forEach(function (c) { campMap[c.MaTrai] = c; });
   var existingSub = findCampSubmissionForRequest(maYeuCau, chosenCamp);
+  var existingAtt = extractReportSubmissionAttachments_(existingSub);
 
   var campOptionsHtml = mySubmittable.map(function (mc) {
     var cObj = campMap[mc] || { MaTrai: mc, TenTrai: mc };
@@ -13409,26 +13554,48 @@ function openSubmitCampReportModal(maYeuCau, preselectedCamp) {
       '</div>' +
       '<div>' +
         '<label class="block font-extrabold text-slate-800 mb-1">2. Ghi chú / Nội dung tóm tắt báo cáo gửi Ban Tổ chức</label>' +
-        '<textarea id="inpRepSubNote" rows="4" placeholder="Nhập ghi chú báo cáo, tóm tắt số liệu, tiến độ thực hiện hoặc kiến nghị của Tiểu trại gửi Ban Tổ chức..." class="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 focus:border-red-600 focus:outline-none leading-relaxed">' + esc(existingSub ? (existingSub.GhiChu || '') : '') + '</textarea>' +
+        '<textarea id="inpRepSubNote" rows="3" placeholder="Nhập ghi chú báo cáo, tóm tắt số liệu, tiến độ thực hiện hoặc kiến nghị của Tiểu trại gửi Ban Tổ chức..." class="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 focus:border-red-600 focus:outline-none leading-relaxed">' + esc(existingSub ? (existingSub.GhiChu || '') : '') + '</textarea>' +
       '</div>' +
       '<div class="space-y-2">' +
         '<div class="flex items-center justify-between gap-2">' +
           '<label class="font-extrabold text-slate-800">3. Tải tệp báo cáo đính kèm lên hệ thống</label>' +
           '<button type="button" id="btnClearRepSubFile" onclick="clearPendingReportSubmitFile()" class="hidden text-[11px] font-extrabold text-rose-700 hover:underline">✕ Chọn lại tệp khác</button>' +
         '</div>' +
-        (existingSub && existingSub.LinkFile
-          ? ('<div class="px-3 py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 flex items-center justify-between gap-2 flex-wrap">' +
-              '<span>✓ Tệp đã nộp hiện tại: <a href="' + esc(existingSub.LinkFile) + '" target="_blank" rel="noopener noreferrer" class="font-extrabold text-blue-700 underline">' + esc(existingSub.TenFile || 'Xem tệp đã nộp ↗') + '</a></span>' +
-              '<span class="text-[10.5px] text-stone-500">Chọn tệp mới bên dưới nếu muốn thay thế</span>' +
+        (existingAtt.hasFile
+          ? ('<div id="boxRepSubExistingFile" class="px-3 py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 flex items-center justify-between gap-2 flex-wrap transition-opacity">' +
+              '<span>✓ Tệp đã tải lên hiện tại: <a href="' + esc(existingAtt.fileUrl) + '" target="_blank" rel="noopener noreferrer" class="font-extrabold text-blue-700 underline">' + esc(existingAtt.fileName || 'Xem tệp đã nộp ↗') + '</a>' +
+                (existingAtt.sizeKB ? (' <span class="text-[10.5px] text-stone-500">(' + esc(formatFileSizeKbLabel(existingAtt.sizeKB)) + ')</span>') : '') +
+              '</span>' +
+              '<button type="button" id="btnToggleRemoveExistingRepFile" onclick="toggleRemoveExistingReportFile()" class="text-[10.5px] font-bold text-rose-700 hover:underline">✕ Gỡ tệp đã nộp này</button>' +
             '</div>')
           : '') +
-        '<label for="inpRepSubFile" class="report-file-dropzone block rounded-2xl p-4 text-center cursor-pointer">' +
+        '<label for="inpRepSubFile" class="report-file-dropzone block rounded-2xl p-3.5 text-center cursor-pointer">' +
           '<input id="inpRepSubFile" type="file" accept=".pdf,.doc,.docx,.xls,.xlsx,.csv,.ppt,.pptx,.jpg,.jpeg,.png,.webp,.zip,.rar,.7z,.txt" onchange="onPickReportSubmitFile(this)" class="hidden">' +
-          '<div class="w-10 h-10 rounded-xl bg-red-100 text-red-700 mx-auto flex items-center justify-center mb-1.5"><i data-lucide="upload-cloud" class="w-5 h-5"></i></div>' +
+          '<div class="w-9 h-9 rounded-xl bg-red-100 text-red-700 mx-auto flex items-center justify-center mb-1"><i data-lucide="upload-cloud" class="w-5 h-5"></i></div>' +
           '<div class="font-extrabold text-red-800 text-xs sm:text-sm">Bấm để chọn Tệp Báo cáo tải lên</div>' +
-          '<div id="lblRepSubFileState" class="text-[11px] text-stone-600 mt-1">Bấm vào khung này để chọn tệp báo cáo từ điện thoại hoặc máy tính (PDF, Word, Excel, PPT, Ảnh, ZIP... tối đa 15MB).</div>' +
+          '<div id="lblRepSubFileState" class="text-[11px] text-stone-600 mt-0.5">Bấm vào khung này để chọn tệp báo cáo từ điện thoại hoặc máy tính (PDF, Word, Excel, PPT, Ảnh, ZIP... tối đa 15MB).</div>' +
         '</label>' +
-        '<input id="inpRepSubExternalLink" type="url" value="' + esc(existingSub && !existingSub.FileId ? (existingSub.LinkFile || '') : '') + '" placeholder="Tùy chọn: Dán đường dẫn Google Drive / Docs ngoài (nếu nộp thư mục video/ảnh nặng > 15MB)..." class="w-full px-3 py-2 rounded-xl border border-stone-300 focus:border-red-600 focus:outline-none text-xs">' +
+      '</div>' +
+      '<div class="rounded-2xl bg-violet-50/55 border border-violet-200 p-3 space-y-2">' +
+        '<div class="flex items-center justify-between gap-2 flex-wrap">' +
+          '<label for="inpRepSubExternalLink" class="font-extrabold text-slate-800 flex items-center gap-1.5">' +
+            '<span>🔗 4. Nộp qua đường dẫn / Link báo cáo</span>' +
+            '<span class="px-2 py-0.5 rounded-full bg-white border border-violet-300 text-violet-800 text-[10.5px] font-bold">Không bắt buộc</span>' +
+          '</label>' +
+          '<button type="button" onclick="clearReportSubmitExternalLinkInput()" class="text-[11px] font-bold text-stone-500 hover:text-rose-700 hover:underline">Xóa trống ô link</button>' +
+        '</div>' +
+        (existingAtt.hasLink
+          ? ('<div class="px-2.5 py-1.5 rounded-xl bg-white border border-violet-200 text-violet-950 flex items-center justify-between gap-2 flex-wrap text-[11px]">' +
+              '<span class="truncate">✓ Link đã lưu: <a href="' + esc(existingAtt.linkUrl) + '" target="_blank" rel="noopener noreferrer" class="font-extrabold text-violet-700 underline break-all">' + esc(existingAtt.linkProvider + ' – Mở kiểm tra ↗') + '</a></span>' +
+            '</div>')
+          : '') +
+        '<div class="relative">' +
+          '<input id="inpRepSubExternalLink" type="url" value="' + esc(existingAtt.linkUrl) + '" placeholder="Dán link Google Drive, Docs, Sheets, Canva, OneDrive, Video... (không bắt buộc)" class="w-full pl-9 pr-3 py-2.5 rounded-xl border border-violet-300 bg-white focus:border-violet-700 focus:outline-none text-xs font-semibold text-slate-800">' +
+          '<i data-lucide="link-2" class="w-4 h-4 text-violet-600 absolute left-3 top-2.5"></i>' +
+        '</div>' +
+        '<div class="text-[11px] text-stone-600 leading-relaxed">' +
+          'Có thể <b>để trống</b>, <b>chỉ nộp qua Link</b> (không cần tải file), hoặc <b>gửi kèm cả File tải lên lẫn Link bổ sung</b>. Nhớ bật quyền <i>"Bất kỳ ai có đường liên kết đều có thể xem"</i> nếu dùng Google Drive.' +
+        '</div>' +
       '</div>' +
     '</div>';
 
@@ -13457,11 +13624,22 @@ function confirmSubmitCampReport(maYeuCau) {
     return;
   }
   var note = String((document.getElementById('inpRepSubNote') || {}).value || '').trim();
-  var extLink = String((document.getElementById('inpRepSubExternalLink') || {}).value || '').trim();
-  var existingSub = findCampSubmissionForRequest(maYeuCau, maTrai);
+  var rawExtLink = String((document.getElementById('inpRepSubExternalLink') || {}).value || '').trim();
+  var normLink = normalizeOptionalReportUrlClient_(rawExtLink);
+  if (!normLink.ok) {
+    showToast(normLink.message, 'error');
+    var linkInp = document.getElementById('inpRepSubExternalLink');
+    if (linkInp) linkInp.focus();
+    return;
+  }
+  var extLink = normLink.url;
 
-  if (!PENDING_REPORT_SUBMIT_UPLOAD && !extLink && !(existingSub && existingSub.LinkFile) && !note) {
-    showToast('Vui lòng tải lên tệp báo cáo hoặc nhập nội dung ghi chú báo cáo trước khi nộp!', 'error');
+  var existingSub = findCampSubmissionForRequest(maYeuCau, maTrai);
+  var existingAtt = extractReportSubmissionAttachments_(existingSub);
+  var willKeepExistingFile = Boolean(existingAtt.hasFile && !REMOVE_EXISTING_REPORT_SUBMIT_FILE);
+
+  if (!PENDING_REPORT_SUBMIT_UPLOAD && !willKeepExistingFile && !extLink && !note) {
+    showToast('Vui lòng tải lên tệp báo cáo, dán link nộp báo cáo hoặc nhập nội dung ghi chú trước khi nộp!', 'error');
     return;
   }
 
@@ -13470,6 +13648,7 @@ function confirmSubmitCampReport(maYeuCau) {
     MaTrai: maTrai,
     GhiChu: note,
     ExternalLink: extLink,
+    RemoveExistingFile: Boolean(REMOVE_EXISTING_REPORT_SUBMIT_FILE && !PENDING_REPORT_SUBMIT_UPLOAD),
     fileUpload: PENDING_REPORT_SUBMIT_UPLOAD,
     _userCtx: buildClientUserContext()
   };
@@ -13490,6 +13669,7 @@ function confirmSubmitCampReport(maYeuCau) {
         return;
       }
       PENDING_REPORT_SUBMIT_UPLOAD = null;
+      REMOVE_EXISTING_REPORT_SUBMIT_FILE = false;
       if (res.db) applyLoadedGasDb({ db: res.db });
       closeModal();
       renderCurrentAndGlobal();
@@ -13524,12 +13704,17 @@ function confirmSubmitCampReport(maYeuCau) {
   if (PENDING_REPORT_SUBMIT_UPLOAD) {
     rec.TenFile = PENDING_REPORT_SUBMIT_UPLOAD.name;
     rec.LinkFile = PENDING_REPORT_SUBMIT_UPLOAD.dataUrl;
+    rec.FileId = rec.FileId || ('LOCAL_' + Date.now());
     rec.LoaiFile = PENDING_REPORT_SUBMIT_UPLOAD.mimeType;
     rec.DungLuongKB = PENDING_REPORT_SUBMIT_UPLOAD.sizeKB;
-  } else if (extLink) {
-    rec.TenFile = rec.TenFile || 'Liên kết tài liệu báo cáo';
-    rec.LinkFile = extLink;
+  } else if (REMOVE_EXISTING_REPORT_SUBMIT_FILE || !existingAtt.hasFile) {
+    rec.TenFile = '';
+    rec.LinkFile = '';
+    rec.FileId = '';
+    rec.LoaiFile = '';
+    rec.DungLuongKB = 0;
   }
+  rec.LinkNopNgoai = extLink;
   rec.TrangThaiNop = statusLabel;
   rec.NguoiNop = actorName;
   rec.VaiTroNguoiNop = actorRole;
@@ -13537,6 +13722,7 @@ function confirmSubmitCampReport(maYeuCau) {
 
   if (!existingSub) DB.reportSubmissions.unshift(rec);
   PENDING_REPORT_SUBMIT_UPLOAD = null;
+  REMOVE_EXISTING_REPORT_SUBMIT_FILE = false;
   persistDb();
   closeModal();
   renderCurrentAndGlobal();
@@ -13550,6 +13736,7 @@ function openReviewCampReportModal(maYeuCau, maTrai) {
   var req = (DB.reportRequests || []).find(function (r) { return r.MaYeuCau === maYeuCau; });
   var sub = findCampSubmissionForRequest(maYeuCau, maTrai);
   if (!req || !sub) return;
+  var att = extractReportSubmissionAttachments_(sub);
 
   var statuses = ['Đã duyệt', 'Đã nộp', 'Nộp trễ', 'Cần bổ sung'];
   var statusOpts = statuses.map(function (st) {
@@ -13558,11 +13745,16 @@ function openReviewCampReportModal(maYeuCau, maTrai) {
 
   var bodyHtml =
     '<div class="space-y-3 text-xs">' +
-      '<div class="rounded-xl bg-stone-50 border border-stone-200 p-3 space-y-1">' +
+      '<div class="rounded-xl bg-stone-50 border border-stone-200 p-3 space-y-1.5">' +
         '<div class="font-extrabold text-slate-900">' + esc(req.TieuDe) + '</div>' +
         '<div>Tiểu trại: <b class="text-red-700">' + esc(sub.MaTrai + ' – ' + (sub.TenTrai || sub.MaTrai)) + '</b> • Người nộp: <b>' + esc(sub.NguoiNop || '—') + '</b> (' + esc(sub.ThoiGianNop || '') + ')</div>' +
         (sub.GhiChu ? ('<div class="pt-1 text-slate-700 whitespace-pre-line"><b>Ghi chú của trại:</b> ' + esc(sub.GhiChu) + '</div>') : '') +
-        (sub.LinkFile ? ('<div class="pt-1"><a href="' + esc(sub.LinkFile) + '" target="_blank" rel="noopener noreferrer" class="font-extrabold text-blue-700 underline">📎 Mở tệp báo cáo đã nộp (' + esc(sub.TenFile || 'Tệp đính kèm') + ') ↗</a></div>') : '') +
+        (att.hasFile
+          ? ('<div class="pt-0.5"><a href="' + esc(att.fileUrl) + '" target="_blank" rel="noopener noreferrer" class="font-extrabold text-blue-700 underline break-all">📎 Mở tệp báo cáo đã tải lên (' + esc(att.fileName || 'Tệp đính kèm') + (att.sizeKB ? (' – ' + formatFileSizeKbLabel(att.sizeKB)) : '') + ') ↗</a></div>')
+          : '') +
+        (att.hasLink
+          ? ('<div class="pt-0.5"><a href="' + esc(att.linkUrl) + '" target="_blank" rel="noopener noreferrer" class="font-extrabold text-violet-800 underline break-all">🔗 Mở link báo cáo đã nộp (' + esc(att.linkProvider) + ') ↗</a></div>')
+          : '') +
       '</div>' +
       '<div>' +
         '<label class="block font-extrabold text-slate-800 mb-1">Trạng thái thẩm định báo cáo</label>' +
@@ -13677,6 +13869,7 @@ function exportReportsSummaryExcel() {
     checkCamps.forEach(function (mc) {
       var cObj = campMap[mc] || { TenTrai: mc };
       var sub = findCampSubmissionForRequest(req.MaYeuCau, mc);
+      var att = extractReportSubmissionAttachments_(sub);
       detailRows.push({
         'STT': stt++,
         'Mã yêu cầu': req.MaYeuCau,
@@ -13686,9 +13879,10 @@ function exportReportsSummaryExcel() {
         'Tên Tiểu trại': cObj.TenTrai || mc,
         'Trạng thái nộp': sub ? (sub.TrangThaiNop || 'Đã nộp') : 'Chưa nộp',
         'Ghi chú báo cáo': sub ? (sub.GhiChu || '') : '',
-        'Tên tệp đính kèm': sub ? (sub.TenFile || '') : '',
-        'Link tệp trên Google Drive': sub ? (sub.LinkFile || '') : '',
-        'Dung lượng (KB)': sub ? (sub.DungLuongKB || '') : '',
+        'Tên tệp tải lên': att.hasFile ? att.fileName : '',
+        'Link tệp trên Google Drive': att.hasFile ? att.fileUrl : '',
+        'Dung lượng tệp (KB)': (att.hasFile && att.sizeKB) ? att.sizeKB : '',
+        'Link nộp báo cáo (Không bắt buộc)': att.hasLink ? att.linkUrl : '',
         'Người nộp': sub ? (sub.NguoiNop || '') : '',
         'Vai trò người nộp': sub ? (sub.VaiTroNguoiNop || '') : '',
         'Thời gian nộp': sub ? (sub.ThoiGianNop || '') : '',

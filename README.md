@@ -54,3 +54,7 @@ Bộ mã nguồn Frontend (Static Web App) đã được tách chuẩn 3 file đ
   - **Thành viên BTC**: Theo dõi toàn bộ Lịch trực Ban Tổ chức và bấm lọc nhanh **Ca trực của tôi**.
   - **Tự động gửi Email nhắc hẹn trước 1 ngày**: Cài đặt Bộ hẹn giờ Google Apps Script (`autoSendBtcDutyReminderEmailsTrigger`) chạy hàng ngày theo khung giờ chọn trên Web App kết hợp cơ chế quét dự phòng thông minh chống bỏ sót và chống gửi trùng (`NgayDaNhacTuDong`).
 
+### Cập nhật V7.4 – Nộp báo cáo linh hoạt qua File tải lên và/hoặc Link trực tuyến (Không bắt buộc)
+- Bổ sung trường lưu trữ độc lập `LinkNopNgoai` trên bảng `NopBaoCao` (tự động nâng cấp cột trên Google Sheets, tương thích ngược 100% với bài nộp cũ).
+- Cho phép Trại trưởng, Trại phó, Thành viên BTC phụ trách trại nộp báo cáo qua **Tệp tải lên (tối đa 15MB)**, qua **Link trực tuyến (Google Drive, Docs, Sheets, Canva, OneDrive... – không bắt buộc)**, hoặc gửi **đồng thời cả Tệp lẫn Link** mà không ghi đè nhau.
+- Hiển thị trực quan nút mở Tệp và nút mở Link trên thẻ Tiểu trại, bảng điều phối 15 Tiểu trại của BTC, hộp thoại duyệt nhận xét và file xuất Excel tổng hợp.
