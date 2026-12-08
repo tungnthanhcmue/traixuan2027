@@ -1871,20 +1871,30 @@
               <input type="text" id="fltPrQuery" oninput="APP.expandFullTable.portraitreview=false; debouncedUiSearch('portraitreview', renderPortraitReviewModule)" placeholder="Tìm MSSV, họ tên, phòng, SĐT..." class="border border-stone-300 rounded-xl px-3 py-2 bg-white w-full sm:w-60">
             </div>
 
-            <div class="flex items-center gap-2 flex-wrap">
+            <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+              <span id="lblPrFastSyncState" class="hidden px-2.5 py-1 rounded-full text-[11px] font-extrabold border transition-all"></span>
               <label class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 cursor-pointer font-bold text-emerald-900 select-none" title="Khi bật, mỗi lần bạn bấm Duyệt đạt, hệ thống sẽ tự động gửi luôn Email xác nhận Đã duyệt ảnh thẻ tới Gmail của Trại sinh">
                 <input type="checkbox" id="chkPrAutoMailOnApprove" class="w-4 h-4 accent-emerald-700">
-                <span>📧 Gửi mail ngay khi Duyệt</span>
+                <span>📧 Gửi mail khi Duyệt</span>
               </label>
-              <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-stone-100 hover:bg-stone-200/80 border border-stone-200 cursor-pointer font-bold text-slate-700 select-none">
+              <label class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-stone-100 hover:bg-stone-200/80 border border-stone-200 cursor-pointer font-bold text-slate-700 select-none">
                 <input type="checkbox" id="chkPrSelectAllVisible" onchange="toggleSelectAllVisiblePortraits(this.checked)" class="w-4 h-4 accent-red-700">
                 <span>Chọn trang này</span>
               </label>
+              <button type="button" id="btnPrSelectUnder300KB" onclick="selectAllUnder300KBPortraits()" class="px-2.5 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-950 border border-amber-300 font-extrabold inline-flex items-center gap-1" title="Tích chọn nhanh tất cả ảnh có dung lượng thấp &lt; 300KB để từ chối đồng loạt">
+                <span>⚡</span> <span id="lblBtnPrSelectUnder300">Chọn &lt; 300KB</span>
+              </button>
               <button type="button" id="btnPrBatchApproveSelected" onclick="batchApproveSelectedPortraits()" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold inline-flex items-center gap-1 disabled:opacity-45 disabled:cursor-not-allowed">
-                <i data-lucide="check-check" class="w-3.5 h-3.5"></i> <span id="lblBtnPrBatchApproveSelected">Duyệt đã chọn (0)</span>
+                <span>✓</span> <span id="lblBtnPrBatchApproveSelected">Duyệt đã chọn (0)</span>
+              </button>
+              <button type="button" id="btnPrBatchRejectSelected" onclick="openBatchRejectPortraitsModal('selected')" class="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-extrabold inline-flex items-center gap-1 shadow-2xs disabled:opacity-45 disabled:cursor-not-allowed" title="Từ chối đồng loạt các ảnh chân dung đã tích chọn &amp; gửi mail đề nghị cập nhật lại">
+                <span>✕</span> <span id="lblBtnPrBatchRejectSelected">Từ chối đã chọn (0)</span>
+              </button>
+              <button type="button" id="btnPrRejectFilteredQuick" onclick="openBatchRejectPortraitsModal('filtered')" class="px-2.5 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-800 border border-rose-300 font-extrabold inline-flex items-center gap-1" title="Mở hộp thoại từ chối đồng loạt toàn bộ ảnh đang khớp bộ lọc hiện tại">
+                <span>✕ Từ chối loạt lọc</span>
               </button>
               <button type="button" id="btnPrApproveAllPending" onclick="approveAllFilteredPendingPortraits()" class="px-3 py-1.5 rounded-xl bg-red-700 hover:bg-red-800 text-white font-extrabold inline-flex items-center gap-1">
-                <i data-lucide="sparkles" class="w-3.5 h-3.5"></i> Duyệt tất cả Chờ duyệt
+                <span>✨ Duyệt tất cả Chờ duyệt</span>
               </button>
             </div>
           </div>

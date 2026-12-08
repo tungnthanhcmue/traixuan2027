@@ -4674,7 +4674,7 @@ function resolveDisplayPortraitImgHtml_(url, altName, extraCls, optHighRes) {
     displaySrc = 'https://lh3.googleusercontent.com/d/' + fid + (optHighRes ? '=w1200' : '=w400');
   }
   var fallbackAttr = ' data-drive-id="' + esc(fid) + '" data-hires="' + (optHighRes ? '1' : '0') + '" onerror="handlePortraitImgFallback(this)"';
-  return '<img src="' + esc(displaySrc) + '" alt="' + esc(altName || 'Ảnh thẻ') + '" loading="lazy" class="' + (extraCls || 'w-full h-full object-cover') + '"' + fallbackAttr + '>';
+  return '<img src="' + esc(displaySrc) + '" alt="' + esc(altName || 'Ảnh thẻ') + '" loading="lazy" decoding="async" class="' + (extraCls || 'w-full h-full object-cover') + '"' + fallbackAttr + '>';
 }
 
 function openCamperPortraitModal(keyOrMssv) {
@@ -13678,6 +13678,12 @@ window.exportReportsSummaryExcel = exportReportsSummaryExcel;
 var PORTRAIT_REVIEW_SELECTED_KEYS = {};
 var PORTRAIT_REVIEW_BUSY = false;
 var PORTRAIT_REVIEW_FILTER_INITIALIZED = false;
+var PORTRAIT_REVIEW_SYNC_QUEUE = [];
+var PORTRAIT_REVIEW_SYNC_INFLIGHT = false;
+var PORTRAIT_REVIEW_LOCAL_SEQ = 0;
+var PORTRAIT_REVIEW_KEY_SEQ_MAP = {};
+var PORTRAIT_REVIEW_SYNC_BADGE_TIMER = 0;
+var PORTRAIT_REVIEW_FAST_TOAST_TIMER = 0;
 
 var PORTRAIT_REJECT_REASON_PRESETS = [
   'Ảnh bị mờ / vỡ nét, dung lượng thấp (< 300KB), vui lòng tải file ảnh gốc từ 300KB đến 15MB',
@@ -13932,6 +13938,231 @@ function renderPortraitReviewModule() {
     }
   }
 
+  refreshPortraitReviewKpiAndToolbarCounts_();
+
+  var filtered = getFilteredPortraitReviewCampers_();
+  var pageLimit = APP.expandFullTable.portraitreview ? filtered.length : 48;
+  var visibleList = filtered.slice(0, pageLimit);
+
+  var grid = document.getElementById('portraitReviewCardsGrid');
+  var moreWrap = document.getElementById('portraitReviewLoadMoreWrap');
+  if (!grid) return;
+
+  if (!visibleList.length) {
+    grid.innerHTML = buildPortraitReviewEmptyStateHtml_();
+    if (moreWrap) moreWrap.classList.add('hidden');
+    return;
+  }
+
+  grid.innerHTML = visibleList.map(function (r) {
+    return buildSinglePortraitReviewCardHtml_(r, campMap);
+  }).join('');
+
+  updatePortraitReviewLoadMoreUi_(filtered.length, visibleList.length);
+  updatePortraitReviewSelectionUiOnly_();
+}
+window.renderPortraitReviewModule = renderPortraitReviewModule;
+
+function buildPortraitReviewEmptyStateHtml_() {
+  return '<div class="col-span-full py-10 px-4 text-center rounded-2xl bg-stone-50 border border-dashed border-stone-300 space-y-2">' +
+    '<div class="text-sm font-extrabold text-slate-700">Không có hồ sơ ảnh thẻ nào trong bộ lọc hiện tại</div>' +
+    '<div class="text-xs text-stone-500">Bạn có thể đổi bộ lọc trạng thái sang <b>"Tất cả đã tải ảnh lên"</b> hoặc <b>"Toàn bộ Trại sinh phạm vi duyệt"</b> để kiểm tra.</div>' +
+  '</div>';
+}
+
+function updatePortraitReviewLoadMoreUi_(totalFilteredCount, currentVisibleCount) {
+  var moreWrap = document.getElementById('portraitReviewLoadMoreWrap');
+  if (!moreWrap) return;
+  if (totalFilteredCount > currentVisibleCount) {
+    moreWrap.classList.remove('hidden');
+    moreWrap.innerHTML =
+      '<button type="button" onclick="APP.expandFullTable.portraitreview=true; renderPortraitReviewModule();" class="px-5 py-2.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-red-800 border border-amber-300 font-extrabold text-xs shadow-2xs">' +
+        '👇 Hiển thị đầy đủ tất cả ' + totalFilteredCount + ' hồ sơ ảnh thẻ (đang mở ' + currentVisibleCount + ' thẻ đầu để tải siêu nhanh)' +
+      '</button>';
+  } else {
+    moreWrap.classList.add('hidden');
+    moreWrap.innerHTML = '';
+  }
+}
+
+function buildPortraitReviewCardParts_(r, campMapInput) {
+  var campMap = campMapInput || {};
+  if (!campMapInput && DB && Array.isArray(DB.camps)) {
+    DB.camps.forEach(function (c) { campMap[c.MaTrai] = c; });
+  }
+  var sr = getShirtRegRecordForCamper(r, DB);
+  var cObj = campMap[r.MaTrai] || {};
+  var pInfo = getOriginalPortraitDriveUrls_(sr || r, DB);
+  var pUrl = pInfo.rawUrl;
+  var apInfo = getPortraitApprovalInfo_(sr || r, DB);
+  var szInfo = getCamperPortraitSizeInfo_(sr || r, DB);
+  var szVal = (sr && sr.SizeAo) || r.SizeAo || '';
+  var rowKey = r.MSSV || r.Email;
+  var isChecked = !!PORTRAIT_REVIEW_SELECTED_KEYS[rowKey];
+  var camperNoteText = String((sr && sr.GhiChu) || '').trim();
+
+  var cardStateCls = (!pUrl
+    ? ''
+    : (apInfo.status === 'Đã duyệt'
+      ? 'is-approved'
+      : (apInfo.status === 'Yêu cầu tải lại' ? 'is-rejected' : 'is-pending'))) +
+    (isChecked ? ' is-selected' : '');
+
+  var statusPill = !pUrl
+    ? '<span class="px-2 py-0.5 rounded-full bg-stone-200 text-stone-700 text-[10.5px] font-extrabold">Chưa nộp ảnh</span>'
+    : (apInfo.status === 'Đã duyệt'
+      ? '<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300 text-[10.5px] font-extrabold">✓ Đã duyệt</span>'
+      : (apInfo.status === 'Yêu cầu tải lại'
+        ? '<span class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 border border-rose-300 text-[10.5px] font-extrabold">✕ Yêu cầu tải lại</span>'
+        : '<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-950 border border-amber-300 text-[10.5px] font-extrabold">⏳ Chờ duyệt</span>'));
+
+  var headerHtml =
+    '<label class="inline-flex items-center gap-1.5 cursor-pointer select-none">' +
+      (pUrl
+        ? ('<input type="checkbox" data-pr-chk-key="' + esc(rowKey) + '" ' + (isChecked ? 'checked ' : '') + 'onchange="toggleSelectPortraitCard(\'' + esc(rowKey) + '\', this.checked)" class="w-4 h-4 accent-red-700 rounded">')
+        : '') +
+      '<span class="px-2 py-0.5 rounded text-white font-extrabold text-[10.5px]" style="background:' + esc(cObj.MaMauAo || '#b91c1c') + '">' + esc(r.MaTrai) + '</span>' +
+      (szVal ? ('<span class="px-1.5 py-0.5 rounded bg-stone-100 text-slate-800 font-black text-[10.5px]">Size ' + esc(szVal) + '</span>') : '') +
+    '</label>' +
+    statusPill;
+
+  var reviewMetaHtml = '';
+  if (pUrl) {
+    var metaBoxTone = apInfo.status === 'Yêu cầu tải lại'
+      ? 'bg-rose-50 border border-rose-200 text-rose-900'
+      : (apInfo.status === 'Đã duyệt'
+        ? 'bg-emerald-50/80 border border-emerald-200 text-emerald-900'
+        : (szInfo.isUnderMin
+          ? 'bg-amber-50 border border-amber-300 text-amber-950'
+          : 'bg-stone-50 border border-stone-200 text-slate-700'));
+    var sizeNoteLine = szInfo.kb > 0
+      ? ('<div><b>Ghi chú:</b> Dung lượng ảnh <b class="' + (szInfo.isUnderMin ? 'text-rose-700' : 'text-sky-800') + '">' + esc(szInfo.label) + '</b>' +
+         (szInfo.isUnderMin ? ' <span class="text-rose-700 font-bold">(&lt; 300KB)</span>' : '') +
+         (camperNoteText ? (' • ' + esc(camperNoteText)) : '') + '</div>')
+      : (camperNoteText ? ('<div><b>Ghi chú:</b> ' + esc(camperNoteText) + '</div>') : '<div class="text-stone-500"><b>Ghi chú:</b> Đang đồng bộ dung lượng ảnh...</div>');
+
+    reviewMetaHtml =
+      '<div class="mt-1.5 p-2 rounded-xl text-[11px] space-y-0.5 ' + metaBoxTone + '">' +
+        sizeNoteLine +
+        (apInfo.note ? ('<div class="font-bold">' + (apInfo.status === 'Yêu cầu tải lại' ? 'Lý do từ chối: ' : 'Nhận xét duyệt: ') + esc(apInfo.note) + '</div>') : '') +
+        (apInfo.reviewer ? ('<div class="text-[10.5px] opacity-85">Duyệt bởi: <b>' + esc(apInfo.reviewer) + '</b>' + (apInfo.time ? (' • ' + esc(apInfo.time)) : '') + '</div>') : '') +
+        (apInfo.mailStatus ? ('<div class="text-[10.5px] font-extrabold text-indigo-700 pt-0.5">📧 ' + esc(apInfo.mailStatus) + (apInfo.mailTime ? (' (' + esc(apInfo.mailTime) + ')') : '') + '</div>') : '') +
+      '</div>';
+  }
+
+  var zoomSvg = '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>';
+
+  var actionFooterHtml = '';
+  if (!pUrl) {
+    actionFooterHtml =
+      '<div class="pt-2 mt-auto border-t border-stone-100 flex items-center justify-between gap-1.5">' +
+        '<span class="text-[11px] text-amber-800 font-semibold">Trại sinh chưa tải ảnh thẻ</span>' +
+        (canSendShirtSizeMail()
+          ? ('<button type="button" onclick="sendSingleCamperShirtMail(\'' + esc(rowKey) + '\', \'remind\')" class="px-2.5 py-1.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-950 text-[11px] font-extrabold">⏰ Nhắc mail</button>')
+          : '') +
+      '</div>';
+  } else {
+    var showSendResultMailBtn = (apInfo.status === 'Đã duyệt' || apInfo.status === 'Yêu cầu tải lại');
+    actionFooterHtml =
+      '<div class="pt-2.5 mt-auto border-t border-stone-200/80 flex items-center gap-1.5 flex-wrap">' +
+        (apInfo.status !== 'Đã duyệt'
+          ? ('<button type="button" onclick="approveSingleCamperPortrait(\'' + esc(rowKey) + '\', false)" class="flex-1 py-2 px-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] text-white text-xs font-extrabold inline-flex items-center justify-center gap-1 shadow-2xs transition">' +
+               '<span>✓ Duyệt đạt</span>' +
+             '</button>')
+          : ('<button type="button" onclick="resetSingleCamperPortraitPending(\'' + esc(rowKey) + '\', false)" class="flex-1 py-2 px-2 rounded-xl bg-stone-200 hover:bg-stone-300 text-slate-800 text-[11px] font-bold inline-flex items-center justify-center gap-1 transition">' +
+               '<span>↺ Chờ duyệt</span>' +
+             '</button>')) +
+        '<button type="button" onclick="openRejectPortraitModal(\'' + esc(rowKey) + '\')" class="py-2 px-2.5 rounded-xl ' + (apInfo.status === 'Yêu cầu tải lại' ? 'bg-rose-700 text-white' : 'bg-rose-50 hover:bg-rose-100 text-rose-800 border border-rose-200') + ' text-xs font-extrabold inline-flex items-center justify-center gap-1 transition" title="Từ chối ảnh &amp; đề nghị Trại sinh cập nhật lại">' +
+          '<span>✕ Từ chối</span>' +
+        '</button>' +
+        (showSendResultMailBtn
+          ? ('<button type="button" onclick="sendSinglePortraitReviewMail(\'' + esc(rowKey) + '\', false)" class="py-2 px-2.5 rounded-xl ' + (apInfo.mailStatus ? 'bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200' : 'bg-indigo-600 hover:bg-indigo-700 text-white') + ' text-xs font-extrabold inline-flex items-center justify-center gap-1 transition" title="' + esc(apInfo.mailStatus ? (apInfo.mailStatus + ' — Bấm để gửi lại') : 'Gửi email thông báo kết quả duyệt/từ chối ảnh thẻ cho Trại sinh này') + '">' +
+               '<span>📧</span>' +
+             '</button>')
+          : '') +
+        '<button type="button" onclick="openCamperPortraitModal(\'' + esc(rowKey) + '\')" class="py-2 px-2 rounded-xl bg-stone-100 hover:bg-stone-200 text-slate-700 text-xs font-bold" title="Phóng to ảnh độ phân giải cao &amp; tải file gốc">' +
+          zoomSvg +
+        '</button>' +
+      '</div>';
+  }
+
+  var bodyHtml =
+    '<div class="font-extrabold text-slate-900 text-sm leading-snug truncate" title="' + esc(r.HoTen) + '">' + esc(r.HoTen || '—') + '</div>' +
+    '<div class="text-[11.5px] font-bold text-red-800 mt-0.5">' + esc(r.MSSV || '—') + ' <span class="text-stone-400 font-normal">•</span> <span class="text-stone-600 font-semibold">' + esc(r.GioiTinh || '') + (r.PhongO ? (' • Phòng ' + esc(r.PhongO)) : '') + '</span></div>' +
+    '<div class="text-[10.5px] text-stone-500 mt-0.5">' +
+      (pUrl
+        ? ('Tải lên: <b>' + esc((sr && sr.ThoiGianTaiAnh) || r.ThoiGianTaiAnh || 'Đã lưu Drive') + '</b>')
+        : ('SĐT: ' + esc(r.SDT || '—'))) +
+    '</div>' +
+    reviewMetaHtml +
+    '<div class="mt-2.5"></div>' +
+    actionFooterHtml;
+
+  return {
+    rowKey: rowKey,
+    pUrl: pUrl,
+    pInfo: pInfo,
+    cardStateCls: cardStateCls,
+    headerHtml: headerHtml,
+    bodyHtml: bodyHtml
+  };
+}
+
+function buildSinglePortraitReviewCardHtml_(r, campMapInput) {
+  var parts = buildPortraitReviewCardParts_(r, campMapInput);
+  var camOffSvg = '<svg xmlns="http://www.w3.org/2000/svg" width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="mb-1.5 opacity-60"><line x1="1" y1="1" x2="23" y2="23"/><path d="M21 21H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h3m3-3h6l2 3h4a2 2 0 0 1 2 2v9.34m-7.72-2.06a4 4 0 1 1-5.56-5.56"/></svg>';
+  return '<article data-pr-card-key="' + esc(parts.rowKey) + '" class="portrait-review-card ' + parts.cardStateCls + '">' +
+    '<div data-pr-card-hdr="1" class="px-3 py-2 border-b border-stone-100 flex items-center justify-between gap-1.5 bg-white/90">' +
+      parts.headerHtml +
+    '</div>' +
+    // V7.2: Dùng thumbnail =w400 sắc nét nhẹ hơn 15 lần để lưới 48–200 ảnh cuộn mượt tức thì; bấm vào ảnh sẽ mở =w1200 + link gốc
+    '<div class="portrait-frame-3x4 cursor-pointer" onclick="openCamperPortraitModal(\'' + esc(parts.rowKey) + '\')">' +
+      (parts.pUrl
+        ? resolveDisplayPortraitImgHtml_(parts.pInfo.viewUrl || parts.pUrl, r.HoTen, 'w-full h-full object-cover', false)
+        : ('<div class="flex flex-col items-center justify-center text-stone-400 p-4 text-center">' + camOffSvg + '<span class="text-xs font-bold">Chưa tải ảnh chân dung</span></div>')) +
+    '</div>' +
+    '<div data-pr-card-body="1" class="p-3 flex-1 flex flex-col text-xs">' +
+      parts.bodyHtml +
+    '</div>' +
+  '</article>';
+}
+
+function refreshPortraitReviewKpiAndToolbarCounts_() {
+  if (!canAccessPortraitApprovalModule() || !DB || !Array.isArray(DB.regs)) return;
+  updatePortraitReviewNavBadge_();
+
+  var approvableCodes = getApprovableCampsForPortrait();
+  var allowedSet = {};
+  approvableCodes.forEach(function (mc) { allowedSet[mc] = true; });
+
+  var selCamp = document.getElementById('fltPrCamp');
+  var activeCampFilter = selCamp ? selCamp.value : 'ALL';
+  var kpiBaseRegs = (DB.regs || []).filter(function (r) {
+    if (!allowedSet[r.MaTrai]) return false;
+    if (activeCampFilter && activeCampFilter !== 'ALL' && activeCampFilter !== '__NONE__' && r.MaTrai !== activeCampFilter) return false;
+    return true;
+  });
+
+  var totalCampers = kpiBaseRegs.length;
+  var hasPhotoCnt = 0;
+  var pendingCnt = 0;
+  var approvedCnt = 0;
+  var rejectedCnt = 0;
+  var scopeUnder300Cnt = 0;
+
+  kpiBaseRegs.forEach(function (r) {
+    var inf = getPortraitApprovalInfo_(r, DB);
+    if (inf.hasPhoto) {
+      hasPhotoCnt++;
+      if (inf.status === 'Đã duyệt') approvedCnt++;
+      else if (inf.status === 'Yêu cầu tải lại') rejectedCnt++;
+      else pendingCnt++;
+      var szInf = getCamperPortraitSizeInfo_(r, DB);
+      if (szInf.isUnderMin && inf.status !== 'Yêu cầu tải lại') scopeUnder300Cnt++;
+    }
+  });
+  var missingPhotoCnt = Math.max(0, totalCampers - hasPhotoCnt);
+
   var setKpi = function (id, val) {
     var el = document.getElementById(id);
     if (el) el.innerText = String(val);
@@ -13945,236 +14176,381 @@ function renderPortraitReviewModule() {
   if (missLbl) missLbl.innerText = 'Chưa nộp ảnh: ' + missingPhotoCnt + ' TS';
 
   var filtered = getFilteredPortraitReviewCampers_();
-  var pageLimit = APP.expandFullTable.portraitreview ? filtered.length : 48;
-  var visibleList = filtered.slice(0, pageLimit);
+  var filteredPendingCount = 0;
+  var filteredRejectableCount = 0;
+  var filteredUnder300Count = 0;
+  filtered.forEach(function (r) {
+    var inf = getPortraitApprovalInfo_(r, DB);
+    if (!inf.hasPhoto) return;
+    if (inf.status === 'Chờ duyệt') filteredPendingCount++;
+    if (inf.status !== 'Yêu cầu tải lại') filteredRejectableCount++;
+    var szInf = getCamperPortraitSizeInfo_(r, DB);
+    if (szInf.isUnderMin) filteredUnder300Count++;
+  });
 
-  // Prune selections to existing photos
+  var btnAllPend = document.getElementById('btnPrApproveAllPending');
+  if (btnAllPend) {
+    btnAllPend.disabled = filteredPendingCount === 0;
+    btnAllPend.classList.toggle('opacity-45', filteredPendingCount === 0);
+    btnAllPend.classList.toggle('cursor-not-allowed', filteredPendingCount === 0);
+    btnAllPend.innerHTML = '<span>✨ Duyệt tất cả Chờ duyệt (' + filteredPendingCount + ')</span>';
+  }
+
+  var btnRejFlt = document.getElementById('btnPrRejectFilteredQuick');
+  if (btnRejFlt) {
+    var fltPhotoCnt = filtered.filter(function (r) { return getPortraitApprovalInfo_(r, DB).hasPhoto; }).length;
+    btnRejFlt.disabled = fltPhotoCnt === 0;
+    btnRejFlt.classList.toggle('opacity-45', fltPhotoCnt === 0);
+    btnRejFlt.classList.toggle('cursor-not-allowed', fltPhotoCnt === 0);
+    btnRejFlt.innerHTML = '<span>✕ Từ chối loạt lọc (' + fltPhotoCnt + ')</span>';
+  }
+
+  var lblUnder300 = document.getElementById('lblBtnPrSelectUnder300');
+  var btnUnder300 = document.getElementById('btnPrSelectUnder300KB');
+  var underCountDisplay = filteredUnder300Count > 0 ? filteredUnder300Count : scopeUnder300Cnt;
+  if (lblUnder300) {
+    lblUnder300.innerHTML = 'Chọn &lt; 300KB' + (underCountDisplay > 0 ? (' (' + underCountDisplay + ')') : '');
+  }
+  if (btnUnder300) {
+    btnUnder300.classList.toggle('opacity-55', underCountDisplay === 0);
+  }
+}
+
+function updatePortraitReviewSelectionUiOnly_() {
   var selectedKeys = Object.keys(PORTRAIT_REVIEW_SELECTED_KEYS).filter(function (k) {
     return !!PORTRAIT_REVIEW_SELECTED_KEYS[k];
   });
-  var btnBatch = document.getElementById('btnPrBatchApproveSelected');
-  var lblBatch = document.getElementById('lblBtnPrBatchApproveSelected');
-  if (lblBatch) lblBatch.innerText = 'Duyệt đã chọn (' + selectedKeys.length + ')';
-  if (btnBatch) btnBatch.disabled = PORTRAIT_REVIEW_BUSY || selectedKeys.length === 0;
+  var selCount = selectedKeys.length;
 
-  var filteredPendingCount = filtered.filter(function (r) {
-    var inf = getPortraitApprovalInfo_(r, DB);
-    return inf.hasPhoto && inf.status === 'Chờ duyệt';
-  }).length;
-  var btnAllPend = document.getElementById('btnPrApproveAllPending');
-  if (btnAllPend) {
-    btnAllPend.disabled = PORTRAIT_REVIEW_BUSY || filteredPendingCount === 0;
-    btnAllPend.classList.toggle('opacity-45', filteredPendingCount === 0);
-    btnAllPend.classList.toggle('cursor-not-allowed', filteredPendingCount === 0);
-    btnAllPend.innerHTML = '<i data-lucide="sparkles" class="w-3.5 h-3.5"></i> Duyệt tất cả Chờ duyệt (' + filteredPendingCount + ')';
-  }
+  var btnBatchApprove = document.getElementById('btnPrBatchApproveSelected');
+  var lblBatchApprove = document.getElementById('lblBtnPrBatchApproveSelected');
+  if (lblBatchApprove) lblBatchApprove.innerText = 'Duyệt đã chọn (' + selCount + ')';
+  if (btnBatchApprove) btnBatchApprove.disabled = selCount === 0;
 
-  var selectableVisibleKeys = visibleList
-    .filter(function (r) { return getPortraitApprovalInfo_(r, DB).hasPhoto; })
-    .map(function (r) { return r.MSSV || r.Email; });
-  var chkAll = document.getElementById('chkPrSelectAllVisible');
-  if (chkAll) {
-    chkAll.checked = selectableVisibleKeys.length > 0 && selectableVisibleKeys.every(function (k) {
-      return !!PORTRAIT_REVIEW_SELECTED_KEYS[k];
-    });
-  }
-
-  var sumLine = document.getElementById('portraitReviewSummaryLine');
-  if (sumLine) {
-    sumLine.innerHTML =
-      '<span>Đang hiển thị <b>' + visibleList.length + '</b> / <b>' + filtered.length + '</b> hồ sơ khớp bộ lọc. Bấm vào ảnh để phóng to hoặc tải file ảnh gốc không nén.</span>' +
-      (selectedKeys.length ? ('<button type="button" onclick="clearPortraitReviewSelection()" class="text-red-700 font-extrabold hover:underline">✕ Bỏ chọn (' + selectedKeys.length + ')</button>') : '');
-  }
+  var btnBatchReject = document.getElementById('btnPrBatchRejectSelected');
+  var lblBatchReject = document.getElementById('lblBtnPrBatchRejectSelected');
+  if (lblBatchReject) lblBatchReject.innerText = 'Từ chối đã chọn (' + selCount + ')';
+  if (btnBatchReject) btnBatchReject.disabled = selCount === 0;
 
   var grid = document.getElementById('portraitReviewCardsGrid');
-  var moreWrap = document.getElementById('portraitReviewLoadMoreWrap');
-  if (!grid) return;
+  var visibleCardEls = grid ? grid.querySelectorAll('article[data-pr-card-key]') : [];
+  var visibleSelectableCount = 0;
+  var visibleCheckedCount = 0;
 
-  if (!visibleList.length) {
-    grid.innerHTML =
-      '<div class="col-span-full py-10 px-4 text-center rounded-2xl bg-stone-50 border border-dashed border-stone-300 space-y-2">' +
-        '<div class="text-sm font-extrabold text-slate-700">Không có hồ sơ ảnh thẻ nào trong bộ lọc hiện tại</div>' +
-        '<div class="text-xs text-stone-500">Bạn có thể đổi bộ lọc trạng thái sang <b>"Tất cả đã tải ảnh lên"</b> hoặc <b>"Toàn bộ Trại sinh phạm vi duyệt"</b> để kiểm tra.</div>' +
-      '</div>';
-    if (moreWrap) moreWrap.classList.add('hidden');
-    refreshIcons();
-    return;
+  Array.prototype.forEach.call(visibleCardEls, function (cardEl) {
+    var k = cardEl.getAttribute('data-pr-card-key') || '';
+    var isSel = !!PORTRAIT_REVIEW_SELECTED_KEYS[k];
+    cardEl.classList.toggle('is-selected', isSel);
+    var chk = cardEl.querySelector('input[data-pr-chk-key]');
+    if (chk) {
+      visibleSelectableCount++;
+      if (chk.checked !== isSel) chk.checked = isSel;
+      if (isSel) visibleCheckedCount++;
+    }
+  });
+
+  var chkAll = document.getElementById('chkPrSelectAllVisible');
+  if (chkAll) {
+    chkAll.checked = visibleSelectableCount > 0 && visibleCheckedCount === visibleSelectableCount;
   }
 
-  grid.innerHTML = visibleList.map(function (r) {
-    var sr = getShirtRegRecordForCamper(r, DB);
-    var cObj = campMap[r.MaTrai] || {};
-    var pInfo = getOriginalPortraitDriveUrls_(sr || r, DB);
-    var pUrl = pInfo.rawUrl;
-    var apInfo = getPortraitApprovalInfo_(sr || r, DB);
-    var szInfo = getCamperPortraitSizeInfo_(sr || r, DB);
-    var szVal = (sr && sr.SizeAo) || r.SizeAo || '';
-    var rowKey = r.MSSV || r.Email;
-    var isChecked = !!PORTRAIT_REVIEW_SELECTED_KEYS[rowKey];
-
-    var camperNoteText = String((sr && sr.GhiChu) || '').trim();
-
-    var cardStateCls = !pUrl
-      ? ''
-      : (apInfo.status === 'Đã duyệt'
-        ? 'is-approved'
-        : (apInfo.status === 'Yêu cầu tải lại' ? 'is-rejected' : 'is-pending'));
-
-    var statusPill = !pUrl
-      ? '<span class="px-2 py-0.5 rounded-full bg-stone-200 text-stone-700 text-[10.5px] font-extrabold">Chưa nộp ảnh</span>'
-      : (apInfo.status === 'Đã duyệt'
-        ? '<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300 text-[10.5px] font-extrabold">✓ Đã duyệt</span>'
-        : (apInfo.status === 'Yêu cầu tải lại'
-          ? '<span class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 border border-rose-300 text-[10.5px] font-extrabold">✕ Yêu cầu tải lại</span>'
-          : '<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-950 border border-amber-300 text-[10.5px] font-extrabold">⏳ Chờ duyệt</span>'));
-
-    var reviewMetaHtml = '';
-    if (pUrl) {
-      var metaBoxTone = apInfo.status === 'Yêu cầu tải lại'
-        ? 'bg-rose-50 border border-rose-200 text-rose-900'
-        : (apInfo.status === 'Đã duyệt'
-          ? 'bg-emerald-50/80 border border-emerald-200 text-emerald-900'
-          : (szInfo.isUnderMin
-            ? 'bg-amber-50 border border-amber-300 text-amber-950'
-            : 'bg-stone-50 border border-stone-200 text-slate-700'));
-      var sizeNoteLine = szInfo.kb > 0
-        ? ('<div><b>Ghi chú:</b> Dung lượng ảnh <b class="' + (szInfo.isUnderMin ? 'text-rose-700' : 'text-sky-800') + '">' + esc(szInfo.label) + '</b>' +
-           (szInfo.isUnderMin ? ' <span class="text-rose-700 font-bold">(&lt; 300KB)</span>' : '') +
-           (camperNoteText ? (' • ' + esc(camperNoteText)) : '') + '</div>')
-        : (camperNoteText ? ('<div><b>Ghi chú:</b> ' + esc(camperNoteText) + '</div>') : '<div class="text-stone-500"><b>Ghi chú:</b> Đang đồng bộ dung lượng ảnh...</div>');
-
-      reviewMetaHtml =
-        '<div class="mt-1.5 p-2 rounded-xl text-[11px] space-y-0.5 ' + metaBoxTone + '">' +
-          sizeNoteLine +
-          (apInfo.note ? ('<div class="font-bold">' + (apInfo.status === 'Yêu cầu tải lại' ? 'Lý do từ chối: ' : 'Nhận xét duyệt: ') + esc(apInfo.note) + '</div>') : '') +
-          (apInfo.reviewer ? ('<div class="text-[10.5px] opacity-85">Duyệt bởi: <b>' + esc(apInfo.reviewer) + '</b>' + (apInfo.time ? (' • ' + esc(apInfo.time)) : '') + '</div>') : '') +
-          (apInfo.mailStatus ? ('<div class="text-[10.5px] font-extrabold text-indigo-700 pt-0.5">📧 ' + esc(apInfo.mailStatus) + (apInfo.mailTime ? (' (' + esc(apInfo.mailTime) + ')') : '') + '</div>') : '') +
-        '</div>';
+  var filtered = getFilteredPortraitReviewCampers_();
+  var totalFilteredWithPhoto = filtered.filter(function (r) { return getPortraitApprovalInfo_(r, DB).hasPhoto; }).length;
+  var sumLine = document.getElementById('portraitReviewSummaryLine');
+  if (sumLine) {
+    var shownCount = visibleCardEls.length;
+    var actionLinks = [];
+    if (totalFilteredWithPhoto > 0 && selCount < totalFilteredWithPhoto) {
+      actionLinks.push('<button type="button" onclick="selectAllFilteredPortraits()" class="text-sky-700 font-extrabold hover:underline">☑ Chọn cả ' + totalFilteredWithPhoto + ' ảnh đang lọc</button>');
     }
-
-    var actionFooterHtml = '';
-    if (!pUrl) {
-      actionFooterHtml =
-        '<div class="pt-2 mt-auto border-t border-stone-100 flex items-center justify-between gap-1.5">' +
-          '<span class="text-[11px] text-amber-800 font-semibold">Trại sinh chưa tải ảnh thẻ</span>' +
-          (canSendShirtSizeMail()
-            ? ('<button type="button" onclick="sendSingleCamperShirtMail(\'' + esc(rowKey) + '\', \'remind\')" class="px-2.5 py-1.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-950 text-[11px] font-extrabold">⏰ Nhắc mail</button>')
-            : '') +
-        '</div>';
-    } else {
-      var showSendResultMailBtn = (apInfo.status === 'Đã duyệt' || apInfo.status === 'Yêu cầu tải lại');
-      actionFooterHtml =
-        '<div class="pt-2.5 mt-auto border-t border-stone-200/80 flex items-center gap-1.5 flex-wrap">' +
-          (apInfo.status !== 'Đã duyệt'
-            ? ('<button type="button" ' + (PORTRAIT_REVIEW_BUSY ? 'disabled ' : '') + 'onclick="approveSingleCamperPortrait(\'' + esc(rowKey) + '\', false)" class="flex-1 py-2 px-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold inline-flex items-center justify-center gap-1 shadow-2xs disabled:opacity-50">' +
-                 '<span>✓ Duyệt đạt</span>' +
-               '</button>')
-            : ('<button type="button" ' + (PORTRAIT_REVIEW_BUSY ? 'disabled ' : '') + 'onclick="resetSingleCamperPortraitPending(\'' + esc(rowKey) + '\', false)" class="flex-1 py-2 px-2 rounded-xl bg-stone-200 hover:bg-stone-300 text-slate-800 text-[11px] font-bold inline-flex items-center justify-center gap-1 disabled:opacity-50">' +
-                 '<span>↺ Chờ duyệt</span>' +
-               '</button>')) +
-          '<button type="button" ' + (PORTRAIT_REVIEW_BUSY ? 'disabled ' : '') + 'onclick="openRejectPortraitModal(\'' + esc(rowKey) + '\')" class="py-2 px-2.5 rounded-xl ' + (apInfo.status === 'Yêu cầu tải lại' ? 'bg-rose-700 text-white' : 'bg-rose-50 hover:bg-rose-100 text-rose-800 border border-rose-200') + ' text-xs font-extrabold inline-flex items-center justify-center gap-1 disabled:opacity-50" title="Từ chối ảnh &amp; đề nghị Trại sinh cập nhật lại">' +
-            '<span>✕ Từ chối</span>' +
-          '</button>' +
-          (showSendResultMailBtn
-            ? ('<button type="button" ' + (PORTRAIT_REVIEW_BUSY ? 'disabled ' : '') + 'onclick="sendSinglePortraitReviewMail(\'' + esc(rowKey) + '\', false)" class="py-2 px-2.5 rounded-xl ' + (apInfo.mailStatus ? 'bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200' : 'bg-indigo-600 hover:bg-indigo-700 text-white') + ' text-xs font-extrabold inline-flex items-center justify-center gap-1 disabled:opacity-50" title="' + esc(apInfo.mailStatus ? (apInfo.mailStatus + ' — Bấm để gửi lại') : 'Gửi email thông báo kết quả duyệt/từ chối ảnh thẻ cho Trại sinh này') + '">' +
-                 '<span>📧</span>' +
-               '</button>')
-            : '') +
-          '<button type="button" onclick="openCamperPortraitModal(\'' + esc(rowKey) + '\')" class="py-2 px-2 rounded-xl bg-stone-100 hover:bg-stone-200 text-slate-700 text-xs font-bold" title="Phóng to &amp; xem dung lượng file gốc">' +
-            '<i data-lucide="maximize-2" class="w-3.5 h-3.5"></i>' +
-          '</button>' +
-        '</div>';
+    if (selCount > 0) {
+      actionLinks.push('<button type="button" onclick="openBatchRejectPortraitsModal(\'selected\')" class="text-rose-700 font-extrabold hover:underline">✕ Từ chối ' + selCount + ' ảnh đã chọn</button>');
+      actionLinks.push('<button type="button" onclick="clearPortraitReviewSelection()" class="text-stone-600 font-bold hover:underline">Bỏ chọn (' + selCount + ')</button>');
     }
-
-    return '<article class="portrait-review-card ' + cardStateCls + '">' +
-      '<div class="px-3 py-2 border-b border-stone-100 flex items-center justify-between gap-1.5 bg-white/90">' +
-        '<label class="inline-flex items-center gap-1.5 cursor-pointer select-none">' +
-          (pUrl
-            ? ('<input type="checkbox" ' + (isChecked ? 'checked ' : '') + 'onchange="toggleSelectPortraitCard(\'' + esc(rowKey) + '\', this.checked)" class="w-4 h-4 accent-red-700 rounded">')
-            : '') +
-          '<span class="px-2 py-0.5 rounded text-white font-extrabold text-[10.5px]" style="background:' + esc(cObj.MaMauAo || '#b91c1c') + '">' + esc(r.MaTrai) + '</span>' +
-          (szVal ? ('<span class="px-1.5 py-0.5 rounded bg-stone-100 text-slate-800 font-black text-[10.5px]">Size ' + esc(szVal) + '</span>') : '') +
-        '</label>' +
-        statusPill +
-      '</div>' +
-      '<div class="portrait-frame-3x4 cursor-pointer" onclick="openCamperPortraitModal(\'' + esc(rowKey) + '\')">' +
-        (pUrl
-          ? resolveDisplayPortraitImgHtml_(pInfo.viewUrl || pUrl, r.HoTen, 'w-full h-full object-cover', true)
-          : '<div class="flex flex-col items-center justify-center text-stone-400 p-4 text-center"><i data-lucide="camera-off" class="w-9 h-9 mb-1.5 opacity-60"></i><span class="text-xs font-bold">Chưa tải ảnh chân dung</span></div>') +
-      '</div>' +
-      '<div class="p-3 flex-1 flex flex-col text-xs">' +
-        '<div class="font-extrabold text-slate-900 text-sm leading-snug truncate" title="' + esc(r.HoTen) + '">' + esc(r.HoTen || '—') + '</div>' +
-        '<div class="text-[11.5px] font-bold text-red-800 mt-0.5">' + esc(r.MSSV || '—') + ' <span class="text-stone-400 font-normal">•</span> <span class="text-stone-600 font-semibold">' + esc(r.GioiTinh || '') + (r.PhongO ? (' • Phòng ' + esc(r.PhongO)) : '') + '</span></div>' +
-        '<div class="text-[10.5px] text-stone-500 mt-0.5">' +
-          (pUrl
-            ? ('Tải lên: <b>' + esc((sr && sr.ThoiGianTaiAnh) || r.ThoiGianTaiAnh || 'Đã lưu Drive') + '</b>')
-            : ('SĐT: ' + esc(r.SDT || '—'))) +
-        '</div>' +
-        reviewMetaHtml +
-        '<div class="mt-2.5"></div>' +
-        actionFooterHtml +
-      '</div>' +
-    '</article>';
-  }).join('');
-
-  if (moreWrap) {
-    if (filtered.length > pageLimit) {
-      moreWrap.classList.remove('hidden');
-      moreWrap.innerHTML =
-        '<button type="button" onclick="APP.expandFullTable.portraitreview=true; renderPortraitReviewModule();" class="px-5 py-2.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-red-800 border border-amber-300 font-extrabold text-xs shadow-2xs">' +
-          '👇 Hiển thị đầy đủ tất cả ' + filtered.length + ' hồ sơ ảnh thẻ (đang mở 48 thẻ đầu để tải nhanh)' +
-        '</button>';
-    } else {
-      moreWrap.classList.add('hidden');
-      moreWrap.innerHTML = '';
-    }
+    sumLine.innerHTML =
+      '<span>Đang hiển thị <b>' + shownCount + '</b> / <b>' + filtered.length + '</b> hồ sơ khớp bộ lọc. Duyệt siêu tốc không chờ tải trang — bấm liên tiếp từng thẻ hoặc tích chọn để Duyệt / Từ chối đồng loạt.</span>' +
+      (actionLinks.length ? ('<span class="inline-flex items-center gap-3 flex-wrap">' + actionLinks.join('') + '</span>') : '');
   }
-
-  refreshIcons();
 }
-window.renderPortraitReviewModule = renderPortraitReviewModule;
 
+// V7.2: Tích chọn 1 thẻ / cả trang / toàn bộ bộ lọc / ảnh < 300KB trong < 1ms mà KHÔNG vẽ lại lưới ảnh
 function toggleSelectPortraitCard(key, checked) {
   if (!key) return;
   if (checked) PORTRAIT_REVIEW_SELECTED_KEYS[key] = true;
   else delete PORTRAIT_REVIEW_SELECTED_KEYS[key];
-  renderPortraitReviewModule();
+  updatePortraitReviewSelectionUiOnly_();
 }
 window.toggleSelectPortraitCard = toggleSelectPortraitCard;
 
 function toggleSelectAllVisiblePortraits(checked) {
-  var filtered = getFilteredPortraitReviewCampers_();
-  var pageLimit = APP.expandFullTable.portraitreview ? filtered.length : 48;
-  filtered.slice(0, pageLimit).forEach(function (r) {
-    if (!getPortraitApprovalInfo_(r, DB).hasPhoto) return;
-    var k = r.MSSV || r.Email;
-    if (checked) PORTRAIT_REVIEW_SELECTED_KEYS[k] = true;
-    else delete PORTRAIT_REVIEW_SELECTED_KEYS[k];
-  });
-  renderPortraitReviewModule();
+  var grid = document.getElementById('portraitReviewCardsGrid');
+  if (grid) {
+    var chks = grid.querySelectorAll('input[data-pr-chk-key]');
+    Array.prototype.forEach.call(chks, function (chk) {
+      var k = chk.getAttribute('data-pr-chk-key');
+      if (!k) return;
+      if (checked) PORTRAIT_REVIEW_SELECTED_KEYS[k] = true;
+      else delete PORTRAIT_REVIEW_SELECTED_KEYS[k];
+    });
+  }
+  updatePortraitReviewSelectionUiOnly_();
 }
 window.toggleSelectAllVisiblePortraits = toggleSelectAllVisiblePortraits;
 
+function selectAllFilteredPortraits() {
+  var filtered = getFilteredPortraitReviewCampers_();
+  var count = 0;
+  filtered.forEach(function (r) {
+    if (!getPortraitApprovalInfo_(r, DB).hasPhoto) return;
+    if (!canUserApproveCamperPortrait(r.MaTrai)) return;
+    var k = r.MSSV || r.Email;
+    if (k) {
+      PORTRAIT_REVIEW_SELECTED_KEYS[k] = true;
+      count++;
+    }
+  });
+  updatePortraitReviewSelectionUiOnly_();
+  if (count > 0) {
+    showPortraitReviewFastToast_('☑ Đã chọn ' + count + ' ảnh khớp bộ lọc — bấm "Duyệt đã chọn" hoặc "Từ chối đã chọn"!', 'info');
+  }
+}
+window.selectAllFilteredPortraits = selectAllFilteredPortraits;
+
+function selectAllUnder300KBPortraits() {
+  var filtered = getFilteredPortraitReviewCampers_();
+  var matchedInFilter = filtered.filter(function (r) {
+    var inf = getPortraitApprovalInfo_(r, DB);
+    var szInf = getCamperPortraitSizeInfo_(r, DB);
+    return inf.hasPhoto && szInf.isUnderMin && canUserApproveCamperPortrait(r.MaTrai);
+  });
+
+  if (!matchedInFilter.length) {
+    // Nếu bộ lọc hiện tại không có ảnh < 300KB nhưng trong phạm vi trại có ảnh < 300KB -> chuyển nhanh sang bộ lọc under_300kb & chọn hết!
+    var selSt = document.getElementById('fltPrStatus');
+    if (selSt && selSt.value !== 'under_300kb') {
+      var approvableCodes = getApprovableCampsForPortrait();
+      var allowedSet = {};
+      approvableCodes.forEach(function (mc) { allowedSet[mc] = true; });
+      var selCamp = document.getElementById('fltPrCamp');
+      var campVal = selCamp ? selCamp.value : 'ALL';
+      var anyUnderInScope = (DB.regs || []).filter(function (r) {
+        if (!allowedSet[r.MaTrai]) return false;
+        if (campVal && campVal !== 'ALL' && campVal !== '__NONE__' && r.MaTrai !== campVal) return false;
+        var inf = getPortraitApprovalInfo_(r, DB);
+        var szInf = getCamperPortraitSizeInfo_(r, DB);
+        return inf.hasPhoto && szInf.isUnderMin && inf.status !== 'Yêu cầu tải lại';
+      });
+      if (anyUnderInScope.length > 0) {
+        selSt.value = 'under_300kb';
+        APP.expandFullTable.portraitreview = false;
+        PORTRAIT_REVIEW_SELECTED_KEYS = {};
+        anyUnderInScope.forEach(function (r) {
+          var k = r.MSSV || r.Email;
+          if (k) PORTRAIT_REVIEW_SELECTED_KEYS[k] = true;
+        });
+        renderPortraitReviewModule();
+        showPortraitReviewFastToast_('⚡ Đã lọc & tích chọn ' + anyUnderInScope.length + ' ảnh dung lượng < 300KB — bấm "✕ Từ chối đã chọn" để từ chối đồng loạt!', 'info');
+        return;
+      }
+    }
+    showPortraitReviewFastToast_('✓ Không có ảnh nào dưới 300KB chưa xử lý trong phạm vi đang chọn!', 'info');
+    return;
+  }
+
+  PORTRAIT_REVIEW_SELECTED_KEYS = {};
+  matchedInFilter.forEach(function (r) {
+    var k = r.MSSV || r.Email;
+    if (k) PORTRAIT_REVIEW_SELECTED_KEYS[k] = true;
+  });
+  updatePortraitReviewSelectionUiOnly_();
+  showPortraitReviewFastToast_('⚡ Đã tích chọn ' + matchedInFilter.length + ' ảnh < 300KB — bấm "✕ Từ chối đã chọn (' + matchedInFilter.length + ')" để xử lý ngay!', 'info');
+}
+window.selectAllUnder300KBPortraits = selectAllUnder300KBPortraits;
+
 function clearPortraitReviewSelection() {
   PORTRAIT_REVIEW_SELECTED_KEYS = {};
-  renderPortraitReviewModule();
+  updatePortraitReviewSelectionUiOnly_();
 }
 window.clearPortraitReviewSelection = clearPortraitReviewSelection;
 
-function applyLocalPortraitReviewOptimistic_(targetKeys, decision, noteStr) {
+// V7.2: Vá trực tiếp đúng các thẻ vừa thay đổi trên DOM, bảo toàn 100% các ảnh khác trên màn hình không chớp nháy
+function applyFastPortraitReviewDomPatch_(targetKeys) {
+  refreshPortraitReviewKpiAndToolbarCounts_();
+  if (APP.activeTab === 'shirtreg' && typeof renderShirtRegModule === 'function') {
+    renderShirtRegModule();
+  }
+  var grid = document.getElementById('portraitReviewCardsGrid');
+  if (!grid || APP.activeTab !== 'portraitreview') {
+    updatePortraitReviewSelectionUiOnly_();
+    return;
+  }
+
+  var campMap = {};
+  (DB.camps || []).forEach(function (c) { campMap[c.MaTrai] = c; });
+
+  var filtered = getFilteredPortraitReviewCampers_();
+  var filteredKeyMap = {};
+  filtered.forEach(function (r) {
+    var k = r.MSSV || r.Email;
+    if (k) filteredKeyMap[String(k).toLowerCase()] = r;
+    var nk = normMssvClient(r.MSSV).toLowerCase();
+    if (nk) filteredKeyMap[nk] = r;
+  });
+
+  var targetNormMap = {};
+  (targetKeys || []).forEach(function (k) {
+    var s = String(k || '').trim().toLowerCase();
+    if (s) targetNormMap[s] = true;
+    var nk = normMssvClient(k).toLowerCase();
+    if (nk) targetNormMap[nk] = true;
+  });
+
+  var cardEls = grid.querySelectorAll('article[data-pr-card-key]');
+  var removedAny = false;
+
+  Array.prototype.forEach.call(cardEls, function (cardEl) {
+    var rowKey = cardEl.getAttribute('data-pr-card-key') || '';
+    var rowKeyLow = rowKey.toLowerCase();
+    var nkLow = normMssvClient(rowKey).toLowerCase();
+    if (!(targetNormMap[rowKeyLow] || (nkLow && targetNormMap[nkLow]))) return;
+
+    var stillMatchedReg = filteredKeyMap[rowKeyLow] || (nkLow && filteredKeyMap[nkLow]) || null;
+    if (!stillMatchedReg) {
+      removedAny = true;
+      cardEl.classList.add('is-removing');
+      setTimeout(function () {
+        if (cardEl.parentNode) cardEl.parentNode.removeChild(cardEl);
+        topUpPortraitReviewGridIfNeeded_(campMap);
+        updatePortraitReviewSelectionUiOnly_();
+      }, 130);
+    } else {
+      // Thẻ vẫn nằm trong bộ lọc hiện tại -> chỉ cập nhật header, class & body, GIỮ NGUYÊN thẻ <img> không tải lại!
+      var parts = buildPortraitReviewCardParts_(stillMatchedReg, campMap);
+      cardEl.className = 'portrait-review-card ' + parts.cardStateCls;
+      var hdrEl = cardEl.querySelector('[data-pr-card-hdr]');
+      var bodyEl = cardEl.querySelector('[data-pr-card-body]');
+      if (hdrEl) hdrEl.innerHTML = parts.headerHtml;
+      if (bodyEl) bodyEl.innerHTML = parts.bodyHtml;
+    }
+  });
+
+  if (!removedAny) {
+    updatePortraitReviewLoadMoreUi_(filtered.length, grid.querySelectorAll('article[data-pr-card-key]').length);
+    updatePortraitReviewSelectionUiOnly_();
+  }
+}
+
+function topUpPortraitReviewGridIfNeeded_(campMap) {
+  var grid = document.getElementById('portraitReviewCardsGrid');
+  if (!grid) return;
+  var filtered = getFilteredPortraitReviewCampers_();
+  var existingCards = grid.querySelectorAll('article[data-pr-card-key]');
+  if (filtered.length === 0) {
+    grid.innerHTML = buildPortraitReviewEmptyStateHtml_();
+    updatePortraitReviewLoadMoreUi_(0, 0);
+    return;
+  }
+  var existingSet = {};
+  Array.prototype.forEach.call(existingCards, function (el) {
+    var k = el.getAttribute('data-pr-card-key');
+    if (k) existingSet[k] = true;
+  });
+  var pageLimit = APP.expandFullTable.portraitreview ? filtered.length : 48;
+  // Khi số thẻ trên màn hình vơi xuống dưới 16 thẻ mà vẫn còn hồ sơ chờ phía sau -> nạp nối tiếp mượt mà không xóa các thẻ đang xem
+  if (existingCards.length < Math.min(16, filtered.length)) {
+    var toAppendHtml = [];
+    for (var i = 0; i < filtered.length && (existingCards.length + toAppendHtml.length) < pageLimit; i++) {
+      var r = filtered[i];
+      var rk = r.MSSV || r.Email;
+      if (!existingSet[rk]) {
+        existingSet[rk] = true;
+        toAppendHtml.push(buildSinglePortraitReviewCardHtml_(r, campMap));
+      }
+    }
+    if (toAppendHtml.length > 0) {
+      grid.insertAdjacentHTML('beforeend', toAppendHtml.join(''));
+    }
+  }
+  updatePortraitReviewLoadMoreUi_(filtered.length, grid.querySelectorAll('article[data-pr-card-key]').length);
+}
+
+function setPortraitFastSyncIndicator_(state, text) {
+  var el = document.getElementById('lblPrFastSyncState');
+  if (!el) return;
+  if (PORTRAIT_REVIEW_SYNC_BADGE_TIMER) {
+    clearTimeout(PORTRAIT_REVIEW_SYNC_BADGE_TIMER);
+    PORTRAIT_REVIEW_SYNC_BADGE_TIMER = 0;
+  }
+  if (state === 'idle') {
+    el.classList.add('hidden');
+    return;
+  }
+  el.classList.remove('hidden');
+  if (state === 'syncing') {
+    el.className = 'px-2.5 py-1 rounded-full text-[11px] font-extrabold border bg-amber-50 text-amber-900 border-amber-300 animate-pulse';
+    el.innerText = text || '⏳ Đang lưu ngầm...';
+  } else if (state === 'saved') {
+    el.className = 'px-2.5 py-1 rounded-full text-[11px] font-extrabold border bg-emerald-50 text-emerald-800 border-emerald-300';
+    el.innerText = text || '✓ Đã lưu đồng bộ';
+    PORTRAIT_REVIEW_SYNC_BADGE_TIMER = setTimeout(function () {
+      el.classList.add('hidden');
+    }, 2400);
+  } else if (state === 'error') {
+    el.className = 'px-2.5 py-1 rounded-full text-[11px] font-extrabold border bg-rose-50 text-rose-800 border-rose-300';
+    el.innerText = text || '⚠ Lỗi lưu mạng';
+  }
+}
+
+function showPortraitReviewFastToast_(msg, type) {
+  var host = document.getElementById('toastHost');
+  if (!host) return;
+  var tone = type === 'error'
+    ? 'bg-red-800 text-white border-red-600'
+    : (type === 'info' ? 'bg-slate-800 text-white border-slate-600' : 'bg-emerald-700 text-white border-emerald-500');
+  var existing = host.querySelector('[data-pr-fast-toast="1"]');
+  if (!existing) {
+    existing = document.createElement('div');
+    existing.setAttribute('data-pr-fast-toast', '1');
+    host.appendChild(existing);
+  }
+  existing.className = tone + ' border px-4 py-2.5 rounded-2xl shadow-xl text-xs font-semibold flex items-start justify-between gap-3 transition-all duration-150';
+  existing.innerHTML = '<span class="leading-relaxed">' + esc(msg) + '</span><button type="button" class="opacity-80 hover:opacity-100 font-bold">✕</button>';
+  var closeBtn = existing.querySelector('button');
+  if (closeBtn) {
+    closeBtn.onclick = function () {
+      if (existing.parentNode) existing.parentNode.removeChild(existing);
+    };
+  }
+  if (PORTRAIT_REVIEW_FAST_TOAST_TIMER) clearTimeout(PORTRAIT_REVIEW_FAST_TOAST_TIMER);
+  PORTRAIT_REVIEW_FAST_TOAST_TIMER = setTimeout(function () {
+    if (existing && existing.parentNode) existing.parentNode.removeChild(existing);
+  }, 2600);
+}
+
+function applyLocalPortraitReviewOptimistic_(targetKeys, decision, noteStr, optEmailOverrides) {
   if (!DB || !Array.isArray(DB.regs)) return;
   var u = APP.user || {};
   var roleLbl = (ROLES && ROLES[u.role]) ? ROLES[u.role].name : (u.role || 'BTC');
   var approver = decision === 'Chờ duyệt' ? '' : ((u.fullName || u.username || 'BTC') + ' (' + roleLbl + ')');
   var t = decision === 'Chờ duyệt' ? '' : nowVNStr();
   var cleanNote = decision === 'Chờ duyệt' ? '' : String(noteStr || '').trim();
+  var overrides = optEmailOverrides || {};
+
+  PORTRAIT_REVIEW_LOCAL_SEQ++;
+  var currentSeq = PORTRAIT_REVIEW_LOCAL_SEQ;
 
   var keySet = {};
   targetKeys.forEach(function (k) {
     var s = String(k || '').trim().toLowerCase();
-    if (s) keySet[s] = true;
+    if (s) {
+      keySet[s] = true;
+      PORTRAIT_REVIEW_KEY_SEQ_MAP[s] = currentSeq;
+    }
     var nm = normMssvClient(k).toLowerCase();
-    if (nm) keySet[nm] = true;
+    if (nm) {
+      keySet[nm] = true;
+      PORTRAIT_REVIEW_KEY_SEQ_MAP[nm] = currentSeq;
+    }
   });
 
   DB.regs.forEach(function (r) {
@@ -14186,6 +14562,13 @@ function applyLocalPortraitReviewOptimistic_(targetKeys, decision, noteStr) {
     var sr = getShirtRegRecordForCamper(r, DB);
     var pUrl = getCamperPortraitUrl(sr || r, DB);
     if (!pUrl) return;
+
+    var ovEmail = (mk && overrides[mk]) || (rawLow && overrides[rawLow]) || '';
+    if (ovEmail && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(ovEmail)) {
+      r.Email = ovEmail;
+      if (sr) sr.Email = ovEmail;
+    }
+
     var keepMail = (decision === 'Đã duyệt' && r.TrangThaiMailDuyetAnh === 'Đã gửi mail Duyệt') ||
                    (decision === 'Yêu cầu tải lại' && r.TrangThaiMailDuyetAnh === 'Đã gửi mail Từ chối');
     r.TrangThaiDuyetAnh = decision;
@@ -14225,6 +14608,7 @@ function applyLocalPortraitReviewOptimistic_(targetKeys, decision, noteStr) {
         LinkAnhChanDung: r.LinkAnhChanDung || '',
         FileIdAnhChanDung: r.FileIdAnhChanDung || '',
         ThoiGianTaiAnh: r.ThoiGianTaiAnh || '',
+        DungLuongAnhKB: Number(r.DungLuongAnhKB) || 0,
         TrangThaiDuyetAnh: decision,
         NguoiDuyetAnh: approver,
         ThoiGianDuyetAnh: t,
@@ -14233,6 +14617,143 @@ function applyLocalPortraitReviewOptimistic_(targetKeys, decision, noteStr) {
     }
   });
   syncClientShirtRegsToMainRegs(DB);
+  return currentSeq;
+}
+
+function mergeFastPortraitReviewDeltaFromServer_(res, jobSeqMap) {
+  if (!res || !DB || !Array.isArray(DB.regs)) return;
+  if (res.mailQuota !== undefined && res.mailQuota >= 0) {
+    updateAllMailQuotaBadges(res.mailQuota);
+  }
+  if (Array.isArray(res.newMailLogs) && res.newMailLogs.length > 0) {
+    DB.mailLogs = res.newMailLogs.concat(Array.isArray(DB.mailLogs) ? DB.mailLogs : []).slice(0, 150);
+  }
+  var items = Array.isArray(res.updatedItems) ? res.updatedItems : (Array.isArray(res.updatedMailRecords) ? res.updatedMailRecords : []);
+  if (!items.length) {
+    if (APP.user && APP.gasDbLoaded) saveCachedScopedDb_(DB, APP.user, APP.mailQuota);
+    return;
+  }
+
+  var touchedKeys = [];
+  items.forEach(function (it) {
+    if (!it) return;
+    var mk = normMssvClient(it.MSSV).toLowerCase();
+    var ek = String(it.Email || '').trim().toLowerCase();
+    // Nếu người dùng vừa bấm thao tác mới hơn trên chính thẻ này khi request cũ đang bay -> không ghi đè trạng thái mới hơn!
+    if (jobSeqMap) {
+      var latestSeq = (mk && PORTRAIT_REVIEW_KEY_SEQ_MAP[mk]) || (ek && PORTRAIT_REVIEW_KEY_SEQ_MAP[ek]) || 0;
+      var sentSeq = (mk && jobSeqMap[mk]) || (ek && jobSeqMap[ek]) || 0;
+      if (sentSeq && latestSeq && latestSeq > sentSeq) return;
+    }
+
+    var reg = DB.regs.find(function (r) {
+      return (mk && normMssvClient(r.MSSV).toLowerCase() === mk) ||
+             (ek && String(r.Email || '').trim().toLowerCase() === ek);
+    });
+    if (!reg) return;
+    var sr = getShirtRegRecordForCamper(reg, DB);
+
+    ['Email', 'TrangThaiDuyetAnh', 'NguoiDuyetAnh', 'ThoiGianDuyetAnh', 'GhiChuDuyetAnh', 'TrangThaiMailDuyetAnh', 'ThoiGianMailDuyetAnh'].forEach(function (field) {
+      if (it[field] !== undefined && (field !== 'Email' || it[field])) {
+        reg[field] = it[field];
+        if (sr) sr[field] = it[field];
+      }
+    });
+    if (Number(it.DungLuongAnhKB) > 0) {
+      reg.DungLuongAnhKB = Number(it.DungLuongAnhKB);
+      if (sr) sr.DungLuongAnhKB = Number(it.DungLuongAnhKB);
+    }
+    if (it.TrangThaiMailDuyetAnh) touchedKeys.push(reg.MSSV || reg.Email);
+  });
+
+  syncClientShirtRegsToMainRegs(DB);
+  if (APP.user && APP.gasDbLoaded) {
+    saveCachedScopedDb_(DB, APP.user, APP.mailQuota);
+  }
+  if (touchedKeys.length > 0) {
+    applyFastPortraitReviewDomPatch_(touchedKeys);
+  }
+}
+
+function enqueuePortraitReviewServerSync_(job) {
+  // Gộp thông minh các thao tác bấm nhanh liên tiếp cùng quyết định & ghi chú đang nằm chờ trong hàng đợi thành 1 gói RPC duy nhất!
+  var tail = PORTRAIT_REVIEW_SYNC_QUEUE.length > 0 ? PORTRAIT_REVIEW_SYNC_QUEUE[PORTRAIT_REVIEW_SYNC_QUEUE.length - 1] : null;
+  if (
+    tail &&
+    tail.decision === job.decision &&
+    tail.note === job.note &&
+    tail.sendEmail === job.sendEmail
+  ) {
+    job.targets.forEach(function (k) {
+      if (tail.targets.indexOf(k) === -1) tail.targets.push(k);
+    });
+    Object.keys(job.emailOverrides || {}).forEach(function (ok) {
+      tail.emailOverrides[ok] = job.emailOverrides[ok];
+    });
+    Object.keys(job.seqMap || {}).forEach(function (sk) {
+      tail.seqMap[sk] = job.seqMap[sk];
+    });
+  } else {
+    PORTRAIT_REVIEW_SYNC_QUEUE.push(job);
+  }
+  drainPortraitReviewServerSyncQueue_();
+}
+
+function drainPortraitReviewServerSyncQueue_() {
+  if (PORTRAIT_REVIEW_SYNC_INFLIGHT) {
+    var pendingTotal = PORTRAIT_REVIEW_SYNC_QUEUE.reduce(function (acc, j) { return acc + j.targets.length; }, 0);
+    if (pendingTotal > 0) {
+      setPortraitFastSyncIndicator_('syncing', '⏳ Đang lưu (' + pendingTotal + ' chờ)...');
+    }
+    return;
+  }
+  if (PORTRAIT_REVIEW_SYNC_QUEUE.length === 0) {
+    setPortraitFastSyncIndicator_('saved', '✓ Đã lưu đồng bộ');
+    return;
+  }
+
+  var job = PORTRAIT_REVIEW_SYNC_QUEUE.shift();
+  PORTRAIT_REVIEW_SYNC_INFLIGHT = true;
+  setPortraitFastSyncIndicator_(
+    'syncing',
+    job.sendEmail
+      ? ('⏳ Đang lưu & gửi mail (' + job.targets.length + ')...')
+      : ('⏳ Đang lưu (' + job.targets.length + ')...')
+  );
+
+  google.script.run.withSuccessHandler(function (res) {
+    PORTRAIT_REVIEW_SYNC_INFLIGHT = false;
+    if (!res || res.success === false) {
+      setPortraitFastSyncIndicator_('error', '⚠ Lỗi lưu');
+      showToast((res && res.message) || 'Không thể lưu trạng thái duyệt ảnh thẻ!', 'error');
+      drainPortraitReviewServerSyncQueue_();
+      return;
+    }
+    if (res.fastDelta) {
+      mergeFastPortraitReviewDeltaFromServer_(res, job.seqMap);
+    } else if (res.db) {
+      applyLoadedGasDb(res);
+    }
+    if (job.sendEmail || job.targets.length > 1) {
+      showPortraitReviewFastToast_(res.message || '✓ Đã lưu đồng bộ kết quả duyệt ảnh thẻ!', 'success');
+    }
+    drainPortraitReviewServerSyncQueue_();
+  }).withFailureHandler(function (err) {
+    PORTRAIT_REVIEW_SYNC_INFLIGHT = false;
+    setPortraitFastSyncIndicator_('error', '⚠ Lỗi mạng');
+    showToast('Lỗi kết nối máy chủ khi lưu duyệt ảnh thẻ: ' + (err && err.message ? err.message : err), 'error');
+    drainPortraitReviewServerSyncQueue_();
+  }).reviewCamperPortraitsGas(JSON.stringify({
+    fastDelta: true,
+    targets: job.targets,
+    decision: job.decision,
+    note: job.note || '',
+    sendEmail: !!job.sendEmail,
+    emailOverrides: job.emailOverrides || {},
+    mailCustomNote: job.mailCustomNote || '',
+    webAppUrl: job.webAppUrl || getDefaultPortalUrlForMail_(),
+    _userCtx: buildClientUserContext()
+  }));
 }
 
 function shouldAutoSendMailOnApprove_() {
@@ -14255,57 +14776,64 @@ function executeReviewCamperPortraits_(targetKeys, decision, noteStr, closeActiv
     showToast('Tài khoản của bạn không có quyền duyệt ảnh thẻ trại!', 'error');
     return;
   }
-  if (!Array.isArray(targetKeys) || targetKeys.length === 0) {
+  var cleanKeys = (Array.isArray(targetKeys) ? targetKeys : []).map(function (k) {
+    return String(k || '').trim();
+  }).filter(Boolean);
+  if (!cleanKeys.length) {
     showToast('Chưa chọn hồ sơ ảnh thẻ nào để thực hiện!', 'error');
     return;
   }
-  if (PORTRAIT_REVIEW_BUSY) return;
 
   var sendMailNow = !!(optMailCfg && optMailCfg.sendEmail);
   var emailOverrides = (optMailCfg && optMailCfg.emailOverrides) || {};
+  var mailCustomNote = (optMailCfg && optMailCfg.mailCustomNote) || '';
 
-  applyLocalPortraitReviewOptimistic_(targetKeys, decision, noteStr);
-  targetKeys.forEach(function (k) { delete PORTRAIT_REVIEW_SELECTED_KEYS[k]; });
+  var seq = applyLocalPortraitReviewOptimistic_(cleanKeys, decision, noteStr, emailOverrides);
+  cleanKeys.forEach(function (k) {
+    delete PORTRAIT_REVIEW_SELECTED_KEYS[k];
+  });
 
   if (closeActiveModalAfter) {
     closeModal();
   }
 
+  if (APP.user && APP.gasDbLoaded) {
+    saveCachedScopedDb_(DB, APP.user, APP.mailQuota);
+  }
+
+  // Vá trực tiếp thẻ DOM ngay lập tức (0ms phản hồi, không khóa giao diện, không chớp lưới ảnh)
+  applyFastPortraitReviewDomPatch_(cleanKeys);
+
+  var instantMsg = decision === 'Đã duyệt'
+    ? ('✓ Đã duyệt đạt ' + cleanKeys.length + ' ảnh thẻ!')
+    : (decision === 'Yêu cầu tải lại'
+      ? ('✕ Đã từ chối ' + cleanKeys.length + ' ảnh thẻ' + (sendMailNow ? ' (đang gửi mail thông báo...)' : '!'))
+      : ('↺ Đã chuyển ' + cleanKeys.length + ' ảnh về Chờ duyệt!'));
+  showPortraitReviewFastToast_(instantMsg, decision === 'Yêu cầu tải lại' ? 'info' : 'success');
+
   if (!isGasRuntime()) {
     persistDb();
-    renderCurrentAndGlobal();
-    showToast(decision === 'Đã duyệt'
-      ? ('✓ Đã duyệt đạt ' + targetKeys.length + ' ảnh thẻ!')
-      : (decision === 'Yêu cầu tải lại' ? '⚠ Đã lưu yêu cầu tải lại ảnh mới!' : '↺ Đã đặt lại trạng thái Chờ duyệt!'));
     return;
   }
 
-  PORTRAIT_REVIEW_BUSY = true;
-  renderCurrentAndGlobal();
+  var seqMap = {};
+  cleanKeys.forEach(function (k) {
+    var s = k.toLowerCase();
+    seqMap[s] = seq;
+    var nk = normMssvClient(k).toLowerCase();
+    if (nk) seqMap[nk] = seq;
+  });
 
-  google.script.run.withSuccessHandler(function (res) {
-    PORTRAIT_REVIEW_BUSY = false;
-    if (!res || res.success === false) {
-      showToast((res && res.message) || 'Không thể lưu trạng thái duyệt ảnh thẻ!', 'error');
-      renderCurrentAndGlobal();
-      return;
-    }
-    if (res.db) applyLoadedGasDb(res);
-    renderCurrentAndGlobal();
-    showToast(res.message || '✓ Đã cập nhật trạng thái duyệt ảnh thẻ!');
-  }).withFailureHandler(function (err) {
-    PORTRAIT_REVIEW_BUSY = false;
-    renderCurrentAndGlobal();
-    showToast('Lỗi kết nối máy chủ khi duyệt ảnh thẻ: ' + (err && err.message ? err.message : err), 'error');
-  }).reviewCamperPortraitsGas(JSON.stringify({
-    targets: targetKeys,
+  enqueuePortraitReviewServerSync_({
+    targets: cleanKeys,
     decision: decision,
     note: noteStr || '',
     sendEmail: sendMailNow,
     emailOverrides: emailOverrides,
-    webAppUrl: getDefaultPortalUrlForMail_(),
-    _userCtx: buildClientUserContext()
-  }));
+    mailCustomNote: mailCustomNote,
+    webAppUrl: (optMailCfg && optMailCfg.webAppUrl) || getDefaultPortalUrlForMail_(),
+    seqMap: seqMap
+  });
 }
 
 function approveSingleCamperPortrait(keyOrMssv, fromModal, forceSendMail) {
@@ -14363,7 +14891,7 @@ function approveAllFilteredPendingPortraits() {
     'Xác nhận duyệt hàng loạt Ảnh thẻ trại',
     '<div class="space-y-2.5 text-xs text-slate-700 leading-relaxed">' +
       '<p>Bạn sắp phê duyệt đạt chuẩn in Thẻ trại cho <b class="text-emerald-700 text-sm">' + keys.length + ' ảnh chân dung đang Chờ duyệt</b> trong bộ lọc hiện tại.</p>' +
-      '<div class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-950 font-semibold">💡 Gợi ý: Hãy kiểm tra lướt qua lưới ảnh để chắc chắn các ảnh không đạt đã được bấm <b>"✕ Tải lại"</b> trước khi duyệt toàn bộ số còn lại.</div>' +
+      '<div class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-950 font-semibold">💡 Gợi ý: Hãy kiểm tra lướt qua lưới ảnh để chắc chắn các ảnh không đạt đã được tích chọn &amp; bấm <b>"✕ Từ chối đã chọn"</b> trước khi duyệt toàn bộ số còn lại.</div>' +
     '</div>',
     '<button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-stone-200 hover:bg-stone-300 text-slate-800 text-xs font-bold">Kiểm tra lại</button>' +
     '<button type="button" onclick="confirmApproveAllFilteredPendingPortraits()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold">✓ Xác nhận duyệt ' + keys.length + ' ảnh</button>'
@@ -14381,6 +14909,226 @@ function confirmApproveAllFilteredPendingPortraits() {
 }
 window.confirmApproveAllFilteredPendingPortraits = confirmApproveAllFilteredPendingPortraits;
 
+// =========================================================================
+// V7.2: TỪ CHỐI ĐỒNG LOẠT CÁC ẢNH CHÂN DUNG KHÔNG ĐẠT (KÈM GỬI MAIL ĐỀ NGHỊ UPDATE LẠI)
+// =========================================================================
+function openBatchRejectPortraitsModal(sourceMode) {
+  if (!canAccessPortraitApprovalModule()) {
+    showToast('Tài khoản của bạn không có quyền từ chối ảnh thẻ trại!', 'error');
+    return;
+  }
+  syncClientShirtRegsToMainRegs(DB);
+
+  var mode = sourceMode || 'selected';
+  var candidateRegs = [];
+
+  if (mode === 'selected') {
+    var selectedKeys = Object.keys(PORTRAIT_REVIEW_SELECTED_KEYS).filter(function (k) {
+      return !!PORTRAIT_REVIEW_SELECTED_KEYS[k];
+    });
+    if (!selectedKeys.length) {
+      showToast('Hãy tích chọn các thẻ ảnh không đạt trên lưới (hoặc bấm "⚡ Chọn < 300KB" / "✕ Từ chối loạt lọc")!', 'info');
+      return;
+    }
+    var selMap = {};
+    selectedKeys.forEach(function (k) {
+      selMap[String(k).toLowerCase()] = true;
+      var nk = normMssvClient(k).toLowerCase();
+      if (nk) selMap[nk] = true;
+    });
+    candidateRegs = (DB.regs || []).filter(function (r) {
+      var rk = String(r.MSSV || r.Email || '').toLowerCase();
+      var nk = normMssvClient(r.MSSV).toLowerCase();
+      if (!(selMap[rk] || (nk && selMap[nk]))) return false;
+      return canUserApproveCamperPortrait(r.MaTrai) && getPortraitApprovalInfo_(r, DB).hasPhoto;
+    });
+  } else {
+    // mode === 'filtered': lấy tất cả ảnh đang hiển thị theo bộ lọc hiện tại
+    candidateRegs = getFilteredPortraitReviewCampers_().filter(function (r) {
+      return canUserApproveCamperPortrait(r.MaTrai) && getPortraitApprovalInfo_(r, DB).hasPhoto;
+    });
+  }
+
+  if (!candidateRegs.length) {
+    showToast('Không có hồ sơ ảnh chân dung nào hợp lệ trong danh sách chọn để từ chối đồng loạt!', 'info');
+    return;
+  }
+
+  var under300Count = 0;
+  var withValidEmailCount = 0;
+  var campCounts = {};
+  candidateRegs.forEach(function (r) {
+    campCounts[r.MaTrai] = (campCounts[r.MaTrai] || 0) + 1;
+    var szInf = getCamperPortraitSizeInfo_(r, DB);
+    if (szInf.isUnderMin) under300Count++;
+    var em = resolveCamperEmailForPortraitMail_(r);
+    if (em && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) withValidEmailCount++;
+  });
+
+  var campSummaryStr = Object.keys(campCounts).sort().map(function (mc) {
+    return mc + ' (' + campCounts[mc] + ')';
+  }).join(', ');
+
+  var defaultBatchReason = '';
+  if (under300Count > 0 && under300Count >= Math.ceil(candidateRegs.length * 0.5)) {
+    defaultBatchReason = 'Ảnh có dung lượng thấp (< 300KB), dễ bị mờ / vỡ nét khi in Thẻ trại. Vui lòng tải lại file ảnh gốc chính diện, rõ khuôn mặt, dung lượng từ 300KB đến 15MB.';
+  }
+
+  var chipsHtml = PORTRAIT_REJECT_REASON_PRESETS.map(function (reason) {
+    return '<button type="button" onclick="pickRejectReasonPreset(this, \'inpBatchRejectPortraitNote\')" data-reason="' + esc(reason) + '" class="reject-preset-chip text-left">' + esc(reason) + '</button>';
+  }).join('');
+
+  var quotaVal = (APP.mailQuota !== undefined && APP.mailQuota !== null && APP.mailQuota >= 0)
+    ? APP.mailQuota
+    : APP.mailQuotaRemaining;
+  var quotaBadgeTxt = (quotaVal !== undefined && quotaVal !== null && quotaVal >= 0)
+    ? ('📨 Hạn mức Gmail còn: ' + quotaVal + ' lượt')
+    : '📨 Sẵn sàng gửi Gmail';
+
+  var rowsHtml = candidateRegs.map(function (r, idx) {
+    var rowKey = r.MSSV || r.Email;
+    var mkNorm = normMssvClient(r.MSSV).toLowerCase() || String(rowKey || '').trim().toLowerCase();
+    var szInf = getCamperPortraitSizeInfo_(r, DB);
+    var apInf = getPortraitApprovalInfo_(r, DB);
+    var em = resolveCamperEmailForPortraitMail_(r);
+    var pInfo = getOriginalPortraitDriveUrls_(r, DB);
+
+    return '<div class="px-3 py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2 hover:bg-rose-50/40">' +
+      '<label class="flex items-center gap-2.5 min-w-0 cursor-pointer flex-1">' +
+        '<input type="checkbox" data-batch-reject-item-chk="' + esc(rowKey) + '" checked onchange="refreshBatchRejectModalCounter_()" class="w-4 h-4 accent-rose-700 rounded shrink-0">' +
+        '<div class="w-9 h-11 rounded-md overflow-hidden border border-stone-300 bg-stone-100 shrink-0">' +
+          (pInfo.rawUrl ? resolveDisplayPortraitImgHtml_(pInfo.viewUrl || pInfo.rawUrl, r.HoTen, 'w-full h-full object-cover', false) : '') +
+        '</div>' +
+        '<div class="min-w-0">' +
+          '<div class="flex items-center gap-1.5 flex-wrap">' +
+            '<span class="text-stone-400 font-bold text-[11px]">' + (idx + 1) + '.</span>' +
+            '<span class="px-1.5 py-0.5 rounded bg-red-700 text-white text-[10px] font-extrabold">' + esc(r.MaTrai) + '</span>' +
+            '<span class="font-extrabold text-slate-900 truncate">' + esc(r.HoTen) + '</span>' +
+            '<span class="text-stone-500 font-semibold text-[11px]">(' + esc(r.MSSV) + ')</span>' +
+          '</div>' +
+          '<div class="flex items-center gap-1.5 flex-wrap mt-0.5 text-[10.5px]">' +
+            (szInf.label
+              ? ('<span class="px-1.5 py-0.5 rounded font-bold ' + (szInf.isUnderMin ? 'bg-rose-100 text-rose-800 border border-rose-300' : 'bg-sky-50 text-sky-800 border border-sky-200') + '">' + esc(szInf.label) + (szInf.isUnderMin ? ' (&lt;300KB)' : '') + '</span>')
+              : '<span class="text-stone-400">Chưa rõ DL</span>') +
+            '<span class="text-stone-500">Hiện tại: <b>' + esc(apInf.status) + '</b></span>' +
+          '</div>' +
+        '</div>' +
+      '</label>' +
+      '<div class="shrink-0 w-full sm:w-52">' +
+        '<input type="email" data-batch-reject-email="' + esc(mkNorm) + '" value="' + esc(em) + '" placeholder="Gmail nhận thông báo..." class="w-full border ' + (em ? 'border-stone-200 bg-white' : 'border-amber-400 bg-amber-50') + ' rounded-lg px-2.5 py-1 text-[11.5px] font-semibold text-slate-800">' +
+      '</div>' +
+    '</div>';
+  }).join('');
+
+  openModal(
+    'Từ chối đồng loạt Ảnh chân dung không đạt (' + candidateRegs.length + ' hồ sơ)',
+    '<div class="space-y-3 text-xs">' +
+      '<div class="p-3 rounded-xl bg-rose-50 border border-rose-200 flex items-start sm:items-center justify-between gap-2 flex-wrap">' +
+        '<div class="space-y-0.5">' +
+          '<div class="font-extrabold text-rose-950 text-sm">Bạn đang chọn từ chối đồng loạt <span id="lblBatchRejectCountInline" class="text-rose-700 underline">' + candidateRegs.length + '</span> ảnh chân dung</div>' +
+          '<div class="text-[11px] text-rose-900">Tiểu trại: <b>' + esc(campSummaryStr) + '</b>' +
+            (under300Count > 0 ? (' • Có <b>' + under300Count + ' ảnh &lt; 300KB</b>') : '') +
+            ' • Đã có Gmail: <b>' + withValidEmailCount + '/' + candidateRegs.length + '</b>' +
+          '</div>' +
+        '</div>' +
+        '<span class="px-2.5 py-1 rounded-full bg-white border border-rose-300 font-extrabold text-rose-800 text-[11px]">' + esc(quotaBadgeTxt) + '</span>' +
+      '</div>' +
+
+      '<div>' +
+        '<label class="block font-extrabold text-slate-800 mb-1.5">1. Chọn nhanh lý do không đạt chung (bấm để chèn):</label>' +
+        '<div class="flex flex-wrap gap-1.5">' + chipsHtml + '</div>' +
+      '</div>' +
+
+      '<div>' +
+        '<label class="block font-extrabold text-slate-800 mb-1">2. Lý do từ chối &amp; yêu cầu cập nhật lại (hiển thị trên Cổng đăng ký &amp; trong Email) <span class="text-red-600">*</span></label>' +
+        '<textarea id="inpBatchRejectPortraitNote" rows="2" placeholder="Nhập lý do không đạt để các Trại sinh tải lại ảnh chân dung đúng chuẩn (300KB – 15MB)..." class="w-full border border-stone-300 rounded-xl px-3 py-2 focus:border-rose-600 focus:outline-none font-semibold text-slate-800">' + esc(defaultBatchReason) + '</textarea>' +
+      '</div>' +
+
+      '<div class="p-3 rounded-xl bg-amber-50/80 border border-amber-200 space-y-1.5">' +
+        '<label class="inline-flex items-start gap-2 cursor-pointer select-none">' +
+          '<input type="checkbox" id="chkBatchRejectSendMailNow" checked class="w-4 h-4 mt-0.5 accent-rose-700 rounded">' +
+          '<span class="font-extrabold text-slate-900">📧 Đồng thời gửi luôn Email thông báo từ chối &amp; đề nghị cập nhật lại ảnh mới (300KB – 15MB) tới các Trại sinh có Gmail</span>' +
+        '</label>' +
+        '<div class="pl-6 text-[11px] text-stone-600">Các hồ sơ chưa có Gmail vẫn sẽ được chuyển sang trạng thái <b>"✕ Yêu cầu tải lại"</b> ngay lập tức trên hệ thống (bạn có thể điền bổ sung Gmail ở danh sách bên dưới hoặc gửi bù sau).</div>' +
+      '</div>' +
+
+      '<div class="border border-stone-200 rounded-xl overflow-hidden">' +
+        '<div class="px-3 py-2 bg-stone-100 border-b border-stone-200 flex items-center justify-between gap-2 flex-wrap font-extrabold text-slate-800">' +
+          '<span>3. Danh sách Trại sinh áp dụng (<span id="lblBatchRejectCheckedCount">' + candidateRegs.length + '</span>/' + candidateRegs.length + ')</span>' +
+          '<span class="text-[11px] font-semibold text-stone-500">Bỏ tích nếu muốn giữ lại bất kỳ ảnh nào</span>' +
+        '</div>' +
+        '<div id="batchRejectTargetList" class="max-h-56 overflow-y-auto divide-y divide-stone-100 bg-white">' + rowsHtml + '</div>' +
+      '</div>' +
+    '</div>',
+    '<button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-stone-200 hover:bg-stone-300 text-slate-800 text-xs font-bold">Hủy</button>' +
+    '<button type="button" id="btnConfirmBatchRejectPortraits" onclick="confirmBatchRejectPortraits()" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold inline-flex items-center gap-1.5 shadow-sm">✕ Xác nhận Từ chối đồng loạt (' + candidateRegs.length + ' ảnh)</button>',
+    'max-w-2xl'
+  );
+}
+window.openBatchRejectPortraitsModal = openBatchRejectPortraitsModal;
+
+function refreshBatchRejectModalCounter_() {
+  var chks = document.querySelectorAll('input[data-batch-reject-item-chk]');
+  var checkedCount = 0;
+  Array.prototype.forEach.call(chks, function (c) {
+    if (c.checked) checkedCount++;
+  });
+  var lbl1 = document.getElementById('lblBatchRejectCountInline');
+  var lbl2 = document.getElementById('lblBatchRejectCheckedCount');
+  var btn = document.getElementById('btnConfirmBatchRejectPortraits');
+  if (lbl1) lbl1.innerText = String(checkedCount);
+  if (lbl2) lbl2.innerText = String(checkedCount);
+  if (btn) {
+    btn.disabled = checkedCount === 0;
+    btn.classList.toggle('opacity-45', checkedCount === 0);
+    btn.innerText = checkedCount > 0
+      ? ('✕ Xác nhận Từ chối đồng loạt (' + checkedCount + ' ảnh)')
+      : 'Chưa chọn ảnh nào';
+  }
+}
+window.refreshBatchRejectModalCounter_ = refreshBatchRejectModalCounter_;
+
+function confirmBatchRejectPortraits() {
+  var note = String((document.getElementById('inpBatchRejectPortraitNote') || {}).value || '').trim();
+  if (!note) {
+    showToast('Vui lòng chọn nhanh hoặc nhập lý do từ chối để Trại sinh biết cách cập nhật lại ảnh!', 'error');
+    var noteEl = document.getElementById('inpBatchRejectPortraitNote');
+    if (noteEl) noteEl.focus();
+    return;
+  }
+
+  var chks = document.querySelectorAll('input[data-batch-reject-item-chk]');
+  var chosenKeys = [];
+  Array.prototype.forEach.call(chks, function (c) {
+    if (c.checked) {
+      var k = String(c.getAttribute('data-batch-reject-item-chk') || '').trim();
+      if (k) chosenKeys.push(k);
+    }
+  });
+
+  if (!chosenKeys.length) {
+    showToast('Hãy giữ tích chọn ít nhất 1 hồ sơ trong danh sách để từ chối!', 'error');
+    return;
+  }
+
+  var sendNow = !!((document.getElementById('chkBatchRejectSendMailNow') || {}).checked);
+  var overrides = {};
+  var emailInputs = document.querySelectorAll('input[data-batch-reject-email]');
+  Array.prototype.forEach.call(emailInputs, function (inp) {
+    var k = String(inp.getAttribute('data-batch-reject-email') || '').trim().toLowerCase();
+    var v = String(inp.value || '').trim().toLowerCase();
+    if (k && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) {
+      overrides[k] = v;
+    }
+  });
+
+  executeReviewCamperPortraits_(chosenKeys, 'Yêu cầu tải lại', note, true, {
+    sendEmail: sendNow,
+    emailOverrides: overrides
+  });
+}
+window.confirmBatchRejectPortraits = confirmBatchRejectPortraits;
+
 function openRejectPortraitModal(keyOrMssv) {
   var nk = normMssvClient(keyOrMssv);
   var reg = (DB.regs || []).find(function (r) {
@@ -14396,14 +15144,10 @@ function openRejectPortraitModal(keyOrMssv) {
   var apInfo = getPortraitApprovalInfo_(sr || reg, DB);
   var szInfo = getCamperPortraitSizeInfo_(sr || reg, DB);
   var rowKey = reg.MSSV || reg.Email;
-  var camperEmail = String((sr && sr.Email) || reg.Email || '').trim();
-  if (!camperEmail && Array.isArray(DB.students)) {
-    var svFound = DB.students.find(function (s) { return nk && normMssvClient(s.MSSV) === nk; });
-    if (svFound && svFound.Email) camperEmail = String(svFound.Email).trim();
-  }
+  var camperEmail = resolveCamperEmailForPortraitMail_(reg);
 
   var chipsHtml = PORTRAIT_REJECT_REASON_PRESETS.map(function (reason) {
-    return '<button type="button" onclick="pickRejectReasonPreset(this)" data-reason="' + esc(reason) + '" class="reject-preset-chip text-left">' + esc(reason) + '</button>';
+    return '<button type="button" onclick="pickRejectReasonPreset(this, \'inpRejectPortraitNote\')" data-reason="' + esc(reason) + '" class="reject-preset-chip text-left">' + esc(reason) + '</button>';
   }).join('');
 
   var defaultNote = apInfo.status === 'Yêu cầu tải lại'
@@ -14415,7 +15159,7 @@ function openRejectPortraitModal(keyOrMssv) {
     '<div class="space-y-3 text-xs">' +
       '<div class="flex items-center gap-3 p-2.5 rounded-xl bg-stone-50 border border-stone-200">' +
         '<div class="w-14 h-18 rounded-lg overflow-hidden border border-stone-300 bg-stone-200 shrink-0">' +
-          (pInfo.rawUrl ? resolveDisplayPortraitImgHtml_(pInfo.viewUrl || pInfo.rawUrl, reg.HoTen, 'w-full h-full object-cover') : '') +
+          (pInfo.rawUrl ? resolveDisplayPortraitImgHtml_(pInfo.viewUrl || pInfo.rawUrl, reg.HoTen, 'w-full h-full object-cover', false) : '') +
         '</div>' +
         '<div>' +
           '<div class="font-extrabold text-slate-900 text-sm">' + esc(reg.HoTen) + '</div>' +
@@ -14450,10 +15194,10 @@ function openRejectPortraitModal(keyOrMssv) {
 }
 window.openRejectPortraitModal = openRejectPortraitModal;
 
-function pickRejectReasonPreset(btnEl) {
+function pickRejectReasonPreset(btnEl, targetTextareaId) {
   if (!btnEl) return;
   var reason = btnEl.getAttribute('data-reason') || '';
-  var inp = document.getElementById('inpRejectPortraitNote');
+  var inp = document.getElementById(targetTextareaId || 'inpRejectPortraitNote') || document.getElementById('inpBatchRejectPortraitNote');
   if (!inp) return;
   var cur = String(inp.value || '').trim();
   if (!cur) inp.value = reason;
@@ -14575,7 +15319,7 @@ window.exportPortraitApprovalExcel = exportPortraitApprovalExcel;
 // =========================================================================
 var PORTRAIT_SIZE_SYNC_ROUNDS = 0;
 function scheduleBackgroundPortraitSizeBackfill_() {
-  if (PORTRAIT_SIZE_SYNC_BUSY || PORTRAIT_SIZE_SYNC_ROUNDS >= 5) return;
+  if (PORTRAIT_SIZE_SYNC_BUSY || PORTRAIT_SIZE_SYNC_ROUNDS >= 8) return;
   if (!isGasRuntime() || !APP.gasDbLoaded || SESSION_RESUME_INFLIGHT) return;
   if (!DB || !Array.isArray(DB.regs) || !APP.user) return;
   var hasMissingDriveSize = DB.regs.some(function (r) {
@@ -14590,17 +15334,51 @@ function scheduleBackgroundPortraitSizeBackfill_() {
     google.script.run.withSuccessHandler(function (res) {
       PORTRAIT_SIZE_SYNC_BUSY = false;
       if (!res || res.success === false) return;
-      if (res.db && res.syncedCount > 0) {
+      if (res.fastSizeDelta && Array.isArray(res.sizeItems) && res.sizeItems.length > 0) {
+        var kbByFid = {};
+        var kbByMssv = {};
+        var touchedKeys = [];
+        res.sizeItems.forEach(function (it) {
+          if (!it || !(Number(it.DungLuongAnhKB) > 0)) return;
+          if (it.FileIdAnhChanDung) kbByFid[it.FileIdAnhChanDung] = Number(it.DungLuongAnhKB);
+          var mk = normMssvClient(it.MSSV).toLowerCase();
+          if (mk) kbByMssv[mk] = Number(it.DungLuongAnhKB);
+        });
+        (DB.shirtRegs || []).forEach(function (sr) {
+          var fid = extractDriveFileIdFromPortrait_(sr);
+          var mk = normMssvClient(sr.MSSV).toLowerCase();
+          var val = (fid && kbByFid[fid]) || (mk && kbByMssv[mk]) || 0;
+          if (val > 0 && !(Number(sr.DungLuongAnhKB) > 0)) sr.DungLuongAnhKB = val;
+        });
+        (DB.regs || []).forEach(function (r) {
+          var fid = extractDriveFileIdFromPortrait_(r);
+          var mk = normMssvClient(r.MSSV).toLowerCase();
+          var val = (fid && kbByFid[fid]) || (mk && kbByMssv[mk]) || 0;
+          if (val > 0 && !(Number(r.DungLuongAnhKB) > 0)) {
+            r.DungLuongAnhKB = val;
+            touchedKeys.push(r.MSSV || r.Email);
+          }
+        });
+        syncClientShirtRegsToMainRegs(DB);
+        if (APP.user && APP.gasDbLoaded) saveCachedScopedDb_(DB, APP.user, APP.mailQuota);
+        if (touchedKeys.length > 0) applyFastPortraitReviewDomPatch_(touchedKeys);
+        if (res.remainingCount > 0) {
+          scheduleBackgroundPortraitSizeBackfill_();
+        }
+        return;
+      }
+      if (res.db && res.syncedCount > 0 && !PORTRAIT_REVIEW_SYNC_INFLIGHT && PORTRAIT_REVIEW_SYNC_QUEUE.length === 0) {
         applyLoadedGasDb(res);
         renderCurrentAndGlobal();
       }
     }).withFailureHandler(function () {
       PORTRAIT_SIZE_SYNC_BUSY = false;
     }).syncPortraitFileSizesFromDriveGas(JSON.stringify({
+      fastSizeDelta: true,
       forceAll: false,
       _userCtx: buildClientUserContext()
     }));
-  }, 300);
+  }, 500);
 }
 
 function resolveCamperEmailForPortraitMail_(reg) {
@@ -14661,18 +15439,23 @@ function sendSinglePortraitReviewMail(keyOrMssv, closeModalFirst) {
     return;
   }
 
-  showToast('📧 Đang gửi email thông báo "' + apInfo.status + '" tới ' + existingEmail + '...', 'info');
+  showPortraitReviewFastToast_('📧 Đang gửi email "' + apInfo.status + '" tới ' + existingEmail + '...', 'info');
   google.script.run.withSuccessHandler(function (res) {
     if (!res || res.success === false) {
       showToast((res && res.message) || 'Không thể gửi email thông báo duyệt ảnh!', 'error');
       return;
     }
-    if (res.db) applyLoadedGasDb(res);
-    renderCurrentAndGlobal();
-    showToast(res.message || ('✓ Đã gửi email thông báo tới ' + existingEmail + '!'));
+    if (res.fastDelta) {
+      mergeFastPortraitReviewDeltaFromServer_(res, null);
+    } else if (res.db) {
+      applyLoadedGasDb(res);
+      renderCurrentAndGlobal();
+    }
+    showPortraitReviewFastToast_(res.message || ('✓ Đã gửi email thông báo tới ' + existingEmail + '!'), 'success');
   }).withFailureHandler(function (err) {
     showToast('Lỗi kết nối khi gửi email: ' + (err && err.message ? err.message : err), 'error');
   }).sendPortraitReviewEmailsGas(JSON.stringify({
+    fastDelta: true,
     filterMode: 'targets',
     targetKeys: [reg.MSSV || reg.Email],
     emailOverrides: overrides,
@@ -14912,9 +15695,13 @@ function submitPortraitReviewMailBatch() {
       showToast((res && res.message) || 'Không thể gửi email kết quả duyệt ảnh!', 'error');
       return;
     }
-    if (res.db) applyLoadedGasDb(res);
     closeModal();
-    renderCurrentAndGlobal();
+    if (res.fastDelta) {
+      mergeFastPortraitReviewDeltaFromServer_(res, null);
+    } else if (res.db) {
+      applyLoadedGasDb(res);
+      renderCurrentAndGlobal();
+    }
     showToast(res.message || '✓ Đã gửi email thông báo kết quả duyệt ảnh thẻ!');
   }).withFailureHandler(function (err) {
     if (btnSend) {
@@ -14923,6 +15710,7 @@ function submitPortraitReviewMailBatch() {
     }
     showToast('Lỗi kết nối máy chủ khi gửi email: ' + (err && err.message ? err.message : err), 'error');
   }).sendPortraitReviewEmailsGas(JSON.stringify({
+    fastDelta: true,
     filterMode: mode,
     campFilter: campVal,
     emailOverrides: overrides,

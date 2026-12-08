@@ -363,9 +363,20 @@ html.tx-has-saved-session #appShell {
   border: 1.5px solid #e7e5e4;
   border-radius: 1rem;
   overflow: hidden;
-  transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+  transition: transform 0.14s ease, box-shadow 0.14s ease, border-color 0.14s ease, opacity 0.14s ease;
   display: flex;
   flex-direction: column;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 420px;
+}
+.portrait-review-card.is-selected {
+  border-color: #e11d48 !important;
+  box-shadow: 0 0 0 3px rgba(225, 29, 72, 0.22);
+}
+.portrait-review-card.is-removing {
+  opacity: 0;
+  transform: scale(0.95);
+  pointer-events: none;
 }
 .portrait-review-card:hover {
   transform: translateY(-2px);
