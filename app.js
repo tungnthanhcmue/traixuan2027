@@ -11422,6 +11422,9 @@ function startTimers() {
 function triggerSyncData() {
   var silent = arguments.length > 0 && arguments[0] !== undefined ? arguments[0] : false;
   APP.syncLeft = 300;
+  if (typeof checkForLiveOtaWebUpdateV87_ === 'function') {
+    checkForLiveOtaWebUpdateV87_(silent ? 'periodic_sync' : 'manual_sync');
+  }
   if (isGasRuntime()) {
     if (silent && isAnyBackgroundSaveBusy_()) return;
     if (!silent && GAS_SAVE_TIMER) {
@@ -20078,7 +20081,7 @@ function initDesktopPwaAndDeepLinkSupport_() {
 
   if ('serviceWorker' in navigator && !window.Tx2027AndroidNative && !/appassets\./i.test(window.location.hostname || '') && (window.location.protocol === 'https:' || window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')) {
     window.addEventListener('load', function () {
-      navigator.serviceWorker.register('./sw.js?v=8.6.0').then(function (reg) {
+      navigator.serviceWorker.register('./sw.js?v=8.7.0').then(function (reg) {
         try { if (reg && typeof reg.update === 'function') reg.update(); } catch (e) {}
       }).catch(function () {});
     });
@@ -21459,7 +21462,369 @@ function exportLoginActivityExcel() {
 }
 window.exportLoginActivityExcel = exportLoginActivityExcel;
 
-// Khởi chạy ứng dụng sau khi toàn bộ phân hệ (bao gồm Trung tâm Thông báo Web & Trình duyệt V7.7 & Giám sát Đăng nhập V8.6) đã sẵn sàng
+
+/* ============================================================================
+ * PHÂN HỆ V8.7: TỰ ĐỘNG PHÁT HIỆN & CẬP NHẬT GIAO DIỆN MỚI TỪ GITHUB/CLOUDFLARE
+ * NGAY KHI BẬT SÁNG MÀN HÌNH HOẶC MỞ LẠI APP TỪ ĐA NHIỆM (KHÔNG CẦN CÀI LẠI .APK)
+ * - Cơ chế chữ ký kép: Băm nội dung FNV-1a của index.html + ETag/Last-Modified/Length
+ *   của app.js & style.css + buildId trong version.json -> Tự nhận biết MỌI thay đổi
+ *   đẩy lên GitHub kể cả khi sửa trực tiếp trên web GitHub mà không sửa số phiên bản!
+ * - An toàn tuyệt đối: Bảo toàn 100% phiên đăng nhập 30 ngày, giữ nguyên Tab đang xem,
+ *   tự chờ nếu người dùng đang gõ biểu mẫu/tải tệp, và khóa chống lặp tải lại 100%.
+ * ============================================================================ */
+var __TX2027_CLIENT_BUILD_ID_V87__ = 'V8.7.0-OTA-MULTITASK';
+var __TX2027_OTA_BASELINE_SIG_V87__ = '';
+var __TX2027_OTA_CHECK_INFLIGHT_V87__ = false;
+var __TX2027_OTA_LAST_CHECK_MS_V87__ = 0;
+var __TX2027_OTA_PENDING_NEW_SIG_V87__ = '';
+var __TX2027_OTA_PENDING_ASSETS_V87__ = null;
+var __TX2027_OTA_DEFERRED_TIMER_V87__ = null;
+var __TX2027_LAST_KEYSTROKE_MS_V87__ = 0;
+var __TX2027_OTA_RELOADING_NOW_V87__ = false;
+
+function computeFastFnv1aHashV87_(str) {
+  var s = String(str || '');
+  var h = 2166136261;
+  for (var i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul ? Math.imul(h, 16777619) : ((h * 16777619) | 0);
+  }
+  return (h >>> 0).toString(16);
+}
+
+function isOtaHttpOriginCapableV87_() {
+  try {
+    var proto = (window.location && window.location.protocol) || '';
+    var host = (window.location && window.location.hostname) || '';
+    if (proto !== 'https:' && proto !== 'http:') return false;
+    if (/appassets\.traixuan2027/i.test(host)) return false;
+    // Nếu APK V8.4 đang tạm ở chế độ dự phòng offline_fallback=1 thì khi có mạng lại sẽ tự thoát fallback!
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
+function isUserActivelyEditingFormV87_() {
+  try {
+    if (typeof isAnyBackgroundSaveBusy_ === 'function' && isAnyBackgroundSaveBusy_()) return true;
+    if (APP && APP.authBusy) return true;
+    var modal = document.getElementById('modalDialog');
+    if (modal && !modal.classList.contains('hidden')) return true;
+    var act = document.activeElement;
+    if (act) {
+      var tag = String(act.tagName || '').toUpperCase();
+      var type = String(act.type || '').toLowerCase();
+      var isInput = (tag === 'TEXTAREA') || (tag === 'INPUT' && ['button', 'submit', 'checkbox', 'radio', 'hidden'].indexOf(type) === -1) || act.isContentEditable;
+      if (isInput && (Date.now() - __TX2027_LAST_KEYSTROKE_MS_V87__) < 45000) {
+        return true;
+      }
+    }
+    if ((Date.now() - __TX2027_LAST_KEYSTROKE_MS_V87__) < 12000) return true;
+  } catch (e) {}
+  return false;
+}
+
+function fetchWithTimeoutNoStoreV87_(url, method) {
+  var ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  var tid = ctrl ? setTimeout(function () { try { ctrl.abort(); } catch (e) {} }, 7500) : null;
+  return fetch(url, {
+    method: method || 'GET',
+    cache: 'no-store',
+    credentials: 'same-origin',
+    headers: {
+      'Cache-Control': 'no-cache, no-store, must-revalidate',
+      'Pragma': 'no-cache'
+    },
+    signal: ctrl ? ctrl.signal : undefined
+  }).then(function (resp) {
+    if (tid) clearTimeout(tid);
+    return resp;
+  }).catch(function (err) {
+    if (tid) clearTimeout(tid);
+    throw err;
+  });
+}
+
+function extractAssetHeaderStampV87_(resp) {
+  if (!resp || !resp.ok || !resp.headers) return '';
+  var etag = String(resp.headers.get('etag') || '').trim();
+  var lm = String(resp.headers.get('last-modified') || '').trim();
+  var cl = String(resp.headers.get('content-length') || '').trim();
+  return [etag, lm, cl].join('~');
+}
+
+function probeLiveServerOtaSignatureV87_() {
+  var ts = Date.now() + '_' + Math.floor(Math.random() * 9999);
+  var htmlProbe = fetchWithTimeoutNoStoreV87_('./index.html?_ota_probe=' + ts, 'GET').then(function (r) {
+    if (!r || r.status !== 200) throw new Error('HTML status ' + (r && r.status));
+    return r.text();
+  });
+  var jsHeadProbe = fetchWithTimeoutNoStoreV87_('./app.js?_ota_probe=' + ts, 'HEAD').then(extractAssetHeaderStampV87_).catch(function () { return ''; });
+  var cssHeadProbe = fetchWithTimeoutNoStoreV87_('./style.css?_ota_probe=' + ts, 'HEAD').then(extractAssetHeaderStampV87_).catch(function () { return ''; });
+  var verJsonProbe = fetchWithTimeoutNoStoreV87_('./version.json?_ota_probe=' + ts, 'GET').then(function (r) {
+    return (r && r.status === 200) ? r.json() : null;
+  }).catch(function () { return null; });
+
+  return Promise.all([htmlProbe, jsHeadProbe, cssHeadProbe, verJsonProbe]).then(function (arr) {
+    var htmlTxt = String(arr[0] || '');
+    // Xác thực chắc chắn đây là trang Hội trại Xuân hợp lệ chứ không phải trang đăng nhập Wi-Fi công cộng (Captive Portal)
+    if (htmlTxt.indexOf('gateLoginScreen') === -1 || htmlTxt.indexOf('appShell') === -1) {
+      throw new Error('Invalid HTML marker');
+    }
+    var htmlHash = computeFastFnv1aHashV87_(htmlTxt);
+    var metaMatch = htmlTxt.match(/name=["']tx2027-build-id["']\s+content=["']([^"']+)["']/i);
+    var htmlBuildId = (metaMatch && metaMatch[1]) ? metaMatch[1].trim() : '';
+    var scriptMatch = htmlTxt.match(/src=["'](\.\/app\.js[^"']*)["']/i);
+    var scriptHref = (scriptMatch && scriptMatch[1]) ? scriptMatch[1].trim() : './app.js';
+    var styleMatch = htmlTxt.match(/href=["'](\.\/style\.css[^"']*)["']/i);
+    var styleHref = (styleMatch && styleMatch[1]) ? styleMatch[1].trim() : './style.css';
+    var twMatch = htmlTxt.match(/href=["'](\.\/tailwind-compiled\.css[^"']*)["']/i);
+    var twHref = (twMatch && twMatch[1]) ? twMatch[1].trim() : './tailwind-compiled.css';
+
+    var verObj = arr[3] && typeof arr[3] === 'object' ? arr[3] : null;
+    var remoteBuildId = (verObj && verObj.buildId) ? String(verObj.buildId).trim() : htmlBuildId;
+
+    var combinedSig = [
+      remoteBuildId,
+      htmlHash,
+      scriptHref,
+      styleHref,
+      String(arr[1] || ''),
+      String(arr[2] || '')
+    ].join('|');
+
+    return {
+      signature: combinedSig,
+      remoteBuildId: remoteBuildId,
+      assetsToRefresh: [scriptHref, styleHref, twHref, './app.js', './style.css', './tailwind-compiled.css']
+    };
+  });
+}
+
+function warmReloadSubresourceHttpCacheV87_(assetUrls) {
+  var list = Array.isArray(assetUrls) ? assetUrls : [];
+  var unique = [];
+  list.forEach(function (u) {
+    if (u && unique.indexOf(u) === -1) unique.push(u);
+  });
+  // Quét cả các thẻ <script src> và <link rel="stylesheet"> hiện có trên DOM để ép ghi đè bộ nhớ đệm HTTP
+  try {
+    document.querySelectorAll('script[src], link[rel="stylesheet"][href]').forEach(function (el) {
+      var raw = el.getAttribute('src') || el.getAttribute('href') || '';
+      if (raw && raw.indexOf('vendor/') === -1 && unique.indexOf(raw) === -1) unique.push(raw);
+    });
+  } catch (e) {}
+
+  var jobs = unique.map(function (u) {
+    return fetch(u, { cache: 'reload', credentials: 'same-origin' }).catch(function () {});
+  });
+
+  var swCleanup = Promise.resolve();
+  try {
+    if (typeof caches !== 'undefined' && caches.keys) {
+      swCleanup = caches.keys().then(function (keys) {
+        return Promise.all(keys.map(function (k) { return caches.delete(k); }));
+      }).catch(function () {});
+    }
+    if (navigator && navigator.serviceWorker) {
+      if (navigator.serviceWorker.controller) {
+        navigator.serviceWorker.controller.postMessage({ type: 'TX2027_FORCE_OTA_PURGE' });
+      }
+      navigator.serviceWorker.getRegistrations().then(function (regs) {
+        (regs || []).forEach(function (r) { try { r.update(); } catch (e2) {} });
+      }).catch(function () {});
+    }
+  } catch (e3) {}
+
+  return Promise.all([Promise.all(jobs), swCleanup]);
+}
+
+function executeSafeOtaNavigationReloadV87_(newSig, assetUrls, isManualForce) {
+  if (__TX2027_OTA_RELOADING_NOW_V87__) return;
+
+  if (!isManualForce) {
+    try {
+      var lastReloadMs = Number(sessionStorage.getItem('TX2027_OTA_LAST_RELOAD_MS') || 0);
+      var lastAppliedSig = sessionStorage.getItem('TX2027_OTA_APPLIED_SIG') || '';
+      if (newSig && lastAppliedSig === newSig) return;
+      if (lastReloadMs && (Date.now() - lastReloadMs) < 22000) return;
+    } catch (e0) {}
+  }
+
+  __TX2027_OTA_RELOADING_NOW_V87__ = true;
+  var banner = document.getElementById('otaPendingUpdateBanner');
+  if (banner) banner.classList.add('hidden');
+
+  try {
+    if (newSig) sessionStorage.setItem('TX2027_OTA_APPLIED_SIG', newSig);
+    sessionStorage.setItem('TX2027_OTA_LAST_RELOAD_MS', String(Date.now()));
+    if (APP && APP.user && typeof updatePersistedSessionTab_ === 'function') {
+      updatePersistedSessionTab_();
+    }
+  } catch (e1) {}
+
+  if (typeof showToast === 'function') {
+    showToast('⚡ Đã có bản cập nhật giao diện mới — đang tự động làm mới...', 'info');
+  }
+
+  var navigateFresh = function () {
+    try {
+      var nextUrl = new URL(window.location.href);
+      nextUrl.searchParams.delete('offline_fallback');
+      nextUrl.searchParams.set('_ota', String(Date.now()));
+      window.location.replace(nextUrl.toString());
+    } catch (e2) {
+      window.location.reload();
+    }
+  };
+
+  var safetyTimeout = setTimeout(navigateFresh, 2200);
+  warmReloadSubresourceHttpCacheV87_(assetUrls).then(function () {
+    clearTimeout(safetyTimeout);
+    setTimeout(navigateFresh, 180);
+  }).catch(function () {
+    clearTimeout(safetyTimeout);
+    navigateFresh();
+  });
+}
+
+function scheduleOrApplyOtaUpdateV87_(probeRes) {
+  if (!probeRes || !probeRes.signature) return;
+  if (isUserActivelyEditingFormV87_()) {
+    // Người dùng đang gõ phím hoặc mở hộp thoại -> hiện thanh thông báo gọn và tự động áp dụng ngay khi đóng hộp thoại / lưu xong!
+    __TX2027_OTA_PENDING_NEW_SIG_V87__ = probeRes.signature;
+    __TX2027_OTA_PENDING_ASSETS_V87__ = probeRes.assetsToRefresh;
+    var banner = document.getElementById('otaPendingUpdateBanner');
+    if (banner) banner.classList.remove('hidden');
+    if (!__TX2027_OTA_DEFERRED_TIMER_V87__) {
+      __TX2027_OTA_DEFERRED_TIMER_V87__ = setInterval(function () {
+        if (!__TX2027_OTA_PENDING_NEW_SIG_V87__) {
+          clearInterval(__TX2027_OTA_DEFERRED_TIMER_V87__);
+          __TX2027_OTA_DEFERRED_TIMER_V87__ = null;
+          return;
+        }
+        if (!isUserActivelyEditingFormV87_()) {
+          var sigToRun = __TX2027_OTA_PENDING_NEW_SIG_V87__;
+          var assetsToRun = __TX2027_OTA_PENDING_ASSETS_V87__;
+          __TX2027_OTA_PENDING_NEW_SIG_V87__ = '';
+          clearInterval(__TX2027_OTA_DEFERRED_TIMER_V87__);
+          __TX2027_OTA_DEFERRED_TIMER_V87__ = null;
+          executeSafeOtaNavigationReloadV87_(sigToRun, assetsToRun, false);
+        }
+      }, 4000);
+    }
+    return;
+  }
+  executeSafeOtaNavigationReloadV87_(probeRes.signature, probeRes.assetsToRefresh, false);
+}
+
+function applyDeferredOtaUpdateNow() {
+  var sig = __TX2027_OTA_PENDING_NEW_SIG_V87__ || ('manual_' + Date.now());
+  var assets = __TX2027_OTA_PENDING_ASSETS_V87__ || ['./app.js', './style.css', './tailwind-compiled.css'];
+  __TX2027_OTA_PENDING_NEW_SIG_V87__ = '';
+  executeSafeOtaNavigationReloadV87_(sig, assets, true);
+}
+window.applyDeferredOtaUpdateNow = applyDeferredOtaUpdateNow;
+
+function forceManualOtaRefreshNow() {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    if (typeof showToast === 'function') showToast('Điện thoại đang ngoại tuyến — vui lòng bật Wi-Fi/4G để tải giao diện mới!', 'error');
+    return;
+  }
+  executeSafeOtaNavigationReloadV87_('manual_' + Date.now(), ['./app.js?v=8.7.0', './style.css?v=8.7.0', './tailwind-compiled.css?v=8.7.0', './app.js', './style.css'], true);
+}
+window.forceManualOtaRefreshNow = forceManualOtaRefreshNow;
+
+function checkForLiveOtaWebUpdateV87_(reason) {
+  if (!isOtaHttpOriginCapableV87_()) return;
+  if (__TX2027_OTA_RELOADING_NOW_V87__ || __TX2027_OTA_CHECK_INFLIGHT_V87__) return;
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+  if (document.visibilityState === 'hidden') return;
+
+  var now = Date.now();
+  var minGapMs = (reason === 'wake' || reason === 'manual_sync') ? 6000 : 45000;
+  if ((now - __TX2027_OTA_LAST_CHECK_MS_V87__) < minGapMs) return;
+
+  __TX2027_OTA_CHECK_INFLIGHT_V87__ = true;
+  __TX2027_OTA_LAST_CHECK_MS_V87__ = now;
+
+  probeLiveServerOtaSignatureV87_().then(function (probeRes) {
+    __TX2027_OTA_CHECK_INFLIGHT_V87__ = false;
+    if (!probeRes || !probeRes.signature) return;
+
+    // Nếu lúc mới khởi động mà bản app.js đang chạy trong bộ nhớ có buildId khác với version.json mới trên GitHub -> cập nhật ngay!
+    if (!__TX2027_OTA_BASELINE_SIG_V87__) {
+      __TX2027_OTA_BASELINE_SIG_V87__ = probeRes.signature;
+      try {
+        var sp = new URLSearchParams(window.location.search || '');
+        if (sp.get('offline_fallback') === '1') {
+          // Điện thoại vừa có mạng trở lại sau khi mở bản dự phòng offline -> tự chuyển mượt lên bản Online mới nhất!
+          scheduleOrApplyOtaUpdateV87_(probeRes);
+          return;
+        }
+      } catch (e0) {}
+      if (probeRes.remoteBuildId && probeRes.remoteBuildId !== __TX2027_CLIENT_BUILD_ID_V87__) {
+        scheduleOrApplyOtaUpdateV87_(probeRes);
+      }
+      return;
+    }
+
+    // So sánh chữ ký trực tiếp trên GitHub/Cloudflare với chữ ký lúc mở App: khác nhau => có bản cập nhật mới!
+    if (probeRes.signature !== __TX2027_OTA_BASELINE_SIG_V87__) {
+      scheduleOrApplyOtaUpdateV87_(probeRes);
+    }
+  }).catch(function () {
+    __TX2027_OTA_CHECK_INFLIGHT_V87__ = false;
+  });
+}
+window.checkForLiveOtaWebUpdateV87_ = checkForLiveOtaWebUpdateV87_;
+
+(function initLiveOtaAutoUpdateWatcherV87_() {
+  if (typeof window === 'undefined' || window.__TX2027_OTA_WATCHER_BOUND_V87__) return;
+  window.__TX2027_OTA_WATCHER_BOUND_V87__ = true;
+
+  // Theo dõi thời điểm gõ phím gần nhất để không làm mới ngang khi đang nhập liệu
+  document.addEventListener('keydown', function () { __TX2027_LAST_KEYSTROKE_MS_V87__ = Date.now(); }, { passive: true });
+  document.addEventListener('input', function () { __TX2027_LAST_KEYSTROKE_MS_V87__ = Date.now(); }, { passive: true });
+
+  // 1. Chốt chữ ký gốc ngay sau khi khởi chạy 1.8 giây
+  setTimeout(function () {
+    checkForLiveOtaWebUpdateV87_('boot');
+  }, 1800);
+
+  // 2. Ngay khoảnh khắc bật sáng màn hình điện thoại hoặc mở lại App từ Đa nhiệm (Multitasking) -> kiểm tra tức thì!
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'visible') {
+      setTimeout(function () { checkForLiveOtaWebUpdateV87_('wake'); }, 120);
+    }
+  });
+
+  window.addEventListener('pageshow', function (ev) {
+    if (ev && ev.persisted) {
+      __TX2027_OTA_LAST_CHECK_MS_V87__ = 0;
+    }
+    setTimeout(function () { checkForLiveOtaWebUpdateV87_('wake'); }, 150);
+  });
+
+  window.addEventListener('focus', function () {
+    setTimeout(function () { checkForLiveOtaWebUpdateV87_('wake'); }, 180);
+  });
+
+  window.addEventListener('online', function () {
+    __TX2027_OTA_LAST_CHECK_MS_V87__ = 0;
+    setTimeout(function () { checkForLiveOtaWebUpdateV87_('wake'); }, 300);
+  });
+
+  // 3. Kiểm tra ngầm định kỳ mỗi 2 phút khi người dùng đang mở màn hình liên tục
+  setInterval(function () {
+    if (document.visibilityState === 'visible') {
+      checkForLiveOtaWebUpdateV87_('idle_timer');
+    }
+  }, 120000);
+})();
+
+// Khởi chạy ứng dụng sau khi toàn bộ phân hệ (V7.7 -> V8.7 Tự động cập nhật OTA Đa nhiệm) đã sẵn sàng
 if (document.readyState === 'loading') {
   document.addEventListener('DOMContentLoaded', bootApp);
 } else {

@@ -1,0 +1,6 @@
+{
+  "version": "8.7.0",
+  "buildId": "V8.7.0-OTA-MULTITASK",
+  "otaMultitaskAutoReload": true,
+  "channel": "github-cloudflare-ota"
+}

@@ -25,3 +25,8 @@
 .hover\:bg-sky-100\/70:hover{background-color:rgb(224 242 254 / 0.7)}
 .hover\:bg-stone-50\/90:hover{background-color:rgb(250 250 249 / 0.9)}
 @media (min-width: 1280px){.xl\:grid-cols-5{grid-template-columns:repeat(5,minmax(0,1fr))}}
+
+/* V8.7 OTA Banner Utilities */
+.z-\[95\]{z-index:95}
+.bg-emerald-800{--tw-bg-opacity:1;background-color:rgb(6 95 70 / var(--tw-bg-opacity, 1))}
+.hover\:bg-amber-300:hover{--tw-bg-opacity:1;background-color:rgb(252 211 77 / var(--tw-bg-opacity, 1))}

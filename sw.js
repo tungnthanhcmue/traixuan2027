@@ -2,7 +2,7 @@
  * Service Worker V8.6.0 – Hội trại Xuân Đinh Mùi 2027 (KTX ĐHSP TP.HCM)
  * Luôn ưu tiên tải trực tiếp HTML/CSS/JS mới nhất từ máy chủ (cache: 'no-store'), chỉ dùng bản lưu khi mất mạng.
  */
-const SW_CACHE_NAME = 'hcmue-traixuan2027-pwa-v860';
+const SW_CACHE_NAME = 'hcmue-traixuan2027-pwa-v870';
 const PRECACHE_ASSETS = [
   './favicon.ico',
   './icons/icon-192.png',
@@ -111,4 +111,16 @@ self.addEventListener('notificationclick', function (event) {
       }
     })
   );
+});
+
+self.addEventListener('message', function (event) {
+  if (!event || !event.data) return;
+  if (event.data.type === 'TX2027_FORCE_OTA_PURGE') {
+    self.skipWaiting();
+    event.waitUntil(
+      caches.keys().then(function (keys) {
+        return Promise.all(keys.map(function (k) { return caches.delete(k); }));
+      })
+    );
+  }
 });

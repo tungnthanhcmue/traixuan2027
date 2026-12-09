@@ -21,8 +21,9 @@
   <link rel="manifest" href="./manifest.webmanifest">
   <meta name="application-name" content="Trại Xuân 2027">
   <meta name="apple-mobile-web-app-title" content="Trại Xuân 2027">
-  <link rel="stylesheet" href="./tailwind-compiled.css?v=8.6.0">
-  <link rel="stylesheet" href="./style.css?v=8.6.0">
+  <meta name="tx2027-build-id" content="V8.7.0-OTA-MULTITASK">
+  <link rel="stylesheet" href="./tailwind-compiled.css?v=8.7.0">
+  <link rel="stylesheet" href="./style.css?v=8.7.0">
   <script>
     (function () {
       try {
@@ -373,6 +374,11 @@
           <div id="mobDrawerQuotaWrap" class="hidden flex items-center justify-between gap-2 bg-black/25 border border-amber-300/35 rounded-xl px-3 py-1.5 text-[11px]">
             <span class="font-bold text-amber-100">📧 Hạn mức Gmail: <b data-mail-quota-text="1" class="text-amber-300">--</b></span>
             <button type="button" onclick="refreshLiveMailQuota(false)" class="px-2 py-0.5 rounded-lg bg-amber-400 text-red-950 font-black text-[10.5px]">Cập nhật</button>
+          </div>
+
+          <div class="flex items-center justify-between gap-2 bg-black/20 border border-white/15 rounded-xl px-3 py-1.5 text-[10.5px]">
+            <span class="font-bold text-amber-100/95 truncate">⚡ Giao diện OTA <b id="lblDrawerOtaVersion">V8.7</b></span>
+            <button type="button" onclick="toggleMobileSidebar(false); forceManualOtaRefreshNow();" class="px-2 py-0.5 rounded-lg bg-white/20 active:bg-white/30 text-amber-50 border border-white/25 font-extrabold shrink-0">Làm mới giao diện</button>
           </div>
         </div>
 
@@ -3455,6 +3461,15 @@
 
 <div id="toastHost" class="fixed bottom-[76px] lg:bottom-5 left-3 right-3 sm:left-auto sm:right-4 z-[90] space-y-2 sm:max-w-sm pointer-events-none"></div>
 
-  <script src="./app.js?v=8.6.0" defer></script>
+  <div id="otaPendingUpdateBanner" class="hidden fixed top-16 left-1/2 -translate-x-1/2 z-[95] max-w-[92vw] sm:max-w-md bg-emerald-800 text-white border-2 border-amber-300 rounded-2xl shadow-2xl px-3.5 py-2.5 flex items-center justify-between gap-3 text-xs">
+    <div class="font-bold leading-snug">
+      ✨ Đã có bản cập nhật giao diện mới trên hệ thống!
+    </div>
+    <button type="button" onclick="applyDeferredOtaUpdateNow()" class="px-3 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-red-950 font-black shrink-0 shadow-xs">
+      Cập nhật ngay
+    </button>
+  </div>
+
+  <script src="./app.js?v=8.7.0" defer></script>
 </body>
 </html>
