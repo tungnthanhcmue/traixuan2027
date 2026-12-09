@@ -936,3 +936,24 @@ html.tx-native-app .subtab-btn:active {
     z-index: 25;
   }
 }
+
+
+/* ==========================================================================
+   V8.3 – APPLE iOS / iPHONE SAFE-AREA (DYNAMIC ISLAND & HOME INDICATOR)
+   ========================================================================== */
+.safe-top-drawer-ios {
+  padding-top: calc(1rem + env(safe-area-inset-top, 0px)) !important;
+}
+
+#gateLoginScreen {
+  padding-top: max(0.75rem, env(safe-area-inset-top, 0px));
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom, 0px));
+}
+
+#mainSidebar {
+  padding-bottom: calc(1.5rem + env(safe-area-inset-bottom, 0px));
+}
+
+#mobileBottomNav {
+  padding-bottom: env(safe-area-inset-bottom, 0px) !important;
+}

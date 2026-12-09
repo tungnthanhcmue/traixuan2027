@@ -192,8 +192,8 @@
             <i data-lucide="monitor-down" class="w-4 h-4"></i>
           </div>
           <div class="min-w-0">
-            <div class="text-[11.5px] font-extrabold text-red-900 leading-tight truncate">Tải App Máy tính &amp; Điện thoại Android</div>
-            <div class="text-[10.5px] text-stone-600 leading-snug truncate">Bộ cài Windows / macOS &amp; file APK Android chính thức</div>
+            <div class="text-[11.5px] font-extrabold text-red-900 leading-tight truncate">Cài App iPhone (iOS), Android &amp; Máy tính</div>
+            <div class="text-[10.5px] text-stone-600 leading-snug truncate">Hỗ trợ iPhone (.mobileconfig / Safari), Android (.APK) &amp; PC</div>
           </div>
         </div>
         <button type="button" onclick="openDesktopInstallModal()" class="px-3 py-1.5 rounded-xl bg-red-800 hover:bg-red-700 text-amber-100 text-[11px] font-extrabold shadow-xs shrink-0 transition cursor-pointer">
@@ -338,7 +338,7 @@
     
     <aside id="mainSidebar" class="fixed lg:sticky top-0 lg:top-[62px] left-0 z-[65] lg:z-20 w-[86vw] max-w-[316px] lg:w-64 h-[100dvh] lg:h-[calc(100vh-62px)] bg-white lg:bg-gradient-to-b lg:from-white/95 lg:via-amber-50/30 lg:to-rose-50/20 rounded-r-3xl lg:rounded-none border-r border-amber-200/90 p-3 pb-6 lg:pb-3 flex flex-col justify-between overflow-y-auto shadow-2xl lg:shadow-none transition-transform duration-200 ease-out -translate-x-full lg:translate-x-0 shrink-0">
       <div>
-        <div class="lg:hidden -mx-3 -mt-3 mb-3.5 tet-gradient text-white px-4 pt-4 pb-3.5 border-b-2 border-amber-400 shadow-sm space-y-3">
+        <div class="lg:hidden -mx-3 -mt-3 mb-3.5 tet-gradient safe-top-drawer-ios text-white px-4 pt-4 pb-3.5 border-b-2 border-amber-400 shadow-sm space-y-3">
           <div class="flex items-center justify-between gap-2.5">
             <div class="flex items-center gap-2.5 min-w-0">
               <div class="w-10 h-10 rounded-2xl bg-amber-400/25 border border-amber-300/70 text-amber-200 flex items-center justify-center shrink-0 shadow-inner text-lg">🌼</div>
@@ -3161,8 +3161,8 @@
           <img src="./icons/icon-192.png" alt="Trại Xuân 2027" class="w-8 h-8 rounded-lg object-contain" onerror="this.style.display='none'">
         </div>
         <div class="min-w-0">
-          <div class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-amber-400 text-red-950 text-[10px] font-black uppercase tracking-wide">Công cụ Desktop V7.8.1</div>
-          <h3 class="text-sm sm:text-base font-black text-amber-50 truncate mt-0.5">CÀI ĐẶT PHẦN MỀM TRỰC TIẾP LÊN MÁY TÍNH</h3>
+          <div class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-amber-400 text-red-950 text-[10px] font-black uppercase tracking-wide">Bộ cài Đa nền tảng V8.3</div>
+          <h3 class="text-sm sm:text-base font-black text-amber-50 truncate mt-0.5">CÀI ĐẶT ỨNG DỤNG TRÊN iPHONE, ANDROID &amp; MÁY TÍNH</h3>
         </div>
       </div>
       <button type="button" onclick="closeDesktopInstallModal()" class="p-1.5 rounded-xl hover:bg-white/20 text-white shrink-0" title="Đóng">
@@ -3228,6 +3228,34 @@
               <i data-lucide="laptop" class="w-3.5 h-3.5 text-slate-700"></i>
               <span>Tải Tool Cài đặt cho MacBook (.COMMAND)</span>
             </button>
+          </div>
+        </div>
+      </div>
+
+      <div id="iosInstallGuideCardInModal" class="p-4 rounded-2xl bg-gradient-to-br from-rose-50 via-amber-50/75 to-white border-2 border-red-300 shadow-sm space-y-3">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+          <div class="space-y-0.5">
+            <div class="inline-flex items-center gap-1.5 text-[10px] font-black uppercase text-red-900 bg-amber-300/85 px-2.5 py-0.5 rounded-full">🍎 DÀNH CHO iPHONE &amp; iPAD (iOS / iPadOS)</div>
+            <h4 class="text-xs sm:text-sm font-black text-slate-900">Cài đặt Ứng dụng Trại Xuân 2027 lên Màn hình chính iPhone</h4>
+          </div>
+          <a href="./HoiTraiXuan2027-iOS-iPhone.mobileconfig" onclick="return handleDownloadIosMobileConfig(event)" class="px-3.5 py-2.5 rounded-xl tet-gradient hover:opacity-95 text-amber-50 font-extrabold text-xs shadow-md shrink-0 inline-flex items-center justify-center gap-1.5 transition cursor-pointer">
+            <i data-lucide="download" class="w-4 h-4 text-amber-300"></i>
+            <span>⬇ Tải Hồ sơ Cài App iPhone</span>
+          </a>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-[11px]">
+          <div class="p-3 rounded-xl bg-white/95 border border-amber-200/90 space-y-1">
+            <div class="font-black text-red-900">Cách 1: Cài bằng nút Tải Hồ sơ ở trên</div>
+            <p class="text-slate-600 leading-relaxed">
+              Mở trang này bằng <b>Safari</b> → bấm <b>Tải Hồ sơ Cài App iPhone</b> → chọn <b>Cho phép (Allow)</b> → mở <b>Cài đặt (Settings)</b> của iPhone → bấm <b>Đã tải về Hồ sơ</b> (ngay dưới tên Apple ID) → bấm <b>Cài đặt (Install)</b>.
+            </p>
+          </div>
+          <div class="p-3 rounded-xl bg-white/95 border border-emerald-200/90 space-y-1">
+            <div class="font-black text-emerald-900">Cách 2: Cài nhanh 3 giây &amp; Nhận Thông báo đẩy</div>
+            <p class="text-slate-600 leading-relaxed">
+              Trên trình duyệt <b>Safari</b> của iPhone, chạm nút <b>Chia sẻ [↑]</b> ở thanh dưới cùng → kéo xuống chọn <b>"Thêm vào MH chính" (Add to Home Screen)</b> → bấm <b>Thêm (Add)</b> là xong!
+            </p>
           </div>
         </div>
       </div>
