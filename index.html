@@ -21,8 +21,8 @@
   <link rel="manifest" href="./manifest.webmanifest">
   <meta name="application-name" content="Trại Xuân 2027">
   <meta name="apple-mobile-web-app-title" content="Trại Xuân 2027">
-  <link rel="stylesheet" href="./tailwind-compiled.css">
-  <link rel="stylesheet" href="./style.css">
+  <link rel="stylesheet" href="./tailwind-compiled.css?v=8.6.0">
+  <link rel="stylesheet" href="./style.css?v=8.6.0">
   <script>
     (function () {
       try {
@@ -2389,8 +2389,8 @@
               <button type="button" onclick="openBulkSendStaffMailModal()" class="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shadow-xs inline-flex items-center gap-1.5">
                 <i data-lucide="mail-check" class="w-4 h-4"></i> Gửi Mail Tài khoản (BTC / TT / TP)
               </button>
-              <button type="button" onclick="switchTab('loginlogs')" class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold shadow-xs inline-flex items-center gap-1.5" title="Xem toàn bộ tài khoản BTC & Trại sinh đã đăng nhập, lần cuối và thiết bị App Android / iPhone / Web">
-                <i data-lucide="smartphone" class="w-3.5 h-3.5"></i> Nhật ký Đăng nhập (Android/iPhone/Web)
+              <button type="button" onclick="switchTab('loginlogs')" class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold shadow-xs inline-flex items-center gap-1.5" title="Xem toàn bộ tài khoản BTC & Trại sinh đã đăng nhập, bao gồm đăng nhập cũ và thiết bị Android / iPhone / Web">
+                <i data-lucide="smartphone" class="w-3.5 h-3.5"></i> Nhật ký Đăng nhập (Android/iPhone/Web &amp; Cũ)
               </button>
               <button type="button" onclick="openUserAccountModal()" class="px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold">+ Tạo tài khoản mới</button>
             </div>
@@ -2415,12 +2415,16 @@
               </select>
               <select id="fltAdminUserLogin" onchange="renderAdminUsersTable()" class="border border-stone-300 rounded-xl px-2.5 py-1.5 bg-white font-semibold text-slate-800">
                 <option value="all">Tất cả TT đăng nhập</option>
-                <option value="logged_in">Đã từng đăng nhập</option>
+                <option value="logged_in">Đã từng đăng nhập (Mới + Cũ)</option>
                 <option value="never">Chưa từng đăng nhập</option>
-                <option value="app_android">Qua App Android (.APK)</option>
-                <option value="app_iphone">Qua App iPhone (iOS)</option>
-                <option value="app_pc">Qua App Máy tính (PC)</option>
-                <option value="web">Qua Trình duyệt Web</option>
+                <option value="any_android">📱 Trên Android (App APK + Web)</option>
+                <option value="app_android">├ 📱 Chỉ App Android (.APK)</option>
+                <option value="web_android">└ 🌐 Chỉ Web trên Android</option>
+                <option value="any_iphone">🍎 Trên iPhone/iOS (App + Web)</option>
+                <option value="app_iphone">├ 🍎 Chỉ App iPhone</option>
+                <option value="web_iphone">└ 🌐 Chỉ Web trên iPhone</option>
+                <option value="any_pc">💻 Trên Máy tính (App + Web PC)</option>
+                <option value="historical">📜 Đăng nhập cũ (Trước V8.5)</option>
               </select>
               <input type="text" id="inpAdminUserSearch" oninput="debouncedUiSearch('admuser', renderAdminUsersTable)" placeholder="Tìm Username, họ tên, email, mã trại..." class="border border-stone-300 rounded-xl px-3 py-1.5 bg-white w-full sm:w-60">
             </div>
@@ -2448,23 +2452,36 @@
       </section>
 
       <!-- ===============================================================
-           PANE V8.5: GIÁM SÁT TÀI KHOẢN & LỊCH SỬ ĐĂNG NHẬP ĐA NỀN TẢNG
-           Quyền: Admin & Thường trực BTC (hoặc vai trò có quyền manage_users)
+           PANE V8.6: GIÁM SÁT TÀI KHOẢN ĐA NỀN TẢNG & KHÔI PHỤC ĐĂNG NHẬP CŨ
            =============================================================== -->
       <section id="pane-loginlogs" class="tab-pane hidden space-y-4">
+        <div id="bannerLoginOldGasWarning" class="hidden rounded-2xl p-3.5 bg-amber-50 border-2 border-amber-400 text-xs text-amber-950 space-y-1">
+          <div class="font-extrabold text-red-800 flex items-center gap-1.5">
+            <i data-lucide="alert-triangle" class="w-4 h-4 shrink-0"></i>
+            <span>Máy chủ Google Apps Script chưa được xuất bản lên Phiên bản mới (V8.6)!</span>
+          </div>
+          <p class="leading-relaxed">
+            Để hệ thống ghi nhận đăng nhập từ <b>iPhone, Android</b> và <b>khôi phục toàn bộ lịch sử đăng nhập cũ</b>, bạn hãy dán file <b>Code.gs</b> mới vào Google Apps Script rồi bấm <b>Triển khai (Deploy) → Quản lý nội dung triển khai (Manage deployments) → Bấm biểu tượng bút sửa ✏️ → Phiên bản: Phiên bản mới (New version) → Triển khai</b>.
+          </p>
+        </div>
+
         <div class="glass-card rounded-2xl p-4 space-y-3.5 border-l-4 border-l-emerald-600">
           <div class="flex items-start justify-between gap-3 flex-wrap">
             <div>
               <h2 class="text-base font-extrabold text-red-900 flex items-center gap-2">
                 <i data-lucide="shield-check" class="w-5 h-5 text-emerald-700 shrink-0"></i>
-                <span>GIÁM SÁT TÀI KHOẢN &amp; NHẬT KÝ ĐĂNG NHẬP ĐA NỀN TẢNG</span>
+                <span>GIÁM SÁT TÀI KHOẢN &amp; NHẬT KÝ ĐĂNG NHẬP (MỚI &amp; LỊCH SỬ CŨ)</span>
               </h2>
               <p class="text-xs text-stone-600 mt-0.5">
-                Theo dõi trực tiếp tài khoản nào đã từng đăng nhập (<b>Ban Tổ chức, Trại trưởng, Trại phó &amp; Trại sinh</b>), <b>thời điểm đăng nhập cuối</b> và truy cập qua <b>App Android</b>, <b>App iPhone</b>, <b>App Máy tính</b> hay <b>Trình duyệt Web</b>.
+                Hiển thị đầy đủ các tài khoản đã từng đăng nhập (cả <b>lần đăng nhập cũ</b> trước đây và trực tiếp thời gian thực), thời điểm gần nhất và thiết bị truy cập: <b>App Android</b>, <b>Web Android</b>, <b>App iPhone</b>, <b>Web iPhone</b> hay <b>Máy tính</b>.
               </p>
             </div>
             <div class="flex items-center gap-2 flex-wrap">
               <span id="lblLoginMonitorSyncTime" class="text-[11px] font-semibold text-stone-500"></span>
+              <button type="button" id="btnRebuildHistLogins" onclick="rebuildHistoricalLoginsNow()" class="px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold shadow-xs inline-flex items-center gap-1.5" title="Quét toàn bộ bảng dữ liệu trên Google Sheets để khôi phục các phiên đăng nhập cũ trước đây">
+                <i data-lucide="history" class="w-3.5 h-3.5"></i>
+                <span>Quét đăng nhập cũ</span>
+              </button>
               <button type="button" id="btnRefreshLoginActivity" onclick="refreshLoginActivityNow()" class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shadow-xs inline-flex items-center gap-1.5">
                 <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
                 <span>Làm mới trực tiếp</span>
@@ -2482,20 +2499,20 @@
               <div class="text-xl font-black text-slate-900 mt-0.5"><span id="kpiLoginTotalLogged">0</span> TK</div>
               <div id="lblKpiLoginTotalSub" class="text-[11px] text-stone-600 mt-0.5">BTC/ĐH: 0 • Trại sinh: 0</div>
             </div>
-            <div onclick="quickFilterLoginPlatform('app_android', 'logged_in_all')" class="cursor-pointer p-3 rounded-2xl bg-emerald-50/80 hover:bg-emerald-100/70 border border-emerald-200 transition">
-              <div class="text-emerald-800 font-bold uppercase text-[10.5px] flex items-center gap-1">📱 App Android (.APK)</div>
+            <div onclick="quickFilterLoginPlatform('any_android', 'logged_in_all')" class="cursor-pointer p-3 rounded-2xl bg-emerald-50/80 hover:bg-emerald-100/70 border border-emerald-200 transition">
+              <div class="text-emerald-800 font-bold uppercase text-[10.5px] flex items-center gap-1">📱 Trên Android</div>
               <div class="text-xl font-black text-emerald-700 mt-0.5"><span id="kpiLoginAndroid">0</span> TK</div>
-              <div id="lblKpiLoginAndroidSub" class="text-[11px] text-emerald-800/80 mt-0.5">Lần cuối trên App Android</div>
+              <div id="lblKpiLoginAndroidSub" class="text-[11px] text-emerald-800/80 mt-0.5">App APK: 0 • Web ĐT: 0</div>
             </div>
-            <div onclick="quickFilterLoginPlatform('app_iphone', 'logged_in_all')" class="cursor-pointer p-3 rounded-2xl bg-indigo-50/80 hover:bg-indigo-100/70 border border-indigo-200 transition">
-              <div class="text-indigo-900 font-bold uppercase text-[10.5px] flex items-center gap-1">🍎 App iPhone (iOS)</div>
+            <div onclick="quickFilterLoginPlatform('any_iphone', 'logged_in_all')" class="cursor-pointer p-3 rounded-2xl bg-indigo-50/80 hover:bg-indigo-100/70 border border-indigo-200 transition">
+              <div class="text-indigo-900 font-bold uppercase text-[10.5px] flex items-center gap-1">🍎 Trên iPhone / iOS</div>
               <div class="text-xl font-black text-indigo-700 mt-0.5"><span id="kpiLoginIphone">0</span> TK</div>
-              <div id="lblKpiLoginIphoneSub" class="text-[11px] text-indigo-800/80 mt-0.5">Lần cuối trên App iPhone</div>
+              <div id="lblKpiLoginIphoneSub" class="text-[11px] text-indigo-800/80 mt-0.5">App iPhone: 0 • Web iOS: 0</div>
             </div>
-            <div onclick="quickFilterLoginPlatform('web_or_pc', 'logged_in_all')" class="cursor-pointer p-3 rounded-2xl bg-sky-50/80 hover:bg-sky-100/70 border border-sky-200 transition">
-              <div class="text-sky-900 font-bold uppercase text-[10.5px] flex items-center gap-1">🌐 Trình duyệt Web &amp; PC</div>
+            <div onclick="quickFilterLoginPlatform('pc_or_hist', 'logged_in_all')" class="cursor-pointer p-3 rounded-2xl bg-sky-50/80 hover:bg-sky-100/70 border border-sky-200 transition">
+              <div class="text-sky-900 font-bold uppercase text-[10.5px] flex items-center gap-1">💻 Máy tính &amp; Phiên cũ</div>
               <div class="text-xl font-black text-sky-700 mt-0.5"><span id="kpiLoginWebPc">0</span> TK</div>
-              <div id="lblKpiLoginWebPcSub" class="text-[11px] text-sky-800/80 mt-0.5">Web: 0 • App PC: 0</div>
+              <div id="lblKpiLoginWebPcSub" class="text-[11px] text-sky-800/80 mt-0.5">Web/App PC: 0 • Cũ: 0</div>
             </div>
             <div onclick="quickFilterLoginPlatform('all', 'staff_never')" class="cursor-pointer p-3 rounded-2xl bg-amber-50/90 hover:bg-amber-100/80 border border-amber-300 transition col-span-2 sm:col-span-1">
               <div class="text-amber-900 font-bold uppercase text-[10.5px]">TK Điều hành chưa ĐN</div>
@@ -2518,19 +2535,25 @@
 
             <div class="flex items-center gap-2 flex-wrap flex-1 justify-end">
               <select id="fltLoginGroup" onchange="renderLoginMonitorModule()" class="border border-stone-300 rounded-xl px-2.5 py-1.5 bg-white font-semibold text-slate-800">
-                <option value="logged_in_all">Tất cả TK đã từng đăng nhập</option>
+                <option value="logged_in_all">Tất cả TK đã từng đăng nhập (Mới + Cũ)</option>
                 <option value="all_staff_with_unlogged">Tất cả TK BTC &amp; Điều hành (cả chưa ĐN)</option>
                 <option value="staff_logged_in">Nhân sự BTC / TT / TP đã đăng nhập</option>
                 <option value="staff_never">Nhân sự BTC / TT / TP CHƯA đăng nhập</option>
-                <option value="camper_logged_in">Trại sinh đã đăng nhập (OTP)</option>
+                <option value="camper_logged_in">Trại sinh đã đăng nhập (OTP / Dữ liệu cũ)</option>
               </select>
               <select id="fltLoginPlatform" onchange="renderLoginMonitorModule()" class="border border-stone-300 rounded-xl px-2.5 py-1.5 bg-white font-semibold text-slate-800">
-                <option value="all">Tất cả nguồn (App / Web)</option>
-                <option value="app_android">📱 App Android (.APK)</option>
-                <option value="app_iphone">🍎 App iPhone (iOS)</option>
-                <option value="app_pc">💻 App Máy tính (PC/Mac)</option>
-                <option value="web">🌐 Trình duyệt Web</option>
-                <option value="web_or_pc">🌐 Web + App Máy tính</option>
+                <option value="all">Tất cả nguồn (Android / iPhone / Web / Cũ)</option>
+                <option value="any_android">📱 Tất cả Android (App APK + Web Android)</option>
+                <option value="app_android">├ 📱 Chỉ App Android (.APK)</option>
+                <option value="web_android">└ 🌐 Chỉ Web trên Android</option>
+                <option value="any_iphone">🍎 Tất cả iPhone / iOS (App + Web iPhone)</option>
+                <option value="app_iphone">├ 🍎 Chỉ App iPhone (App cài đặt)</option>
+                <option value="web_iphone">└ 🌐 Chỉ Web trên iPhone (Safari/Zalo)</option>
+                <option value="any_pc">💻 Tất cả Máy tính (Web PC + App PC)</option>
+                <option value="app_pc">├ 💻 Chỉ App Máy tính</option>
+                <option value="web_pc">└ 🌐 Chỉ Web trên Máy tính</option>
+                <option value="historical">📜 Phiên đăng nhập cũ (Trước V8.5)</option>
+                <option value="pc_or_hist">💻 Máy tính + Phiên cũ</option>
               </select>
               <select id="fltLoginCamp" onchange="renderLoginMonitorModule()" class="border border-stone-300 rounded-xl px-2.5 py-1.5 bg-white font-semibold text-slate-800">
                 <option value="all">Tất cả Tiểu trại</option>
@@ -3432,6 +3455,6 @@
 
 <div id="toastHost" class="fixed bottom-[76px] lg:bottom-5 left-3 right-3 sm:left-auto sm:right-4 z-[90] space-y-2 sm:max-w-sm pointer-events-none"></div>
 
-  <script src="./app.js" defer></script>
+  <script src="./app.js?v=8.6.0" defer></script>
 </body>
 </html>

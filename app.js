@@ -129,7 +129,9 @@ const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbznTzGA3FV2yj2DT69Y
     'saveWebNotificationGas',
     'deleteWebNotificationGas',
     'pollLatestNotificationsGas',
-    'getLoginActivityGas'
+    'getLoginActivityGas',
+    'pingActiveSessionPlatformGas',
+    'rebuildHistoricalLoginsGas'
   ];
 
   function invokeGasApi(action, args, successCb, failureCb, userObj) {
@@ -158,7 +160,27 @@ const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbznTzGA3FV2yj2DT69Y
       body: JSON.stringify({
         action: action,
         args: Array.isArray(args) ? args : [],
-        clientOrigin: window.location.origin || ''
+        clientOrigin: (typeof window !== 'undefined' && window.location && window.location.origin) || '',
+        clientHref: (typeof window !== 'undefined' && window.location && window.location.href) || '',
+        clientUa: (typeof navigator !== 'undefined' && navigator.userAgent) || '',
+        clientStandalone: Boolean(
+          (typeof window !== 'undefined' && window.navigator && window.navigator.standalone === true) ||
+          (typeof window !== 'undefined' && window.matchMedia && (
+            window.matchMedia('(display-mode: standalone)').matches ||
+            window.matchMedia('(display-mode: window-controls-overlay)').matches
+          ))
+        ),
+        hasAndroidNativeBridge: Boolean(typeof window !== 'undefined' && window.Tx2027AndroidNative),
+        clientMeta: typeof window.detectClientLoginPlatformV86_ === 'function' ? window.detectClientLoginPlatformV86_() : null,
+        authActor: (typeof APP !== 'undefined' && APP && APP.user) ? {
+          username: APP.user.username || '',
+          mssv: APP.user.mssv || (APP.user.studentInfo && APP.user.studentInfo.MSSV) || '',
+          email: APP.user.email || '',
+          fullName: APP.user.fullName || '',
+          role: APP.user.role || '',
+          maTrai: APP.user.maTrai || '',
+          isStudent: !!APP.user.isStudent
+        } : null
       }),
       signal: controller ? controller.signal : undefined
     })
@@ -861,8 +883,8 @@ function ensureV42CampAndUiSchema(dbObj) {
   if (!Array.isArray(dbObj.webNotifications)) dbObj.webNotifications = [];
   if (!Array.isArray(dbObj.loginSummaries)) dbObj.loginSummaries = [];
   if (!Array.isArray(dbObj.loginLogs)) dbObj.loginLogs = [];
-  if (typeof syncUserLoginFieldsFromSummariesV85_ === 'function') {
-    syncUserLoginFieldsFromSummariesV85_(dbObj);
+  if (typeof syncUserLoginFieldsFromSummariesV86_ === 'function') {
+    syncUserLoginFieldsFromSummariesV86_(dbObj);
   }
   syncClientShirtRegsToMainRegs(dbObj);
   var uiDef = (typeof DEFAULT_UI_CONFIG === "undefined" ? "undefined" : _typeof(DEFAULT_UI_CONFIG)) === 'object' && DEFAULT_UI_CONFIG ? DEFAULT_UI_CONFIG : {};
@@ -1732,7 +1754,7 @@ function buildClientUserContext(userOverride) {
     email: u.email || '',
     mssv: u.mssv || (u.studentInfo && u.studentInfo.MSSV) || '',
     allowedCamps: Array.isArray(al) ? al : null,
-    clientMeta: typeof detectClientLoginPlatformV85_ === 'function' ? detectClientLoginPlatformV85_() : null
+    clientMeta: typeof detectClientLoginPlatformV86_ === 'function' ? detectClientLoginPlatformV86_() : null
   };
 }
 // ============================================================================
@@ -2791,7 +2813,7 @@ function resumeSavedSessionFromServer_(savedSession) {
   var reqArg = JSON.stringify({
     sessionToken: token,
     userCtx: buildClientUserContext(currentUser),
-    clientMeta: typeof detectClientLoginPlatformV85_ === 'function' ? detectClientLoginPlatformV85_() : null
+    clientMeta: typeof detectClientLoginPlatformV86_ === 'function' ? detectClientLoginPlatformV86_() : null
   });
 
   var fallbackLoadDb = function () {
@@ -3011,6 +3033,9 @@ function applyLoadedGasDb(res) {
     }
     if (!Array.isArray(res.db.loginLogs) && DB && Array.isArray(DB.loginLogs)) {
       res.db.loginLogs = DB.loginLogs;
+    }
+    if (res.db._loginEngineVersion) {
+      APP.backendLoginEngineVersion = res.db._loginEngineVersion;
     }
     var hadLoadedBefore = !!APP.webNotifInitialSeeded;
     DB = ensureV42CampAndUiSchema(res.db);
@@ -3272,7 +3297,7 @@ function gateVerifyOtp() {
       btn.innerText = 'Đang xác nhận OTP & vào hệ thống...';
     }
     showGateAlert('Đang xác thực mã OTP và tải dữ liệu Hội trại Xuân 2027...', 'info');
-    callGasWithRetry('verifyStudentOtpAndLogin', [lookupKey, otp, true, detectClientLoginPlatformV85_()], function (res) {
+    callGasWithRetry('verifyStudentOtpAndLogin', [lookupKey, otp, true, detectClientLoginPlatformV86_()], function (res) {
       if (!res || !res.success) {
         finishAuthLock(btn, defaultLbl);
         showGateAlert(res ? esc(res.message) : 'Xác thực OTP thất bại!');
@@ -3331,7 +3356,7 @@ function gateStaffLogin() {
     btn.disabled = true;
     btn.innerText = 'Đang đăng nhập & tải dữ liệu...';
     showGateAlert('Đang xác thực tài khoản và đồng bộ dữ liệu Hội trại Xuân 2027...', 'info');
-    callGasWithRetry('loginUser', [u, p, true, detectClientLoginPlatformV85_()], function (res) {
+    callGasWithRetry('loginUser', [u, p, true, detectClientLoginPlatformV86_()], function (res) {
       if (!res || !res.success) {
         finishAuthLock(btn, defaultLbl);
         showGateAlert(res ? esc(res.message) : 'Đăng nhập thất bại!');
@@ -3555,7 +3580,7 @@ function verifyStudentOtpModal() {
   }
   if (isGasRuntime()) {
     var lookupKey = APP.otpPending && (APP.otpPending.otpKey || APP.otpPending.email) || '';
-    callGasWithRetry('verifyStudentOtpAndLogin', [lookupKey, entered, true, detectClientLoginPlatformV85_()], function (res) {
+    callGasWithRetry('verifyStudentOtpAndLogin', [lookupKey, entered, true, detectClientLoginPlatformV86_()], function (res) {
       if (!res || !res.success) {
         showToast(res ? res.message : 'Xác thực OTP thất bại!', 'error');
         return;
@@ -3617,7 +3642,7 @@ function loginStaffModal() {
       btn.disabled = true;
       btn.innerText = 'Đang đăng nhập...';
     }
-    callGasWithRetry('loginUser', [u, p, true, detectClientLoginPlatformV85_()], function (res) {
+    callGasWithRetry('loginUser', [u, p, true, detectClientLoginPlatformV86_()], function (res) {
       if (!res || !res.success) {
         finishAuthLock(btn, defaultLbl);
         showToast(res ? res.message : 'Sai tên đăng nhập hoặc mật khẩu!', 'error');
@@ -10196,8 +10221,8 @@ function isStaffMailTargetRole(roleCode) {
 function renderAdminUsersTable() {
   var tb = document.getElementById('tbodyUsersList');
   if (!tb || !DB || !Array.isArray(DB.users)) return;
-  if (typeof syncUserLoginFieldsFromSummariesV85_ === 'function') {
-    syncUserLoginFieldsFromSummariesV85_(DB);
+  if (typeof syncUserLoginFieldsFromSummariesV86_ === 'function') {
+    syncUserLoginFieldsFromSummariesV86_(DB);
   }
   DB.users.forEach(function (u) {
     if (!u.Email) {
@@ -10226,7 +10251,7 @@ function renderAdminUsersTable() {
     return String(u.TrangThaiMailTK || '').indexOf('Đã gửi') === 0;
   }).length;
   var allLoggedCount = DB.users.filter(function (u) {
-    return hasUserEverLoggedInV85_(u);
+    return hasUserEverLoggedInV86_(u);
   }).length;
   var statsEl = document.getElementById('lblAdminUserMailStats');
   if (statsEl) {
@@ -10245,12 +10270,12 @@ function renderAdminUsersTable() {
     if (mailFlt === 'sent' && !isSent) return false;
     if (mailFlt === 'missing_email' && hasEm) return false;
 
-    var hasLogged = hasUserEverLoggedInV85_(u);
-    var platCode = resolvePlatformCodeFromLabelV85_(u.MaNenTangCuoi || u.NenTangDangNhap);
+    var hasLogged = hasUserEverLoggedInV86_(u);
+    var platCode = resolvePlatformCodeFromLabelV86_(u.MaNenTangCuoi || u.NenTangDangNhap, u.ChiTietThietBi);
     if (loginFlt === 'logged_in' && !hasLogged) return false;
     if (loginFlt === 'never' && hasLogged) return false;
-    if (['app_android', 'app_iphone', 'app_pc', 'web'].indexOf(loginFlt) !== -1) {
-      if (!hasLogged || platCode !== loginFlt) return false;
+    if (loginFlt !== 'all' && loginFlt !== 'logged_in' && loginFlt !== 'never') {
+      if (!matchesPlatformFilterV86_(platCode, hasLogged, loginFlt)) return false;
     }
 
     if (q) {
@@ -10280,7 +10305,7 @@ function renderAdminUsersTable() {
       ? '<div class="font-semibold text-slate-800">' + esc(u.Email) + '</div>'
       : '<button type="button" onclick="openUserAccountModal(\'' + esc(u.Username) + '\')" class="text-[11px] font-bold text-amber-700 hover:underline">+ Bổ sung Email</button>';
 
-    var loginCellHtml = renderCompactUserLoginCellV85_(u);
+    var loginCellHtml = renderCompactUserLoginCellV86_(u);
 
     var canSendBtn = u.Role !== 'trai_sinh';
     var sendBtnHtml = canSendBtn
@@ -20053,7 +20078,9 @@ function initDesktopPwaAndDeepLinkSupport_() {
 
   if ('serviceWorker' in navigator && !window.Tx2027AndroidNative && !/appassets\./i.test(window.location.hostname || '') && (window.location.protocol === 'https:' || window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')) {
     window.addEventListener('load', function () {
-      navigator.serviceWorker.register('./sw.js').catch(function () {});
+      navigator.serviceWorker.register('./sw.js?v=8.6.0').then(function (reg) {
+        try { if (reg && typeof reg.update === 'function') reg.update(); } catch (e) {}
+      }).catch(function () {});
     });
     navigator.serviceWorker.addEventListener('message', function (ev) {
       if (ev && ev.data && ev.data.type === 'TX2027_OPEN_TAB' && ev.data.tab && APP && APP.user) {
@@ -20404,28 +20431,37 @@ window.handleDownloadIosMobileConfig = handleDownloadIosMobileConfig;
 
 
 /* ============================================================================
- * PHÂN HỆ V8.5: NHẬN DIỆN THIẾT BỊ & GIÁM SÁT LỊCH SỬ ĐĂNG NHẬP ĐA NỀN TẢNG
- * - Phân loại chính xác: App Android (.APK), App iPhone (iOS), App Máy tính (PC/Mac), Trình duyệt Web
- * - Hiển thị danh sách tài khoản đã từng đăng nhập, chưa đăng nhập, lần cuối & xuất Excel
+ * PHÂN HỆ V8.6: NHẬN DIỆN CHÍNH XÁC 6 KÊNH THIẾT BỊ (APP ANDROID, WEB ANDROID,
+ * APP IPHONE, WEB IPHONE, APP MÁY TÍNH, WEB MÁY TÍNH) & KHÔI PHỤC ĐĂNG NHẬP CŨ
  * ============================================================================ */
-var __TX2027_LOGIN_VIEW_MODE_V85__ = 'summary';
-var __TX2027_LOGIN_REFRESH_BUSY_V85__ = false;
+var __TX2027_LOGIN_VIEW_MODE_V86__ = 'summary';
+var __TX2027_LOGIN_REFRESH_BUSY_V86__ = false;
+var __TX2027_HIST_REBUILD_BUSY_V86__ = false;
+var __TX2027_LAST_ACTIVE_PING_MS_V86__ = 0;
 
-function detectClientLoginPlatformV85_() {
+function detectClientLoginPlatformV86_() {
   try {
     var ua = (typeof navigator !== 'undefined' && navigator.userAgent) ? String(navigator.userAgent) : '';
     var plat = (typeof navigator !== 'undefined' && navigator.platform) ? String(navigator.platform) : '';
     var maxTp = (typeof navigator !== 'undefined' && typeof navigator.maxTouchPoints === 'number') ? navigator.maxTouchPoints : 0;
-    var sp = new URLSearchParams((typeof window !== 'undefined' && window.location && window.location.search) || '');
+    var searchStr = (typeof window !== 'undefined' && window.location && window.location.search) || '';
+    var sp = new URLSearchParams(searchStr);
     var host = (typeof window !== 'undefined' && window.location && window.location.hostname) ? String(window.location.hostname) : '';
 
-    var isAndroidApk = Boolean(
-      (typeof window !== 'undefined' && window.Tx2027AndroidNative) ||
-      /HoiTraiXuan2027AndroidAPK/i.test(ua) ||
-      sp.get('android_apk') === '1' ||
-      /appassets\.traixuan2027/i.test(host)
-    );
+    // Ghi nhớ cờ phiên nếu mở từ URL ?android_apk=1 hoặc ?ios_app=1 (phòng trường hợp đổi hash/query trong phiên)
+    try {
+      if (sp.get('android_apk') === '1') sessionStorage.setItem('TX2027_ANDROID_APK_FLAG', '1');
+      if (sp.get('ios_app') === '1') sessionStorage.setItem('TX2027_IOS_APP_FLAG', '1');
+    } catch (e0) {}
 
+    var savedApkFlag = false;
+    var savedIosFlag = false;
+    try {
+      savedApkFlag = sessionStorage.getItem('TX2027_ANDROID_APK_FLAG') === '1';
+      savedIosFlag = sessionStorage.getItem('TX2027_IOS_APP_FLAG') === '1';
+    } catch (e1) {}
+
+    var isSocialInApp = /Zalo|FBAN|FBAV|Messenger|Instagram|Line\/|TikTok/i.test(ua);
     var isIosOs = /iPhone|iPad|iPod/i.test(ua) || (plat === 'MacIntel' && maxTp > 1);
     var isAndroidOs = /Android/i.test(ua);
     var isStandaloneDisplay = Boolean(
@@ -20436,15 +20472,20 @@ function detectClientLoginPlatformV85_() {
       ))
     );
 
-    // 1. Ưu tiên kiểm tra App Android (.APK) trước tiên
+    // 1. App Android (.APK) — kiểm tra cầu nối Java, UA APK, tham số URL, kênh appassets và cờ Android WebView (; wv)
+    var isAndroidApk = Boolean(
+      (typeof window !== 'undefined' && window.Tx2027AndroidNative) ||
+      /HoiTraiXuan2027AndroidAPK/i.test(ua) ||
+      sp.get('android_apk') === '1' ||
+      savedApkFlag ||
+      /appassets\.traixuan2027/i.test(host) ||
+      (isAndroidOs && /;\s*wv\)/i.test(ua) && !isSocialInApp)
+    );
     if (isAndroidApk) {
       var andVerMatch = ua.match(/Android\s+([0-9.]+)/i);
       var apkVerMatch = ua.match(/HoiTraiXuan2027AndroidAPK\/([^\s)]+)/i);
-      var parts = [];
-      if (andVerMatch && andVerMatch[1]) parts.push('Android ' + andVerMatch[1]);
-      else parts.push('Điện thoại Android');
-      if (apkVerMatch && apkVerMatch[1]) parts.push('APK ' + apkVerMatch[1]);
-      else parts.push('Ứng dụng APK');
+      var parts = [andVerMatch && andVerMatch[1] ? ('Android ' + andVerMatch[1]) : 'Điện thoại Android'];
+      parts.push(apkVerMatch && apkVerMatch[1] ? ('APK ' + apkVerMatch[1]) : 'Ứng dụng APK');
       return {
         platformCode: 'app_android',
         platformLabel: 'App Android',
@@ -20452,67 +20493,119 @@ function detectClientLoginPlatformV85_() {
       };
     }
 
-    // 2. Kiểm tra App iPhone / iPad cài qua Hồ sơ .mobileconfig hoặc Màn hình chính
-    if (isIosOs && (isStandaloneDisplay || sp.get('ios_app') === '1')) {
-      var iosDeviceName = /iPad/i.test(ua) || (plat === 'MacIntel' && maxTp > 1 && !/iPhone/i.test(ua)) ? 'iPad' : 'iPhone';
+    // 2. App iPhone / iPad (cài qua Hồ sơ .mobileconfig hoặc Màn hình chính iOS WebClip)
+    var isIosWebClipUa = isIosOs && /Mobile\//i.test(ua) && !/Safari\/|CriOS\/|FxiOS\/|EdgiOS\/|OPiOS\//i.test(ua) && !isSocialInApp;
+    if (isIosOs && (isStandaloneDisplay || sp.get('ios_app') === '1' || savedIosFlag || isIosWebClipUa)) {
+      var iosDev = /iPad/i.test(ua) || (plat === 'MacIntel' && maxTp > 1 && !/iPhone/i.test(ua)) ? 'iPad' : 'iPhone';
       var iosVerMatch = ua.match(/OS\s+([0-9_]+)\s+like\s+Mac/i);
       var iosVer = (iosVerMatch && iosVerMatch[1]) ? ('iOS ' + iosVerMatch[1].replace(/_/g, '.')) : 'iOS';
       return {
         platformCode: 'app_iphone',
         platformLabel: 'App iPhone',
-        deviceDetail: iosDeviceName + ' • ' + iosVer + ' (App cài đặt)'
+        deviceDetail: iosDev + ' • ' + iosVer + ' (App cài đặt)'
       };
     }
 
-    // Nhận diện tên trình duyệt và hệ điều hành cho Web & App Máy tính
     var browserName = 'Trình duyệt';
-    if (/Zalo/i.test(ua)) browserName = 'Zalo Web';
-    else if (/FBAN|FBAV|Messenger/i.test(ua)) browserName = 'Messenger/FB Web';
+    if (/Zalo/i.test(ua)) browserName = 'Zalo';
+    else if (/FBAN|FBAV|Messenger/i.test(ua)) browserName = 'Messenger/FB';
+    else if (/SamsungBrowser\//i.test(ua)) browserName = 'Samsung Browser';
     else if (/coc_coc_browser/i.test(ua)) browserName = 'Cốc Cốc';
     else if (/Edg\/|EdgA\/|EdgiOS\//i.test(ua)) browserName = 'Edge';
-    else if (/OPR\/|Opera/i.test(ua)) browserName = 'Opera';
+    else if (/OPR\/|Opera|OPiOS\//i.test(ua)) browserName = 'Opera';
     else if (/CriOS\/|Chrome\//i.test(ua)) browserName = 'Chrome';
     else if (/FxiOS\/|Firefox\//i.test(ua)) browserName = 'Firefox';
     else if (/Safari\//i.test(ua)) browserName = 'Safari';
 
-    var osLabel = 'Thiết bị';
+    // 3. Trình duyệt Web mở trên iPhone / iPad (Safari, Chrome, Zalo trên iOS)
     if (isIosOs) {
-      osLabel = /iPad/i.test(ua) ? 'iPad (iOS)' : 'iPhone (iOS)';
-    } else if (isAndroidOs) {
-      var av = ua.match(/Android\s+([0-9.]+)/i);
-      osLabel = av && av[1] ? ('Android ' + av[1]) : 'Android';
-    } else if (/Windows/i.test(ua)) {
-      osLabel = 'Máy tính Windows';
-    } else if (/Macintosh|Mac OS X/i.test(ua)) {
-      osLabel = 'Máy tính macOS';
-    } else if (/Linux/i.test(ua)) {
-      osLabel = 'Máy tính Linux';
-    }
-
-    // 3. Kiểm tra App cài đặt trực tiếp trên Máy tính (Windows / macOS Desktop Tool)
-    if (!isIosOs && !isAndroidOs && (isStandaloneDisplay || sp.get('desktop_app') === '1' || sp.get('source') === 'pwa')) {
+      var iosDev2 = /iPad/i.test(ua) || (plat === 'MacIntel' && maxTp > 1 && !/iPhone/i.test(ua)) ? 'iPad' : 'iPhone';
+      var iosVerMatch2 = ua.match(/OS\s+([0-9_]+)\s+like\s+Mac/i);
+      var iosVer2 = (iosVerMatch2 && iosVerMatch2[1]) ? ('iOS ' + iosVerMatch2[1].replace(/_/g, '.')) : 'iOS';
       return {
-        platformCode: 'app_pc',
-        platformLabel: 'App Máy tính',
-        deviceDetail: osLabel + ' • ' + browserName + ' App'
+        platformCode: 'web_iphone',
+        platformLabel: 'Web (iPhone)',
+        deviceDetail: iosDev2 + ' ' + iosVer2 + ' • ' + browserName
       };
     }
 
-    // 4. Trình duyệt Web (trên Điện thoại Android, iPhone hoặc Máy tính)
+    // 4. Trình duyệt Web mở trên điện thoại Android (Chrome, Zalo, Samsung Browser...)
+    if (isAndroidOs) {
+      var av = ua.match(/Android\s+([0-9.]+)/i);
+      var avTxt = av && av[1] ? ('Android ' + av[1]) : 'Android';
+      return {
+        platformCode: 'web_android',
+        platformLabel: 'Web (Android)',
+        deviceDetail: avTxt + ' • ' + browserName
+      };
+    }
+
+    var pcOs = 'Máy tính';
+    if (/Windows/i.test(ua)) pcOs = 'Máy tính Windows';
+    else if (/Macintosh|Mac OS X/i.test(ua)) pcOs = 'Máy tính macOS';
+    else if (/Linux/i.test(ua)) pcOs = 'Máy tính Linux';
+
+    // 5. App cài đặt trực tiếp trên Máy tính (Windows / macOS Desktop Tool)
+    if (isStandaloneDisplay || sp.get('desktop_app') === '1' || sp.get('source') === 'pwa') {
+      return {
+        platformCode: 'app_pc',
+        platformLabel: 'App Máy tính',
+        deviceDetail: pcOs + ' • ' + browserName + ' App'
+      };
+    }
+
+    // 6. Trình duyệt Web trên Máy tính
     return {
-      platformCode: 'web',
-      platformLabel: 'Web',
-      deviceDetail: osLabel + ' • ' + browserName
+      platformCode: 'web_pc',
+      platformLabel: 'Web (Máy tính)',
+      deviceDetail: pcOs + ' • ' + browserName
     };
   } catch (err) {
     return {
-      platformCode: 'web',
-      platformLabel: 'Web',
+      platformCode: 'web_pc',
+      platformLabel: 'Web (Máy tính)',
       deviceDetail: 'Trình duyệt Web'
     };
   }
 }
-window.detectClientLoginPlatformV85_ = detectClientLoginPlatformV85_;
+window.detectClientLoginPlatformV86_ = detectClientLoginPlatformV86_;
+window.detectClientLoginPlatformV85_ = detectClientLoginPlatformV86_;
+
+function triggerActiveDeviceSessionPingV86_(forceNow) {
+  try {
+    if (!isGasRuntime() || !APP || !APP.user) return;
+    var now = Date.now();
+    if (!forceNow && (now - __TX2027_LAST_ACTIVE_PING_MS_V86__) < 180000) return;
+    __TX2027_LAST_ACTIVE_PING_MS_V86__ = now;
+    var saved = typeof loadPersistedAuthSession_ === 'function' ? loadPersistedAuthSession_() : null;
+    var token = String((saved && saved.sessionToken) || APP.user.sessionToken || '');
+    var payload = JSON.stringify({
+      sessionToken: token,
+      userCtx: buildClientUserContext(APP.user),
+      clientMeta: detectClientLoginPlatformV86_()
+    });
+    callGasWithRetry('pingActiveSessionPlatformGas', [payload], function () {}, function () {}, 0);
+  } catch (e) {}
+}
+
+// Bắt sự kiện mở lại App iPhone / App Android từ màn hình đa nhiệm (multitasking) để ghi nhận thiết bị ngay trong 1 giây!
+(function bindMobileForegroundDevicePingV86_() {
+  if (typeof window === 'undefined' || window.__TX2027_FG_PING_BOUND_V86__) return;
+  window.__TX2027_FG_PING_BOUND_V86__ = true;
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'visible' && APP && APP.user) {
+      triggerActiveDeviceSessionPingV86_(false);
+    }
+  });
+  window.addEventListener('pageshow', function () {
+    if (APP && APP.user) {
+      triggerActiveDeviceSessionPingV86_(false);
+    }
+  });
+  setTimeout(function () {
+    if (APP && APP.user) triggerActiveDeviceSessionPingV86_(true);
+  }, 1800);
+})();
 
 function canAccessLoginMonitorModule(userOverride) {
   var u = userOverride || (APP && APP.user);
@@ -20523,34 +20616,55 @@ function canAccessLoginMonitorModule(userOverride) {
 }
 window.canAccessLoginMonitorModule = canAccessLoginMonitorModule;
 
-function resolvePlatformCodeFromLabelV85_(rawVal) {
+function resolvePlatformCodeFromLabelV86_(rawVal, optDetail) {
   var s = String(rawVal || '').trim().toLowerCase();
-  if (!s) return '';
+  var d = String(optDetail || '').trim().toLowerCase();
+  if (!s && !d) return '';
+  if (s === 'historical' || s.indexOf('đăng nhập cũ') !== -1 || s.indexOf('phiên cũ') !== -1 || s.indexOf('trước v8') !== -1) return 'historical';
   if (s === 'app_android' || s.indexOf('app android') !== -1 || s.indexOf('apk') !== -1) return 'app_android';
+  if (s === 'web_android' || s.indexOf('web (android)') !== -1 || s.indexOf('web trên android') !== -1) return 'web_android';
   if (s === 'app_iphone' || s.indexOf('app iphone') !== -1 || s.indexOf('app ios') !== -1) return 'app_iphone';
-  if (s === 'app_pc' || s.indexOf('app máy tính') !== -1 || s.indexOf('app may tinh') !== -1 || s.indexOf('app pc') !== -1) return 'app_pc';
-  return 'web';
+  if (s === 'web_iphone' || s.indexOf('web (iphone') !== -1 || s.indexOf('web trên iphone') !== -1) return 'web_iphone';
+  if (s === 'app_pc' || s.indexOf('app máy tính') !== -1 || s.indexOf('app pc') !== -1) return 'app_pc';
+  if (s === 'web_pc' || s === 'web') {
+    if (d.indexOf('iphone') !== -1 || d.indexOf('ipad') !== -1 || d.indexOf('ios') !== -1) return 'web_iphone';
+    if (d.indexOf('android') !== -1) return 'web_android';
+    return 'web_pc';
+  }
+  if (d.indexOf('apk') !== -1) return 'app_android';
+  if (d.indexOf('iphone') !== -1 || d.indexOf('ipad') !== -1) return d.indexOf('app cài đặt') !== -1 ? 'app_iphone' : 'web_iphone';
+  if (d.indexOf('android') !== -1) return 'web_android';
+  return 'web_pc';
 }
 
-function parseVnDateTimeToMsV85_(timeStr, explicitMs) {
+function matchesPlatformFilterV86_(pCode, hasLoggedFlag, platFlt) {
+  if (!platFlt || platFlt === 'all') return true;
+  if (!hasLoggedFlag) return false;
+  if (platFlt === 'any_android') return pCode === 'app_android' || pCode === 'web_android';
+  if (platFlt === 'any_iphone') return pCode === 'app_iphone' || pCode === 'web_iphone';
+  if (platFlt === 'any_pc') return pCode === 'app_pc' || pCode === 'web_pc';
+  if (platFlt === 'pc_or_hist') return pCode === 'app_pc' || pCode === 'web_pc' || pCode === 'historical';
+  return pCode === platFlt;
+}
+
+function parseVnDateTimeToMsV86_(timeStr, explicitMs) {
   var nMs = Number(explicitMs) || 0;
   if (nMs > 1000000000000) return nMs;
   var s = String(timeStr || '').trim();
   if (!s) return 0;
-  // Hỗ trợ cả "HH:mm:ss dd/MM/yyyy", "HH:mm dd/MM/yyyy" và "dd/MM/yyyy HH:mm:ss"
   var m1 = s.match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?\s+(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
   if (m1) {
     return new Date(Number(m1[6]), Number(m1[5]) - 1, Number(m1[4]), Number(m1[1]), Number(m1[2]), Number(m1[3] || 0)).getTime() || 0;
   }
-  var m2 = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})\s+(\d{1,2}):(\d{2})(?::(\d{2}))?$/);
+  var m2 = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\s+(\d{1,2}):(\d{2})(?::(\d{2}))?)?$/);
   if (m2) {
-    return new Date(Number(m2[3]), Number(m2[2]) - 1, Number(m2[1]), Number(m2[4]), Number(m2[5]), Number(m2[6] || 0)).getTime() || 0;
+    return new Date(Number(m2[3]), Number(m2[2]) - 1, Number(m2[1]), Number(m2[4] || 8), Number(m2[5] || 0), Number(m2[6] || 0)).getTime() || 0;
   }
   var parsed = Date.parse(s);
   return isNaN(parsed) ? 0 : parsed;
 }
 
-function formatRelativeTimeVnV85_(msVal) {
+function formatRelativeTimeVnV86_(msVal) {
   var ms = Number(msVal) || 0;
   if (!ms) return '';
   var diffSec = Math.max(0, Math.floor((Date.now() - ms) / 1000));
@@ -20564,20 +20678,26 @@ function formatRelativeTimeVnV85_(msVal) {
   return Math.floor(diffDay / 30) + ' tháng trước';
 }
 
-function renderPlatformBadgeV85_(platCodeOrLabel, deviceDetail, usedPlatformsStr) {
-  var code = resolvePlatformCodeFromLabelV85_(platCodeOrLabel);
+function renderPlatformBadgeV86_(platCodeOrLabel, deviceDetail, usedPlatformsStr) {
+  var code = resolvePlatformCodeFromLabelV86_(platCodeOrLabel, deviceDetail);
   if (!code) {
     return '<span class="px-2 py-0.5 rounded-full bg-stone-100 text-stone-500 font-semibold text-[11px]">—</span>';
   }
   var badgeHtml = '';
   if (code === 'app_android') {
-    badgeHtml = '<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-900 border border-emerald-300 font-extrabold text-[11px]">📱 App Android</span>';
+    badgeHtml = '<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-900 border border-emerald-300 font-extrabold text-[11px]">📱 App Android (.APK)</span>';
+  } else if (code === 'web_android') {
+    badgeHtml = '<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-teal-100 text-teal-900 border border-teal-300 font-extrabold text-[11px]">📱 Web trên Android</span>';
   } else if (code === 'app_iphone') {
-    badgeHtml = '<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-indigo-100 text-indigo-900 border border-indigo-300 font-extrabold text-[11px]">🍎 App iPhone</span>';
+    badgeHtml = '<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-indigo-100 text-indigo-900 border border-indigo-300 font-extrabold text-[11px]">🍎 App iPhone (iOS)</span>';
+  } else if (code === 'web_iphone') {
+    badgeHtml = '<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-purple-100 text-purple-900 border border-purple-300 font-extrabold text-[11px]">🍎 Web trên iPhone</span>';
   } else if (code === 'app_pc') {
     badgeHtml = '<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-950 border border-amber-300 font-extrabold text-[11px]">💻 App Máy tính</span>';
+  } else if (code === 'historical') {
+    badgeHtml = '<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-stone-200 text-stone-800 border border-stone-300 font-extrabold text-[11px]">📜 Đăng nhập cũ</span>';
   } else {
-    badgeHtml = '<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-sky-100 text-sky-900 border border-sky-300 font-extrabold text-[11px]">🌐 Trình duyệt Web</span>';
+    badgeHtml = '<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-sky-100 text-sky-900 border border-sky-300 font-extrabold text-[11px]">🌐 Web (Máy tính)</span>';
   }
 
   var subParts = [];
@@ -20593,26 +20713,26 @@ function renderPlatformBadgeV85_(platCodeOrLabel, deviceDetail, usedPlatformsStr
   return '<div>' + badgeHtml + subParts.join('') + '</div>';
 }
 
-function hasUserEverLoggedInV85_(u) {
+function hasUserEverLoggedInV86_(u) {
   if (!u) return false;
   return Boolean((Number(u.SoLanDangNhap) || 0) > 0 || String(u.LanDangNhapCuoi || '').trim());
 }
 
-function renderCompactUserLoginCellV85_(u) {
-  if (!hasUserEverLoggedInV85_(u)) {
+function renderCompactUserLoginCellV86_(u) {
+  if (!hasUserEverLoggedInV86_(u)) {
     return '<span class="px-2 py-0.5 rounded-full bg-stone-100 text-stone-500 font-semibold text-[11px]">Chưa đăng nhập</span>';
   }
-  var ms = parseVnDateTimeToMsV85_(u.LanDangNhapCuoi, u.LanDangNhapCuoiMs);
-  var rel = formatRelativeTimeVnV85_(ms);
+  var ms = parseVnDateTimeToMsV86_(u.LanDangNhapCuoi, u.LanDangNhapCuoiMs);
+  var rel = formatRelativeTimeVnV86_(ms);
   var cnt = Math.max(1, Number(u.SoLanDangNhap) || 1);
   return '<div class="space-y-0.5">' +
-    renderPlatformBadgeV85_(u.MaNenTangCuoi || u.NenTangDangNhap || 'web', '', '') +
+    renderPlatformBadgeV86_(u.MaNenTangCuoi || u.NenTangDangNhap || 'web_pc', u.ChiTietThietBi || '', '') +
     '<div class="text-[10.5px] font-bold text-slate-800">' + esc(u.LanDangNhapCuoi || '') + '</div>' +
-    '<div class="text-[10px] text-stone-500">' + (rel ? (esc(rel) + ' • ') : '') + cnt + ' lần' + (u.ChiTietThietBi ? (' • ' + esc(u.ChiTietThietBi)) : '') + '</div>' +
+    '<div class="text-[10px] text-stone-500">' + (rel ? (esc(rel) + ' • ') : '') + cnt + ' phiên</div>' +
   '</div>';
 }
 
-function syncUserLoginFieldsFromSummariesV85_(dbObj) {
+function syncUserLoginFieldsFromSummariesV86_(dbObj) {
   var targetDb = dbObj || DB;
   if (!targetDb || !Array.isArray(targetDb.users)) return;
   var sums = Array.isArray(targetDb.loginSummaries) ? targetDb.loginSummaries : [];
@@ -20629,36 +20749,130 @@ function syncUserLoginFieldsFromSummariesV85_(dbObj) {
     var uk = String(u.Username || '').trim().toLowerCase();
     var hit = byStaffUser[uk];
     if (hit) {
-      var hitMs = parseVnDateTimeToMsV85_(hit.LanDangNhapCuoi, hit.LanDangNhapCuoiMs);
-      var curMs = parseVnDateTimeToMsV85_(u.LanDangNhapCuoi, u.LanDangNhapCuoiMs);
-      if (hitMs >= curMs) {
-        u.SoLanDangNhap = Math.max(Number(u.SoLanDangNhap) || 0, Number(hit.SoLanDangNhap) || 0);
+      var hitMs = parseVnDateTimeToMsV86_(hit.LanDangNhapCuoi, hit.LanDangNhapCuoiMs);
+      var curMs = parseVnDateTimeToMsV86_(u.LanDangNhapCuoi, u.LanDangNhapCuoiMs);
+      u.SoLanDangNhap = Math.max(Number(u.SoLanDangNhap) || 0, Number(hit.SoLanDangNhap) || 0);
+      if (hitMs >= curMs || !u.LanDangNhapCuoi) {
         u.LanDangNhapCuoi = hit.LanDangNhapCuoi || u.LanDangNhapCuoi || '';
         u.LanDangNhapCuoiMs = hitMs || curMs || 0;
         u.MaNenTangCuoi = hit.MaNenTangCuoi || '';
         u.NenTangDangNhap = hit.NenTangCuoi || u.NenTangDangNhap || '';
         u.ChiTietThietBi = hit.ChiTietThietBiCuoi || u.ChiTietThietBi || '';
-        u.CacNenTangDaDung = hit.CacNenTangDaDung || u.CacNenTangDaDung || '';
       }
+      if (hit.CacNenTangDaDung) u.CacNenTangDaDung = hit.CacNenTangDaDung;
     }
   });
 }
 
-function buildUnifiedLoginAccountRecordsV85_() {
+// Khôi phục dự phòng ngay trên trình duyệt từ DB đang có nếu Code.gs chưa kịp nhấn Quét
+function buildClientFallbackHistoricalMapV86_() {
+  var map = {};
+  if (!DB) return map;
+
+  var addEv = function (key, meta) {
+    var ms = parseVnDateTimeToMsV86_(meta.timeStr, 0);
+    if (!ms) return;
+    if (!map[key]) {
+      map[key] = Object.assign({}, meta, { count: 1, firstLogin: meta.timeStr, lastLogin: meta.timeStr, lastMs: ms, times: [ms] });
+    } else {
+      var cur = map[key];
+      var near = cur.times.some(function (t) { return Math.abs(t - ms) <= 1800000; });
+      if (!near) {
+        cur.times.push(ms);
+        cur.count++;
+      }
+      if (ms < parseVnDateTimeToMsV86_(cur.firstLogin, 0)) cur.firstLogin = meta.timeStr;
+      if (ms >= cur.lastMs) {
+        cur.lastMs = ms;
+        cur.lastLogin = meta.timeStr;
+        cur.detail = meta.detail;
+      }
+    }
+  };
+
+  var userByU = {};
+  var userByClean = {};
+  (DB.users || []).forEach(function (u) {
+    if (!u || !u.Username) return;
+    userByU[u.Username.toLowerCase()] = u;
+    var cn = String(u.FullName || '').replace(/\([^)]*\)/g, '').trim().toLowerCase();
+    if (cn) userByClean[cn] = u;
+  });
+
+  var findStaff = function (rawActor) {
+    var s = String(rawActor || '').trim();
+    if (!s || /^trại\s*sinh$/i.test(s)) return null;
+    if (userByU[s.toLowerCase()]) return userByU[s.toLowerCase()];
+    if (/^admin\b|\(admin\)/i.test(s) && userByU['admin']) return userByU['admin'];
+    var cn = s.replace(/\([^)]*\)/g, '').trim().toLowerCase();
+    return userByClean[cn] || null;
+  };
+
+  (DB.shirtRegs || []).forEach(function (sr) {
+    if (!sr) return;
+    var mk = normMssvClient(sr.MSSV);
+    var em = String(sr.Email || '').trim().toLowerCase();
+    var skey = 'std:' + (mk || em);
+    var upd = String(sr.NguoiCapNhat || 'Trại sinh').trim();
+    if (sr.SizeAo && sr.ThoiGianDKSize && (!upd || /^trại\s*sinh$/i.test(upd))) {
+      addEv(skey, { isStudent: true, username: em || sr.MSSV, mssv: sr.MSSV || '', email: em, fullName: sr.HoTen || '', role: 'trai_sinh', maTrai: sr.MaTrai || '', timeStr: sr.ThoiGianDKSize, detail: 'Dữ liệu hệ thống • Chọn Size áo (' + sr.SizeAo + ')' });
+    }
+    if (sr.LinkAnhChanDung && sr.ThoiGianTaiAnh) {
+      addEv(skey, { isStudent: true, username: em || sr.MSSV, mssv: sr.MSSV || '', email: em, fullName: sr.HoTen || '', role: 'trai_sinh', maTrai: sr.MaTrai || '', timeStr: sr.ThoiGianTaiAnh, detail: 'Dữ liệu hệ thống • Tải ảnh thẻ trại' });
+    }
+    if (sr.NguoiDuyetAnh && sr.ThoiGianDuyetAnh) {
+      var st = findStaff(sr.NguoiDuyetAnh);
+      if (st) addEv('user:' + st.Username.toLowerCase(), { isStudent: false, username: st.Username, mssv: '', email: st.Email || '', fullName: st.FullName, role: st.Role, maTrai: st.MaTrai, timeStr: sr.ThoiGianDuyetAnh, detail: 'Dữ liệu hệ thống • Duyệt ảnh thẻ trại' });
+    }
+  });
+
+  (DB.regs || []).forEach(function (r) {
+    if (!r) return;
+    var mk = normMssvClient(r.MSSV);
+    var em = String(r.Email || '').trim().toLowerCase();
+    var skey = 'std:' + (mk || em);
+    if (r.LinkAnhChanDung && r.ThoiGianTaiAnh) {
+      addEv(skey, { isStudent: true, username: em || r.MSSV, mssv: r.MSSV || '', email: em, fullName: r.HoTen || '', role: 'trai_sinh', maTrai: r.MaTrai || '', timeStr: r.ThoiGianTaiAnh, detail: 'Dữ liệu hệ thống • Tải ảnh thẻ trại' });
+    }
+    if (r.NguoiDuyetAnh && r.ThoiGianDuyetAnh) {
+      var st2 = findStaff(r.NguoiDuyetAnh);
+      if (st2) addEv('user:' + st2.Username.toLowerCase(), { isStudent: false, username: st2.Username, mssv: '', email: st2.Email || '', fullName: st2.FullName, role: st2.Role, maTrai: st2.MaTrai, timeStr: r.ThoiGianDuyetAnh, detail: 'Dữ liệu hệ thống • Duyệt ảnh thẻ (' + (r.MaTrai || '') + ')' });
+    }
+  });
+
+  (DB.webNotifications || []).forEach(function (tb) {
+    var st = findStaff(tb.UsernameNguoiTao || tb.NguoiTao);
+    if (st && tb.ThoiGianTao) addEv('user:' + st.Username.toLowerCase(), { isStudent: false, username: st.Username, mssv: '', email: st.Email || '', fullName: st.FullName, role: st.Role, maTrai: st.MaTrai, timeStr: tb.ThoiGianTao, detail: 'Dữ liệu hệ thống • Đăng thông báo Web' });
+  });
+
+  (DB.reportSubmissions || []).forEach(function (sb) {
+    var st = findStaff(sb.NguoiNop);
+    if (st && sb.ThoiGianNop) addEv('user:' + st.Username.toLowerCase(), { isStudent: false, username: st.Username, mssv: '', email: st.Email || '', fullName: st.FullName, role: st.Role, maTrai: st.MaTrai, timeStr: sb.ThoiGianNop, detail: 'Dữ liệu hệ thống • Nộp báo cáo (' + (sb.MaTrai || '') + ')' });
+  });
+
+  (DB.lichTrucBtc || []).forEach(function (lt) {
+    var st = findStaff(lt.NguoiCapNhat);
+    if (st && lt.CapNhatLuc) addEv('user:' + st.Username.toLowerCase(), { isStudent: false, username: st.Username, mssv: '', email: st.Email || '', fullName: st.FullName, role: st.Role, maTrai: st.MaTrai, timeStr: lt.CapNhatLuc, detail: 'Dữ liệu hệ thống • Cập nhật lịch trực BTC' });
+  });
+
+  return map;
+}
+
+function buildUnifiedLoginAccountRecordsV86_() {
   if (!DB) return [];
-  syncUserLoginFieldsFromSummariesV85_(DB);
+  syncUserLoginFieldsFromSummariesV86_(DB);
+  var clientHistMap = buildClientFallbackHistoricalMapV86_();
 
   var recordsMap = {};
   var orderList = [];
 
-  // 1. Đưa toàn bộ tài khoản trong bảng Users vào trước (cả Đã đăng nhập & Chưa từng đăng nhập)
   (DB.users || []).forEach(function (u) {
     if (!u || !u.Username) return;
     var uk = String(u.Username).trim().toLowerCase();
     var key = 'user:' + uk;
-    var hasLogged = hasUserEverLoggedInV85_(u);
-    var lastMs = parseVnDateTimeToMsV85_(u.LanDangNhapCuoi, u.LanDangNhapCuoiMs);
-    var pCode = hasLogged ? resolvePlatformCodeFromLabelV85_(u.MaNenTangCuoi || u.NenTangDangNhap) : '';
+    var hasLogged = hasUserEverLoggedInV86_(u);
+    var lastMs = parseVnDateTimeToMsV86_(u.LanDangNhapCuoi, u.LanDangNhapCuoiMs);
+    var pCode = hasLogged ? resolvePlatformCodeFromLabelV86_(u.MaNenTangCuoi || u.NenTangDangNhap, u.ChiTietThietBi) : '';
     var rec = {
       accountKey: key,
       isStudent: u.Role === 'trai_sinh',
@@ -20686,7 +20900,6 @@ function buildUnifiedLoginAccountRecordsV85_() {
     orderList.push(rec);
   });
 
-  // 2. Hợp nhất toàn bộ bản ghi từ bảng TongHopDangNhap (bao gồm cả Trại sinh đăng nhập qua OTP Gmail!)
   var regByMssv = {};
   var regByEmail = {};
   (DB.regs || []).forEach(function (r) {
@@ -20705,8 +20918,8 @@ function buildUnifiedLoginAccountRecordsV85_() {
     var key = String(s.AccountKey || '').trim() || (isStd ? ('std:' + (mk || em)) : ('user:' + uk));
     var staffMatchKey = (!isStd && uk) ? ('user:' + uk) : '';
     var existing = (staffMatchKey && recordsMap[staffMatchKey]) || recordsMap[key] || null;
-    var sMs = parseVnDateTimeToMsV85_(s.LanDangNhapCuoi, s.LanDangNhapCuoiMs);
-    var sCode = resolvePlatformCodeFromLabelV85_(s.MaNenTangCuoi || s.NenTangCuoi);
+    var sMs = parseVnDateTimeToMsV86_(s.LanDangNhapCuoi, s.LanDangNhapCuoiMs);
+    var sCode = resolvePlatformCodeFromLabelV86_(s.MaNenTangCuoi || s.NenTangCuoi, s.ChiTietThietBiCuoi);
 
     var matchedReg = (mk && regByMssv[mk]) || (em && regByEmail[em]) || null;
     var resolvedCamp = String(s.MaTrai || (matchedReg && matchedReg.MaTrai) || '').trim();
@@ -20715,7 +20928,7 @@ function buildUnifiedLoginAccountRecordsV85_() {
       existing.hasLogged = true;
       existing.loginCount = Math.max(existing.loginCount || 0, Number(s.SoLanDangNhap) || 1);
       existing.firstLogin = s.LanDauDangNhap || existing.firstLogin || '';
-      if (sMs >= (existing.lastLoginMs || 0)) {
+      if (sMs >= (existing.lastLoginMs || 0) || !existing.lastLogin) {
         existing.lastLogin = s.LanDangNhapCuoi || existing.lastLogin;
         existing.lastLoginMs = sMs || existing.lastLoginMs;
         existing.platformCode = sCode || existing.platformCode;
@@ -20745,8 +20958,8 @@ function buildUnifiedLoginAccountRecordsV85_() {
         firstLogin: s.LanDauDangNhap || '',
         lastLogin: s.LanDangNhapCuoi || '',
         lastLoginMs: sMs,
-        platformCode: sCode || 'web',
-        platformLabel: s.NenTangCuoi || 'Web',
+        platformCode: sCode || 'web_pc',
+        platformLabel: s.NenTangCuoi || 'Web (Máy tính)',
         deviceDetail: s.ChiTietThietBiCuoi || '',
         usedPlatforms: s.CacNenTangDaDung || s.NenTangCuoi || '',
         authMethod: s.HinhThucCuoi || (isStd ? 'Đăng nhập OTP Gmail' : 'Đăng nhập Mật khẩu')
@@ -20756,7 +20969,52 @@ function buildUnifiedLoginAccountRecordsV85_() {
     }
   });
 
-  // Sắp xếp: Tài khoản đăng nhập gần nhất lên đầu, tài khoản chưa từng đăng nhập xếp sau theo vai trò
+  // Bổ sung dự phòng dữ liệu cũ ngay ở phía Client nếu tài khoản đó chưa có trong loginSummaries
+  Object.keys(clientHistMap).forEach(function (hKey) {
+    var h = clientHistMap[hKey];
+    var ex = recordsMap[hKey];
+    if (ex) {
+      if (!ex.hasLogged) {
+        ex.hasLogged = true;
+        ex.loginCount = h.count;
+        ex.firstLogin = h.firstLogin;
+        ex.lastLogin = h.lastLogin;
+        ex.lastLoginMs = h.lastMs;
+        ex.platformCode = 'historical';
+        ex.platformLabel = 'Đăng nhập cũ';
+        ex.deviceDetail = h.detail;
+        ex.usedPlatforms = 'Đăng nhập cũ';
+        ex.authMethod = 'Hoạt động trước V8.5';
+      }
+    } else {
+      var nRec = {
+        accountKey: hKey,
+        isStudent: !!h.isStudent,
+        isStaffTable: !h.isStudent,
+        username: h.username,
+        mssv: h.mssv,
+        email: h.email,
+        fullName: h.fullName || h.username,
+        role: h.role || 'trai_sinh',
+        roleTitle: getRoleTitle(h.role || 'trai_sinh'),
+        maTrai: h.maTrai || 'Chưa ĐK trại',
+        active: true,
+        hasLogged: true,
+        loginCount: h.count,
+        firstLogin: h.firstLogin,
+        lastLogin: h.lastLogin,
+        lastLoginMs: h.lastMs,
+        platformCode: 'historical',
+        platformLabel: 'Đăng nhập cũ',
+        deviceDetail: h.detail,
+        usedPlatforms: 'Đăng nhập cũ',
+        authMethod: 'Hoạt động trước V8.5'
+      };
+      recordsMap[hKey] = nRec;
+      orderList.push(nRec);
+    }
+  });
+
   orderList.sort(function (a, b) {
     if (a.hasLogged !== b.hasLogged) return a.hasLogged ? -1 : 1;
     if (a.hasLogged && b.hasLogged) return (b.lastLoginMs || 0) - (a.lastLoginMs || 0);
@@ -20768,13 +21026,13 @@ function buildUnifiedLoginAccountRecordsV85_() {
 function updateLoginMonitorNavBadge_() {
   var badge = document.getElementById('navBadgeLoginLogs');
   if (!badge || !DB) return;
-  var allRecs = buildUnifiedLoginAccountRecordsV85_();
+  var allRecs = buildUnifiedLoginAccountRecordsV86_();
   var loggedCnt = allRecs.filter(function (r) { return r.hasLogged; }).length;
   badge.innerText = loggedCnt + ' TK';
 }
 window.updateLoginMonitorNavBadge_ = updateLoginMonitorNavBadge_;
 
-function populateLoginCampFilterOptionsV85_() {
+function populateLoginCampFilterOptionsV86_() {
   var sel = document.getElementById('fltLoginCamp');
   if (!sel || !DB || !Array.isArray(DB.camps)) return;
   var prevVal = sel.value || 'all';
@@ -20792,7 +21050,7 @@ function populateLoginCampFilterOptionsV85_() {
 }
 
 function switchLoginMonitorViewMode(mode) {
-  __TX2027_LOGIN_VIEW_MODE_V85__ = (mode === 'history') ? 'history' : 'summary';
+  __TX2027_LOGIN_VIEW_MODE_V86__ = (mode === 'history') ? 'history' : 'summary';
   renderLoginMonitorModule();
 }
 window.switchLoginMonitorViewMode = switchLoginMonitorViewMode;
@@ -20802,12 +21060,12 @@ function quickFilterLoginPlatform(platVal, groupVal) {
   var gEl = document.getElementById('fltLoginGroup');
   if (pEl && platVal) pEl.value = platVal;
   if (gEl && groupVal) gEl.value = groupVal;
-  __TX2027_LOGIN_VIEW_MODE_V85__ = 'summary';
+  __TX2027_LOGIN_VIEW_MODE_V86__ = 'summary';
   renderLoginMonitorModule();
 }
 window.quickFilterLoginPlatform = quickFilterLoginPlatform;
 
-function matchesLoginCampFilterV85_(rawMaTrai, campFlt) {
+function matchesLoginCampFilterV86_(rawMaTrai, campFlt) {
   if (!campFlt || campFlt === 'all') return true;
   var s = String(rawMaTrai || '').trim().toUpperCase();
   if (campFlt === 'ALL') return s === 'ALL';
@@ -20817,21 +21075,31 @@ function matchesLoginCampFilterV85_(rawMaTrai, campFlt) {
 
 function renderLoginMonitorModule() {
   if (!DB) return;
-  populateLoginCampFilterOptionsV85_();
-  var allRecs = buildUnifiedLoginAccountRecordsV85_();
+  populateLoginCampFilterOptionsV86_();
+
+  // Kiểm tra phiên bản Code.gs trên máy chủ để cảnh báo nếu Admin quên nhấn "Phiên bản mới" khi Deploy Apps Script
+  var warnBanner = document.getElementById('bannerLoginOldGasWarning');
+  if (warnBanner) {
+    var isOldGas = isGasRuntime() && APP.gasDbLoaded && !DB._loginEngineVersion && !APP.backendLoginEngineVersion;
+    warnBanner.classList.toggle('hidden', !isOldGas);
+  }
+
+  var allRecs = buildUnifiedLoginAccountRecordsV86_();
   var logs = Array.isArray(DB.loginLogs) ? DB.loginLogs : [];
 
-  // Tính 5 chỉ số KPI tổng quan
   var loggedRecs = allRecs.filter(function (r) { return r.hasLogged; });
   var staffRecs = allRecs.filter(function (r) { return !r.isStudent; });
   var staffLoggedCnt = staffRecs.filter(function (r) { return r.hasLogged; }).length;
   var staffNeverCnt = staffRecs.filter(function (r) { return !r.hasLogged && r.active !== false; }).length;
   var camperLoggedCnt = loggedRecs.filter(function (r) { return r.isStudent; }).length;
 
-  var androidCnt = loggedRecs.filter(function (r) { return r.platformCode === 'app_android'; }).length;
-  var iphoneCnt = loggedRecs.filter(function (r) { return r.platformCode === 'app_iphone'; }).length;
+  var appAndroidCnt = loggedRecs.filter(function (r) { return r.platformCode === 'app_android'; }).length;
+  var webAndroidCnt = loggedRecs.filter(function (r) { return r.platformCode === 'web_android'; }).length;
+  var appIphoneCnt = loggedRecs.filter(function (r) { return r.platformCode === 'app_iphone'; }).length;
+  var webIphoneCnt = loggedRecs.filter(function (r) { return r.platformCode === 'web_iphone'; }).length;
   var pcAppCnt = loggedRecs.filter(function (r) { return r.platformCode === 'app_pc'; }).length;
-  var webCnt = loggedRecs.filter(function (r) { return r.platformCode === 'web'; }).length;
+  var pcWebCnt = loggedRecs.filter(function (r) { return r.platformCode === 'web_pc'; }).length;
+  var histOnlyCnt = loggedRecs.filter(function (r) { return r.platformCode === 'historical'; }).length;
 
   var nowMs = Date.now();
   var active24hCnt = loggedRecs.filter(function (r) {
@@ -20844,16 +21112,17 @@ function renderLoginMonitorModule() {
   };
   setTxt('kpiLoginTotalLogged', loggedRecs.length);
   setTxt('lblKpiLoginTotalSub', 'BTC/ĐH: ' + staffLoggedCnt + '/' + staffRecs.length + ' • Trại sinh: ' + camperLoggedCnt);
-  setTxt('kpiLoginAndroid', androidCnt);
-  setTxt('kpiLoginIphone', iphoneCnt);
-  setTxt('kpiLoginWebPc', webCnt + pcAppCnt);
-  setTxt('lblKpiLoginWebPcSub', 'Trình duyệt Web: ' + webCnt + ' • App PC: ' + pcAppCnt);
+  setTxt('kpiLoginAndroid', appAndroidCnt + webAndroidCnt);
+  setTxt('lblKpiLoginAndroidSub', 'App APK: ' + appAndroidCnt + ' • Web ĐT: ' + webAndroidCnt);
+  setTxt('kpiLoginIphone', appIphoneCnt + webIphoneCnt);
+  setTxt('lblKpiLoginIphoneSub', 'App iPhone: ' + appIphoneCnt + ' • Web iOS: ' + webIphoneCnt);
+  setTxt('kpiLoginWebPc', pcAppCnt + pcWebCnt + histOnlyCnt);
+  setTxt('lblKpiLoginWebPcSub', 'Web/App PC: ' + (pcAppCnt + pcWebCnt) + ' • Cũ: ' + histOnlyCnt);
   setTxt('kpiLoginNeverStaff', staffNeverCnt);
   setTxt('lblKpiLoginRecent24h', 'Hoạt động 24h qua: ' + active24hCnt + ' TK');
   updateLoginMonitorNavBadge_();
 
-  // Trạng thái nút chuyển Sub-View
-  var isHistory = (__TX2027_LOGIN_VIEW_MODE_V85__ === 'history');
+  var isHistory = (__TX2027_LOGIN_VIEW_MODE_V86__ === 'history');
   var btnSum = document.getElementById('btnLoginViewSummary');
   var btnHis = document.getElementById('btnLoginViewHistory');
   var wrapSum = document.getElementById('wrapLoginSummaryTable');
@@ -20868,14 +21137,6 @@ function renderLoginMonitorModule() {
   var campFlt = (document.getElementById('fltLoginCamp') || {}).value || 'all';
   var q = String((document.getElementById('inpLoginMonitorSearch') || {}).value || '').trim().toLowerCase();
 
-  var matchPlat = function (pCode, hasLoggedFlag) {
-    if (platFlt === 'all') return true;
-    if (!hasLoggedFlag) return false;
-    if (platFlt === 'web_or_pc') return pCode === 'web' || pCode === 'app_pc';
-    return pCode === platFlt;
-  };
-
-  // Lọc danh sách Tổng hợp tài khoản
   var filteredRecs = allRecs.filter(function (r) {
     if (grpFlt === 'logged_in_all' && !r.hasLogged) return false;
     if (grpFlt === 'all_staff_with_unlogged' && r.isStudent) return false;
@@ -20883,8 +21144,8 @@ function renderLoginMonitorModule() {
     if (grpFlt === 'staff_never' && (r.isStudent || r.hasLogged)) return false;
     if (grpFlt === 'camper_logged_in' && (!r.isStudent || !r.hasLogged)) return false;
 
-    if (!matchPlat(r.platformCode, r.hasLogged)) return false;
-    if (!matchesLoginCampFilterV85_(r.maTrai, campFlt)) return false;
+    if (!matchesPlatformFilterV86_(r.platformCode, r.hasLogged, platFlt)) return false;
+    if (!matchesLoginCampFilterV86_(r.maTrai, campFlt)) return false;
 
     if (q) {
       var hay = (
@@ -20897,7 +21158,6 @@ function renderLoginMonitorModule() {
     return true;
   });
 
-  // Lọc danh sách Nhật ký từng lần đăng nhập
   var filteredLogs = logs.filter(function (lg) {
     var isStd = String(lg.LoaiTK || '') === 'Trại sinh' || lg.Role === 'trai_sinh';
     if (grpFlt === 'all_staff_with_unlogged' || grpFlt === 'staff_logged_in') {
@@ -20907,9 +21167,9 @@ function renderLoginMonitorModule() {
     } else if (grpFlt === 'staff_never') {
       return false;
     }
-    var lgPlat = resolvePlatformCodeFromLabelV85_(lg.MaNenTang || lg.NenTang);
-    if (!matchPlat(lgPlat, true)) return false;
-    if (!matchesLoginCampFilterV85_(lg.MaTrai, campFlt)) return false;
+    var lgPlat = resolvePlatformCodeFromLabelV86_(lg.MaNenTang || lg.NenTang, lg.ChiTietThietBi);
+    if (!matchesPlatformFilterV86_(lgPlat, true, platFlt)) return false;
+    if (!matchesLoginCampFilterV86_(lg.MaTrai, campFlt)) return false;
     if (q) {
       var hay2 = (
         (lg.Username || '') + ' ' + (lg.MSSV || '') + ' ' + (lg.Email || '') + ' ' +
@@ -20929,7 +21189,7 @@ function renderLoginMonitorModule() {
     if (!filteredRecs.length) {
       tbSum.innerHTML = '<tr><td colspan="6" class="py-8 text-center text-stone-400 font-semibold">Chưa có tài khoản nào khớp với điều kiện lọc hiện tại.</td></tr>';
     } else {
-      tbSum.innerHTML = filteredRecs.slice(0, 500).map(function (r) {
+      tbSum.innerHTML = filteredRecs.slice(0, 600).map(function (r) {
         var idMain = r.isStudent ? (r.mssv || r.email || r.username) : r.username;
         var idSub = r.isStudent
           ? (r.email && r.email !== idMain ? r.email : '')
@@ -20944,10 +21204,10 @@ function renderLoginMonitorModule() {
 
         var statusHtml = r.hasLogged
           ? '<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-extrabold text-[11px]">✓ Đã đăng nhập</span>' +
-            '<div class="text-[10.5px] text-stone-500 font-bold mt-0.5">' + r.loginCount + ' lần truy cập</div>'
+            '<div class="text-[10.5px] text-stone-500 font-bold mt-0.5">' + r.loginCount + ' phiên truy cập</div>'
           : '<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-stone-100 text-stone-500 font-bold text-[11px]">Chưa đăng nhập</span>';
 
-        var relStr = r.hasLogged ? formatRelativeTimeVnV85_(r.lastLoginMs) : '';
+        var relStr = r.hasLogged ? formatRelativeTimeVnV86_(r.lastLoginMs) : '';
         var lastLoginHtml = r.hasLogged
           ? '<div class="font-extrabold text-slate-900">' + esc(r.lastLogin) + '</div>' +
             (relStr ? '<div class="text-[10.5px] text-emerald-700 font-bold mt-0.5">' + esc(relStr) + '</div>' : '') +
@@ -20955,7 +21215,7 @@ function renderLoginMonitorModule() {
           : '<span class="text-stone-400 italic">—</span>';
 
         var platHtml = r.hasLogged
-          ? renderPlatformBadgeV85_(r.platformCode || r.platformLabel, r.deviceDetail, r.usedPlatforms)
+          ? renderPlatformBadgeV86_(r.platformCode || r.platformLabel, r.deviceDetail, r.usedPlatforms)
           : '<span class="text-stone-400 italic">—</span>';
 
         return '<tr class="hover:bg-stone-50/90">' +
@@ -20981,12 +21241,12 @@ function renderLoginMonitorModule() {
     if (!filteredLogs.length) {
       tbHis.innerHTML = '<tr><td colspan="6" class="py-8 text-center text-stone-400 font-semibold">Chưa có bản ghi lịch sử đăng nhập nào khớp bộ lọc.</td></tr>';
     } else {
-      tbHis.innerHTML = filteredLogs.slice(0, 400).map(function (lg) {
+      tbHis.innerHTML = filteredLogs.slice(0, 450).map(function (lg) {
         var isStd = String(lg.LoaiTK || '') === 'Trại sinh' || lg.Role === 'trai_sinh';
         var idMain = isStd ? (lg.MSSV || lg.Email || lg.Username) : (lg.Username || lg.Email);
         var idSub = (lg.Email && lg.Email !== idMain) ? lg.Email : '';
-        var ms = parseVnDateTimeToMsV85_(lg.ThoiGian, lg.ThoiGianMs);
-        var rel = formatRelativeTimeVnV85_(ms);
+        var ms = parseVnDateTimeToMsV86_(lg.ThoiGian, lg.ThoiGianMs);
+        var rel = formatRelativeTimeVnV86_(ms);
         return '<tr class="hover:bg-stone-50/90">' +
           '<td data-label="Thời gian" class="py-2.5 px-3">' +
             '<div class="font-extrabold text-slate-900">' + esc(lg.ThoiGian) + '</div>' +
@@ -21001,7 +21261,7 @@ function renderLoginMonitorModule() {
             '<span class="px-2 py-0.5 rounded-full bg-red-50 text-red-800 border border-red-200 font-bold text-[10.5px]">' + esc(getRoleTitle(lg.Role)) + '</span>' +
             (lg.MaTrai ? ' <span class="text-[10.5px] font-extrabold text-amber-900 bg-amber-100/80 px-1.5 py-0.5 rounded-md ml-1">' + esc(lg.MaTrai) + '</span>' : '') +
           '</td>' +
-          '<td data-label="Đăng nhập qua đâu" class="py-2.5 px-3">' + renderPlatformBadgeV85_(lg.MaNenTang || lg.NenTang, lg.ChiTietThietBi, '') + '</td>' +
+          '<td data-label="Đăng nhập qua đâu" class="py-2.5 px-3">' + renderPlatformBadgeV86_(lg.MaNenTang || lg.NenTang, lg.ChiTietThietBi, '') + '</td>' +
           '<td data-label="Hình thức" class="py-2.5 px-3"><span class="px-2 py-0.5 rounded-lg bg-stone-100 text-slate-700 font-semibold text-[11px]">' + esc(lg.HinhThuc || 'Đăng nhập') + '</span></td>' +
         '</tr>';
       }).join('');
@@ -21010,14 +21270,48 @@ function renderLoginMonitorModule() {
 }
 window.renderLoginMonitorModule = renderLoginMonitorModule;
 
+function applyLoginMonitorGasResponseV86_(res) {
+  if (!res) return;
+  if (res._loginEngineVersion) {
+    APP.backendLoginEngineVersion = res._loginEngineVersion;
+    if (DB) DB._loginEngineVersion = res._loginEngineVersion;
+  }
+  if (Array.isArray(res.loginSummaries)) DB.loginSummaries = res.loginSummaries;
+  if (Array.isArray(res.loginLogs)) DB.loginLogs = res.loginLogs;
+  if (Array.isArray(res.usersLoginPatch) && Array.isArray(DB.users)) {
+    var patchMap = {};
+    res.usersLoginPatch.forEach(function (p) {
+      if (p && p.Username) patchMap[String(p.Username).trim().toLowerCase()] = p;
+    });
+    DB.users.forEach(function (u) {
+      var hit = patchMap[String(u.Username || '').trim().toLowerCase()];
+      if (hit) {
+        u.SoLanDangNhap = hit.SoLanDangNhap;
+        u.LanDangNhapCuoi = hit.LanDangNhapCuoi;
+        u.NenTangDangNhap = hit.NenTangDangNhap;
+        u.ChiTietThietBi = hit.ChiTietThietBi;
+        u.CacNenTangDaDung = hit.CacNenTangDaDung;
+      }
+    });
+  }
+  syncUserLoginFieldsFromSummariesV86_(DB);
+  var syncLbl = document.getElementById('lblLoginMonitorSyncTime');
+  if (syncLbl && res.serverTime) {
+    syncLbl.innerText = 'Cập nhật lúc: ' + res.serverTime;
+  }
+  saveCachedScopedDb_(DB, APP.user, APP.mailQuota);
+  renderLoginMonitorModule();
+  if (APP.activeTab === 'admin') renderAdminUsersTable();
+}
+
 function refreshLoginActivityNow() {
-  if (__TX2027_LOGIN_REFRESH_BUSY_V85__) return;
+  if (__TX2027_LOGIN_REFRESH_BUSY_V86__) return;
   if (!isGasRuntime()) {
     renderLoginMonitorModule();
     showToast('Đã làm mới bảng giám sát đăng nhập!', 'info');
     return;
   }
-  __TX2027_LOGIN_REFRESH_BUSY_V85__ = true;
+  __TX2027_LOGIN_REFRESH_BUSY_V86__ = true;
   var btn = document.getElementById('btnRefreshLoginActivity');
   var oldHtml = btn ? btn.innerHTML : '';
   if (btn) {
@@ -21029,7 +21323,7 @@ function refreshLoginActivityNow() {
     userCtx: buildClientUserContext(APP.user)
   });
   callGasWithRetry('getLoginActivityGas', [reqPayload], function (res) {
-    __TX2027_LOGIN_REFRESH_BUSY_V85__ = false;
+    __TX2027_LOGIN_REFRESH_BUSY_V86__ = false;
     if (btn) {
       btn.disabled = false;
       btn.innerHTML = oldHtml;
@@ -21039,51 +21333,83 @@ function refreshLoginActivityNow() {
       showToast((res && res.message) || 'Không tải được nhật ký đăng nhập!', 'error');
       return;
     }
-    if (Array.isArray(res.loginSummaries)) DB.loginSummaries = res.loginSummaries;
-    if (Array.isArray(res.loginLogs)) DB.loginLogs = res.loginLogs;
-    if (Array.isArray(res.usersLoginPatch) && Array.isArray(DB.users)) {
-      var patchMap = {};
-      res.usersLoginPatch.forEach(function (p) {
-        if (p && p.Username) patchMap[String(p.Username).trim().toLowerCase()] = p;
-      });
-      DB.users.forEach(function (u) {
-        var hit = patchMap[String(u.Username || '').trim().toLowerCase()];
-        if (hit) {
-          u.SoLanDangNhap = hit.SoLanDangNhap;
-          u.LanDangNhapCuoi = hit.LanDangNhapCuoi;
-          u.NenTangDangNhap = hit.NenTangDangNhap;
-          u.ChiTietThietBi = hit.ChiTietThietBi;
-          u.CacNenTangDaDung = hit.CacNenTangDaDung;
-        }
-      });
-    }
-    syncUserLoginFieldsFromSummariesV85_(DB);
-    var syncLbl = document.getElementById('lblLoginMonitorSyncTime');
-    if (syncLbl && res.serverTime) {
-      syncLbl.innerText = 'Cập nhật lúc: ' + res.serverTime;
-    }
-    saveCachedScopedDb_(DB, APP.user, APP.mailQuota);
-    renderLoginMonitorModule();
-    if (APP.activeTab === 'admin') renderAdminUsersTable();
-    showToast('✓ Đã cập nhật danh sách tài khoản đăng nhập mới nhất!', 'success');
+    applyLoginMonitorGasResponseV86_(res);
+    showToast('✓ Đã đồng bộ danh sách tài khoản đăng nhập mới nhất!', 'success');
   }, function (err) {
-    __TX2027_LOGIN_REFRESH_BUSY_V85__ = false;
+    __TX2027_LOGIN_REFRESH_BUSY_V86__ = false;
     if (btn) {
       btn.disabled = false;
       btn.innerHTML = oldHtml;
       if (typeof refreshIcons === 'function') refreshIcons();
     }
-    showToast('Lỗi kết nối khi tải nhật ký đăng nhập: ' + (err && err.message ? err.message : err), 'error');
+    var msg = String((err && err.message) || err || '');
+    if (msg.indexOf('Hàm API không hợp lệ') !== -1) {
+      var warnBanner = document.getElementById('bannerLoginOldGasWarning');
+      if (warnBanner) warnBanner.classList.remove('hidden');
+      showToast('Bạn cần cập nhật Code.gs V8.6 lên Phiên bản mới (New version) trên Google Apps Script!', 'error');
+      return;
+    }
+    showToast('Lỗi kết nối khi tải nhật ký đăng nhập: ' + msg, 'error');
   }, 1);
 }
 window.refreshLoginActivityNow = refreshLoginActivityNow;
+
+function rebuildHistoricalLoginsNow() {
+  if (__TX2027_HIST_REBUILD_BUSY_V86__) return;
+  if (!isGasRuntime()) {
+    renderLoginMonitorModule();
+    showToast('Đã quét dữ liệu đăng nhập cũ!', 'success');
+    return;
+  }
+  __TX2027_HIST_REBUILD_BUSY_V86__ = true;
+  var btn = document.getElementById('btnRebuildHistLogins');
+  var oldHtml = btn ? btn.innerHTML : '';
+  if (btn) {
+    btn.disabled = true;
+    btn.innerHTML = '<span>⏳ Đang quét Sheets...</span>';
+  }
+  var reqPayload = JSON.stringify({
+    sessionToken: (APP && APP.user && APP.user.sessionToken) || '',
+    userCtx: buildClientUserContext(APP.user)
+  });
+  callGasWithRetry('rebuildHistoricalLoginsGas', [reqPayload], function (res) {
+    __TX2027_HIST_REBUILD_BUSY_V86__ = false;
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = oldHtml;
+      if (typeof refreshIcons === 'function') refreshIcons();
+    }
+    if (!res || !res.success) {
+      showToast((res && res.message) || 'Không thể quét lịch sử đăng nhập cũ!', 'error');
+      return;
+    }
+    applyLoginMonitorGasResponseV86_(res);
+    showToast(res.message || '✓ Đã khôi phục toàn bộ lịch sử đăng nhập cũ!', 'success');
+  }, function (err) {
+    __TX2027_HIST_REBUILD_BUSY_V86__ = false;
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = oldHtml;
+      if (typeof refreshIcons === 'function') refreshIcons();
+    }
+    var msg = String((err && err.message) || err || '');
+    if (msg.indexOf('Hàm API không hợp lệ') !== -1) {
+      var warnBanner = document.getElementById('bannerLoginOldGasWarning');
+      if (warnBanner) warnBanner.classList.remove('hidden');
+      showToast('Vui lòng cập nhật Code.gs V8.6 lên Phiên bản mới (New version) trên Google Apps Script!', 'error');
+      return;
+    }
+    showToast('Lỗi khi quét lịch sử cũ: ' + msg, 'error');
+  }, 0);
+}
+window.rebuildHistoricalLoginsNow = rebuildHistoricalLoginsNow;
 
 function exportLoginActivityExcel() {
   if (typeof XLSX === 'undefined') {
     showToast('Thư viện xuất Excel chưa sẵn sàng, vui lòng thử lại sau giây lát!', 'error');
     return;
   }
-  var allRecs = buildUnifiedLoginAccountRecordsV85_();
+  var allRecs = buildUnifiedLoginAccountRecordsV86_();
   var logs = Array.isArray(DB.loginLogs) ? DB.loginLogs : [];
 
   var sumRows = allRecs.map(function (r, idx) {
@@ -21097,10 +21423,10 @@ function exportLoginActivityExcel() {
       'Vai trò': r.roleTitle || '',
       'Tiểu trại': r.maTrai || '',
       'Trạng thái ĐN': r.hasLogged ? 'Đã đăng nhập' : 'Chưa từng đăng nhập',
-      'Số lần truy cập': r.loginCount || 0,
+      'Số phiên truy cập': r.loginCount || 0,
       'Lần đăng nhập cuối': r.lastLogin || '',
       'Đăng nhập qua đâu': r.hasLogged ? (r.platformLabel || '') : '',
-      'Chi tiết thiết bị / Trình duyệt': r.deviceDetail || '',
+      'Chi tiết thiết bị / Hoạt động': r.deviceDetail || '',
       'Tất cả nền tảng đã dùng': r.usedPlatforms || '',
       'Lần đầu đăng nhập': r.firstLogin || ''
     };
@@ -21118,7 +21444,7 @@ function exportLoginActivityExcel() {
       'Vai trò': getRoleTitle(lg.Role || ''),
       'Tiểu trại': lg.MaTrai || '',
       'Đăng nhập qua đâu': lg.NenTang || '',
-      'Chi tiết thiết bị': lg.ChiTietThietBi || '',
+      'Chi tiết thiết bị / Hoạt động': lg.ChiTietThietBi || '',
       'Hình thức xác thực': lg.HinhThuc || ''
     };
   });
@@ -21128,12 +21454,12 @@ function exportLoginActivityExcel() {
   var ws2 = XLSX.utils.json_to_sheet(hisRows.length ? hisRows : [{ 'Thông báo': 'Chưa có nhật ký chi tiết' }]);
   XLSX.utils.book_append_sheet(wb, ws1, 'TaiKhoan_DangNhap');
   XLSX.utils.book_append_sheet(wb, ws2, 'LichSu_ChiTiet');
-  XLSX.writeFile(wb, 'ThongKe_DangNhap_HoiTraiXuan2027.xlsx');
-  showToast('Đã xuất file Excel thống kê tài khoản & thiết bị đăng nhập!', 'success');
+  XLSX.writeFile(wb, 'ThongKe_DangNhap_HoiTraiXuan2027_V86.xlsx');
+  showToast('Đã xuất file Excel thống kê tài khoản & lịch sử đăng nhập!', 'success');
 }
 window.exportLoginActivityExcel = exportLoginActivityExcel;
 
-// Khởi chạy ứng dụng sau khi toàn bộ phân hệ (bao gồm Trung tâm Thông báo Web & Trình duyệt V7.7 & Giám sát Đăng nhập V8.5) đã sẵn sàng
+// Khởi chạy ứng dụng sau khi toàn bộ phân hệ (bao gồm Trung tâm Thông báo Web & Trình duyệt V7.7 & Giám sát Đăng nhập V8.6) đã sẵn sàng
 if (document.readyState === 'loading') {
   document.addEventListener('DOMContentLoaded', bootApp);
 } else {

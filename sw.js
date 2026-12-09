@@ -1,18 +1,14 @@
 /**
- * Service Worker V7.8.1 – Hội trại Xuân Đinh Mùi 2027 (KTX ĐHSP TP.HCM)
+ * Service Worker V8.6.0 – Hội trại Xuân Đinh Mùi 2027 (KTX ĐHSP TP.HCM)
+ * Luôn ưu tiên tải trực tiếp HTML/CSS/JS mới nhất từ máy chủ (cache: 'no-store'), chỉ dùng bản lưu khi mất mạng.
  */
-const SW_CACHE_NAME = 'hcmue-traixuan2027-pwa-v840';
+const SW_CACHE_NAME = 'hcmue-traixuan2027-pwa-v860';
 const PRECACHE_ASSETS = [
-  './',
-  './index.html',
-  './tailwind-compiled.css',
-  './style.css',
-  './vendor/lucide.min.js',
-  './manifest.webmanifest',
   './favicon.ico',
   './icons/icon-192.png',
   './icons/icon-512.png',
-  './icons/apple-touch-icon.png'
+  './icons/apple-touch-icon.png',
+  './vendor/lucide.min.js'
 ];
 
 self.addEventListener('install', function (event) {
@@ -51,8 +47,9 @@ self.addEventListener('fetch', function (event) {
   }
 
   if (url.origin === self.location.origin) {
-    var isIcon = url.pathname.indexOf('/icons/') !== -1 || url.pathname.endsWith('.ico');
-    if (isIcon) {
+    var p = url.pathname || '';
+    var isStaticIconOrVendor = p.indexOf('/icons/') !== -1 || p.indexOf('/vendor/') !== -1 || p.endsWith('.ico');
+    if (isStaticIconOrVendor) {
       event.respondWith(
         caches.match(req).then(function (cached) {
           var fetchPromise = fetch(req).then(function (netResp) {
@@ -68,17 +65,26 @@ self.addEventListener('fetch', function (event) {
       return;
     }
 
+    // Đối với index.html, app.js, style.css, tailwind-compiled.css -> ép buộc tải mới 100% không qua HTTP disk cache
+    var freshReq = new Request(req.url, {
+      method: 'GET',
+      headers: req.headers,
+      mode: req.mode === 'navigate' ? 'same-origin' : req.mode,
+      credentials: req.credentials,
+      cache: 'no-store'
+    });
+
     event.respondWith(
-      fetch(req).then(function (netResp) {
+      fetch(freshReq).then(function (netResp) {
         if (netResp && netResp.status === 200) {
           var clone = netResp.clone();
           caches.open(SW_CACHE_NAME).then(function (c) { c.put(req, clone); });
         }
         return netResp;
       }).catch(function () {
-        return caches.match(req).then(function (cached) {
+        return caches.match(req, { ignoreSearch: true }).then(function (cached) {
           if (cached) return cached;
-          if (req.mode === 'navigate') return caches.match('./index.html');
+          if (req.mode === 'navigate') return caches.match('./index.html', { ignoreSearch: true });
           return new Response('Mất kết nối mạng tạm thời.', { status: 503 });
         });
       })
