@@ -1,7 +1,7 @@
 /**
  * Service Worker V7.8.1 – Hội trại Xuân Đinh Mùi 2027 (KTX ĐHSP TP.HCM)
  */
-const SW_CACHE_NAME = 'hcmue-traixuan2027-pwa-v830';
+const SW_CACHE_NAME = 'hcmue-traixuan2027-pwa-v840';
 const PRECACHE_ASSETS = [
   './',
   './index.html',

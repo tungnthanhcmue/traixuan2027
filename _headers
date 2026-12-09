@@ -6,27 +6,32 @@
 /index.html
   Cache-Control: public, max-age=0, must-revalidate
 
+/style.css
+  Cache-Control: public, max-age=0, must-revalidate
+
+/tailwind-compiled.css
+  Cache-Control: public, max-age=0, must-revalidate
+
+/app.js
+  Cache-Control: public, max-age=0, must-revalidate
+
 /sw.js
   Cache-Control: public, max-age=0, must-revalidate
   Service-Worker-Allowed: /
 
 /manifest.webmanifest
   Content-Type: application/manifest+json; charset=utf-8
-  Cache-Control: public, max-age=300, stale-while-revalidate=86400
+  Cache-Control: public, max-age=0, must-revalidate
 
-/style.css
-  Cache-Control: public, max-age=300, stale-while-revalidate=86400
-
-/app.js
-  Cache-Control: public, max-age=300, stale-while-revalidate=86400
+/vendor/*
+  Cache-Control: public, max-age=604800, immutable
 
 /HoiTraiXuan2027-KTX-HCMUE.apk
   Content-Type: application/vnd.android.package-archive
   Content-Disposition: attachment; filename="HoiTraiXuan2027-KTX-HCMUE.apk"
-  Cache-Control: public, max-age=300
+  Cache-Control: public, max-age=60
 
 /HoiTraiXuan2027-iOS-iPhone.mobileconfig
   Content-Type: application/x-apple-aspen-config
   Content-Disposition: attachment; filename="HoiTraiXuan2027-iOS-iPhone.mobileconfig"
-  Cache-Control: public, max-age=300
-
+  Cache-Control: public, max-age=60
