@@ -2,16 +2,15 @@
 <html lang="vi">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0, user-scalable=no, interactive-widget=resizes-content, viewport-fit=cover">
   <meta name="theme-color" content="#881313">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <title>Hội trại Xuân Đinh Mùi 2027 – Ký túc xá Trường Đại học Sư phạm TP.HCM</title>
-  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
-  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
-  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
+  <script src="./vendor/chart.umd.min.js"></script>
+  <script src="./vendor/lucide.min.js"></script>
+  <script src="./vendor/xlsx.full.min.js"></script>
+  <script src="./vendor/confetti.browser.min.js"></script>
   <meta name="description" content="Cổng thông tin quản lý, đăng ký tiểu trại, đăng ký size áo - thẻ trại và điểm toàn đoàn Hội trại Xuân Đinh Mùi 2027 – Ký túc xá Trường Đại học Sư phạm TP.HCM.">
   <meta property="og:type" content="website">
   <meta property="og:title" content="Hội trại Xuân Đinh Mùi 2027 – Ký túc xá Trường ĐH Sư phạm TP.HCM">
@@ -22,6 +21,7 @@
   <link rel="manifest" href="./manifest.webmanifest">
   <meta name="application-name" content="Trại Xuân 2027">
   <meta name="apple-mobile-web-app-title" content="Trại Xuân 2027">
+  <link rel="stylesheet" href="./tailwind-compiled.css">
   <link rel="stylesheet" href="./style.css">
   <script>
     (function () {
@@ -150,7 +150,7 @@
           </div>
           <label class="flex items-center gap-2 px-3 py-2 rounded-xl bg-amber-50/70 border border-amber-200/80 cursor-pointer select-none">
             <input type="checkbox" id="chkRememberStdSession" checked class="w-4 h-4 accent-red-700 rounded cursor-pointer shrink-0">
-            <span class="text-[11px] font-semibold text-slate-700 leading-snug">Duy trì đăng nhập 30 ngày trên thiết bị này <span class="text-stone-500 font-normal">(nhấn F5 hoặc đóng trình duyệt không bị thoát)</span></span>
+            <span class="text-[11px] font-semibold text-slate-700 leading-snug">Duy trì đăng nhập 30 ngày trên thiết bị này <span class="tx-web-only-hint text-stone-500 font-normal">(nhấn F5 hoặc đóng trình duyệt không bị thoát)</span></span>
           </label>
           <button type="button" id="btnGateSendOtp" onclick="gateRequestOtp(false)" class="w-full py-2.5 rounded-xl tet-gradient hover:opacity-95 text-white font-extrabold shadow-md transition disabled:opacity-60 disabled:cursor-wait">Gửi mã xác thực OTP về Gmail</button>
         </form>
@@ -180,7 +180,7 @@
         </div>
         <label class="flex items-center gap-2 px-3 py-2 rounded-xl bg-amber-50/70 border border-amber-200/80 cursor-pointer select-none">
           <input type="checkbox" id="chkRememberStaffSession" checked class="w-4 h-4 accent-red-700 rounded cursor-pointer shrink-0">
-          <span class="text-[11px] font-semibold text-slate-700 leading-snug">Duy trì đăng nhập 30 ngày trên thiết bị này <span class="text-stone-500 font-normal">(nhấn F5 hoặc đóng trình duyệt không bị thoát)</span></span>
+          <span class="text-[11px] font-semibold text-slate-700 leading-snug">Duy trì đăng nhập 30 ngày trên thiết bị này <span class="tx-web-only-hint text-stone-500 font-normal">(nhấn F5 hoặc đóng trình duyệt không bị thoát)</span></span>
         </label>
         <button type="button" id="btnGateStaffLogin" onclick="gateStaffLogin()" class="w-full py-2.5 rounded-xl tet-gradient hover:opacity-95 text-white font-extrabold shadow-md transition disabled:opacity-60 disabled:cursor-wait">Đăng nhập Quản trị / Điều hành</button>
       </form>
@@ -222,28 +222,30 @@
 <div id="appShell" class="hidden min-h-screen flex-col relative z-10">
 
   
-  <header class="tet-gradient safe-top-header text-white border-b-4 border-amber-400 sticky top-0 z-30 shadow-lg">
-    <div class="max-w-[1600px] mx-auto px-2.5 sm:px-5 py-2 sm:py-2.5 flex items-center justify-between gap-1.5 sm:gap-2 flex-nowrap sm:flex-wrap">
-      <div class="flex items-center gap-2 min-w-0 flex-1 sm:flex-initial">
-        <button type="button" id="btnMobileMenu" onclick="toggleMobileSidebar()" class="lg:hidden w-9 h-9 flex items-center justify-center rounded-xl bg-white/15 active:bg-white/25 text-white shrink-0" title="Mở danh mục">
+  <header id="topAppHeader" class="tet-gradient safe-top-header text-white border-b-[3px] border-amber-400/95 sticky top-0 z-30 shadow-lg">
+    <div class="max-w-[1600px] mx-auto px-2.5 sm:px-5 py-2 sm:py-2.5 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5 min-w-0 flex-1">
+        <button type="button" id="btnMobileMenu" onclick="toggleMobileSidebar()" class="lg:hidden w-10 h-10 flex items-center justify-center rounded-2xl bg-white/15 hover:bg-white/25 active:scale-95 border border-amber-300/45 text-amber-50 shrink-0 shadow-sm transition" title="Mở danh mục chức năng">
           <i data-lucide="menu" class="w-5 h-5"></i>
         </button>
-        <div class="hidden sm:flex w-10 h-10 rounded-xl bg-amber-400/25 border border-amber-300/60 items-center justify-center text-amber-300 shrink-0 shadow-inner">
+        <div class="hidden sm:flex w-10 h-10 rounded-2xl bg-amber-400/20 border border-amber-300/60 items-center justify-center text-amber-300 shrink-0 shadow-inner">
           <span class="text-lg leading-none" title="Xuân Đinh Mùi 2027">🌼</span>
         </div>
-        <div class="min-w-0">
+        <div class="min-w-0 flex-1">
           <div class="flex items-center gap-2 min-w-0">
-            <h1 id="uiHeaderTitle" class="text-[13px] sm:text-base font-extrabold tracking-tight leading-tight text-amber-50 truncate">HỘI TRẠI XUÂN ĐINH MÙI 2027</h1>
-            <span id="uiHeaderTimeBadge" class="hidden md:inline-flex items-center gap-1 text-[11px] font-extrabold px-2.5 py-0.5 rounded-full bg-amber-400 text-red-950 shadow-xs shrink-0">
+            <h1 id="uiHeaderTitle" class="text-[13.5px] sm:text-base font-black tracking-tight leading-tight text-amber-50 truncate">HỘI TRẠI XUÂN ĐINH MÙI 2027</h1>
+            <span id="uiHeaderTimeBadge" class="hidden xl:inline-flex items-center gap-1 text-[11px] font-extrabold px-2.5 py-0.5 rounded-full bg-amber-400 text-red-950 shadow-sm shrink-0">
               19g00 30/12 – 00g30 01/01/2027
             </span>
           </div>
           <p id="uiHeaderSubtitle" class="hidden sm:block text-[11px] sm:text-xs text-amber-200/95 mt-0.5 font-medium truncate">Ký túc xá Trường Đại học Sư phạm TP.HCM (HCMUE)</p>
+          <div id="lblMobileActiveSection" class="sm:hidden text-[11px] text-amber-200/95 font-bold truncate mt-0.5 flex items-center gap-1">
+            <span>🌼</span><span id="lblMobileActiveSectionText">Tổng quan Hội trại</span>
+          </div>
         </div>
       </div>
 
-      
-      <div class="flex items-center gap-1 sm:gap-2 shrink-0">
+      <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
         <div id="demoRoleHeaderWrap" class="hidden xl:flex items-center bg-black/20 border border-white/20 rounded-xl px-2.5 py-1 text-xs gap-1.5">
           <i data-lucide="user-cog" class="w-3.5 h-3.5 text-amber-300"></i>
           <span class="text-amber-100/90">Vai trò:</span>
@@ -259,48 +261,49 @@
           </select>
         </div>
 
-        <button type="button" id="btnHeaderMailQuota" onclick="refreshLiveMailQuota(false)" class="hidden inline-flex items-center gap-1 px-2 sm:px-2.5 py-1.5 min-h-[36px] rounded-xl bg-amber-400/20 hover:bg-amber-400/30 border border-amber-300/50 text-amber-100 text-[11px] sm:text-xs font-extrabold transition" title="Hạn mức gửi Gmail còn lại hôm nay (Bấm để cập nhật ngay)">
+        <button type="button" id="btnHeaderMailQuota" onclick="refreshLiveMailQuota(false)" class="tx-desktop-only-hdr hidden inline-flex items-center gap-1 px-2.5 py-1.5 min-h-[38px] rounded-xl bg-amber-400/20 hover:bg-amber-400/30 border border-amber-300/50 text-amber-100 text-xs font-extrabold transition" title="Hạn mức gửi Gmail còn lại hôm nay">
           <i data-lucide="gauge" class="w-3.5 h-3.5 text-amber-300 shrink-0"></i>
           <span class="hidden xl:inline">Hạn mức Mail:</span>
           <span id="lblHeaderMailQuotaNum" data-mail-quota-num="1" class="px-1.5 py-0.5 rounded-md bg-emerald-500 text-slate-950 text-[10px] font-black tabular-nums">--</span>
         </button>
 
-        <button type="button" id="btnTopInstallDesktopApp" onclick="openDesktopInstallModal()" class="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 min-h-[36px] rounded-xl bg-white/15 hover:bg-amber-400/30 border border-amber-300/45 text-xs font-extrabold text-amber-100 transition shadow-xs" title="Cài đặt phần mềm Hội trại Xuân 2027 trực tiếp lên Máy tính (Windows / macOS)">
+        <button type="button" id="btnTopInstallDesktopApp" onclick="openDesktopInstallModal()" class="tx-desktop-only-hdr inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[38px] rounded-xl bg-white/15 hover:bg-amber-400/30 border border-amber-300/45 text-xs font-extrabold text-amber-100 transition shadow-sm" title="Tải phần mềm cho Máy tính & Điện thoại Android">
           <i data-lucide="monitor-down" class="w-4 h-4 text-amber-300 shrink-0"></i>
-          <span class="hidden lg:inline">Cài App PC</span>
+          <span class="hidden lg:inline">Cài App</span>
         </button>
 
-        <button type="button" id="btnTopNotifBell" onclick="openWebNotifDrawer()" class="relative inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 min-h-[36px] rounded-xl bg-amber-400/20 hover:bg-amber-400/35 border border-amber-300/55 text-xs font-extrabold text-amber-50 transition shadow-xs" title="Thông báo Hội trại & Cài đặt thông báo trình duyệt">
+        <button type="button" id="btnTopNotifBell" onclick="openWebNotifDrawer()" class="relative inline-flex items-center justify-center gap-1.5 w-10 h-10 sm:w-auto sm:h-auto sm:min-h-[38px] sm:px-3 sm:py-1.5 rounded-2xl sm:rounded-xl bg-amber-400/20 hover:bg-amber-400/35 active:scale-95 border border-amber-300/60 text-xs font-extrabold text-amber-50 transition shadow-sm" title="Thông báo Hội trại">
           <i data-lucide="bell-ring" class="notif-bell-icon w-4 h-4 text-amber-300 shrink-0"></i>
           <span class="hidden md:inline">Thông báo</span>
-          <span id="badgeNotifUnread" class="hidden px-1.5 py-0.2 rounded-full bg-rose-500 text-white text-[10px] font-black shadow-xs ring-2 ring-amber-300/80 tabular-nums">0</span>
+          <span id="badgeNotifUnread" class="hidden absolute -top-1 -right-1 sm:static px-1.5 py-0.5 min-w-[18px] text-center rounded-full bg-rose-500 text-white text-[10px] leading-none font-black shadow-sm ring-2 ring-amber-300/90 tabular-nums">0</span>
         </button>
 
-        <button type="button" id="btnTopMailDrawer" onclick="openMailDrawer()" class="relative inline-flex items-center gap-1.5 px-2 sm:px-2.5 py-1.5 min-h-[36px] rounded-xl bg-white/15 hover:bg-white/25 text-xs font-semibold transition" title="Nhật ký Email OTP & Xác nhận">
+        <button type="button" id="btnTopMailDrawer" onclick="openMailDrawer()" class="tx-desktop-only-hdr relative inline-flex items-center gap-1.5 px-2.5 py-1.5 min-h-[38px] rounded-xl bg-white/15 hover:bg-white/25 text-xs font-semibold transition" title="Nhật ký Email OTP & Xác nhận">
           <i data-lucide="mail" class="w-4 h-4 text-amber-300"></i>
           <span class="hidden md:inline">Hộp thư</span>
-          <span id="badgeMailCount" class="px-1.5 py-0.2 rounded-full bg-amber-400 text-red-950 text-[10px] font-extrabold">0</span>
+          <span id="badgeMailCount" class="px-1.5 py-0.5 rounded-full bg-amber-400 text-red-950 text-[10px] leading-none font-extrabold">0</span>
         </button>
 
-        <button type="button" id="btnTopSyncDsdk" onclick="triggerSyncDsdkCampList()" class="hidden inline-flex items-center justify-center gap-1.5 px-2 sm:px-3 py-1.5 min-h-[36px] rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-extrabold shadow-xs transition" title="Tự động đồng bộ từ sheet DSDK (Cột G..V dấu X) -> Data trại đã đăng ký (bù thông tin thiếu từ DataSinhVien, ghi TT01..TT15 vào Cột I) -> Trại sinh">
+        <button type="button" id="btnTopSyncDsdk" onclick="triggerSyncDsdkCampList()" class="tx-desktop-only-hdr hidden inline-flex items-center justify-center gap-1.5 px-3 py-1.5 min-h-[38px] rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-extrabold shadow-sm transition" title="Đồng bộ danh sách trại từ sheet DSDK">
           <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
           <span class="hidden md:inline">Đồng bộ DS trại</span>
         </button>
 
-        <span id="hdrFastSaveBadge" onclick="retryPendingFastSaveIfNeeded()" class="hidden items-center gap-1 px-2.5 py-1 min-h-[30px] rounded-full text-[11px] font-extrabold border shadow-xs select-none transition-all duration-150" title="Trạng thái lưu dữ liệu tự động"></span>
+        <span id="hdrFastSaveBadge" onclick="retryPendingFastSaveIfNeeded()" class="tx-desktop-only-hdr hidden items-center gap-1 px-2.5 py-1 min-h-[30px] rounded-full text-[11px] font-extrabold border shadow-sm select-none transition-all duration-150" title="Trạng thái lưu dữ liệu tự động"></span>
 
-        <button type="button" onclick="triggerSyncData(false)" class="inline-flex items-center justify-center gap-1.5 px-2 sm:px-2.5 py-1.5 min-h-[36px] rounded-xl bg-white/15 hover:bg-white/25 text-xs font-semibold transition" title="Lưu & Đồng bộ dữ liệu ngay">
+        <button type="button" id="btnTopQuickSync" onclick="triggerSyncData(false)" class="inline-flex items-center justify-center gap-1.5 w-10 h-10 sm:w-auto sm:h-auto sm:min-h-[38px] sm:px-2.5 sm:py-1.5 rounded-2xl sm:rounded-xl bg-white/15 hover:bg-white/25 active:scale-95 border border-white/20 text-xs font-semibold transition" title="Lưu & Đồng bộ dữ liệu ngay">
           <i data-lucide="refresh-cw" class="w-4 h-4 sm:w-3.5 sm:h-3.5 text-emerald-300"></i>
-          <span id="lblSyncCountdown" class="hidden sm:inline tabular-nums">05:00</span>
+          <span id="lblSyncCountdown" class="hidden md:inline tabular-nums">05:00</span>
         </button>
 
-        <button type="button" onclick="openAuthModal()" class="inline-flex items-center gap-1.5 sm:gap-2 px-2 sm:px-3 py-1.5 min-h-[36px] rounded-xl bg-white text-red-800 hover:bg-amber-50 text-xs font-bold shadow-sm transition" title="Đổi tài khoản">
+        <button type="button" id="btnTopAccountPill" onclick="openAuthModal()" class="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 min-h-[38px] rounded-2xl sm:rounded-xl bg-white text-red-900 hover:bg-amber-50 active:scale-95 text-xs font-extrabold shadow-sm transition" title="Tài khoản đang đăng nhập">
           <i data-lucide="shield-check" class="w-4 h-4 text-red-700 shrink-0"></i>
-          <span id="lblActiveUser" class="hidden md:inline max-w-[140px] truncate">Quản trị hệ thống</span>
-          <span class="text-[10px] px-1.5 py-0.5 rounded bg-red-100 text-red-800 font-extrabold" id="lblActiveRoleBadge">Admin</span>
+          <span id="lblActiveUser" class="hidden md:inline max-w-[130px] truncate">Quản trị hệ thống</span>
+          <span class="text-[10.5px] px-1.5 py-0.5 rounded-md bg-red-100 text-red-800 font-black max-w-[68px] sm:max-w-none truncate" id="lblActiveRoleBadge">Admin</span>
         </button>
-        <button type="button" onclick="doLogoutApp()" class="inline-flex items-center justify-center gap-1 px-2.5 py-1.5 min-h-[36px] rounded-xl bg-amber-400 hover:bg-amber-300 text-red-950 text-xs font-extrabold shadow-xs transition" title="Đăng xuất">
-          <i data-lucide="log-out" class="w-4 h-4 sm:w-3.5 sm:h-3.5"></i>
+
+        <button type="button" id="btnHeaderLogoutDesktop" onclick="doLogoutApp()" class="tx-desktop-only-hdr inline-flex items-center justify-center gap-1 px-2.5 py-1.5 min-h-[38px] rounded-xl bg-amber-400 hover:bg-amber-300 text-red-950 text-xs font-extrabold shadow-sm transition" title="Đăng xuất">
+          <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
           <span class="hidden sm:inline">Thoát</span>
         </button>
       </div>
@@ -308,37 +311,73 @@
   </header>
 
   
-  <div class="flex-1 max-w-[1600px] w-full mx-auto flex relative">
+  <div id="subPageNavBar" class="hidden bg-gradient-to-r from-amber-50/95 via-white to-amber-50/95 border-b border-amber-300/90 shadow-xs z-20 shrink-0">
+    <div class="max-w-[1600px] mx-auto px-2.5 sm:px-5 py-1.5 flex items-center justify-between gap-2">
+      <button type="button" id="btnSubNavGoBack" onclick="goBackPreviousScreen()" class="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[36px] rounded-xl bg-white hover:bg-stone-100 active:scale-95 text-slate-800 border border-stone-300/95 text-xs font-extrabold shadow-2xs transition shrink-0 cursor-pointer" title="Quay lại mục vừa mở trước đó">
+        <i data-lucide="arrow-left" class="w-4 h-4 text-red-700 shrink-0"></i>
+        <span id="lblSubNavBackText">Trở lại</span>
+      </button>
+
+      <div class="hidden sm:flex items-center justify-center gap-1.5 min-w-0 px-2 text-xs font-extrabold text-red-900 truncate">
+        <span class="text-amber-600">🌼</span>
+        <span id="lblSubNavCurrentTitle" class="truncate">Đang mở phân hệ</span>
+      </div>
+
+      <button type="button" id="btnSubNavGoHome" onclick="goHomeMainScreen()" class="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[36px] rounded-xl tet-gradient hover:opacity-95 active:scale-95 text-amber-50 border border-amber-300/70 text-xs font-extrabold shadow-sm transition shrink-0 cursor-pointer" title="Quay về Màn hình chính (Tổng quan Hội trại)">
+        <i data-lucide="house" class="w-3.5 h-3.5 text-amber-300 shrink-0"></i>
+        <span>Màn hình chính</span>
+      </button>
+    </div>
+  </div>
+
+  <div id="appWorkspaceRow" class="flex-1 max-w-[1600px] w-full mx-auto flex relative">
 
     
-    <div id="mobileSidebarOverlay" onclick="toggleMobileSidebar(false)" class="fixed inset-0 bg-slate-950/55 z-40 hidden lg:hidden"></div>
+    <div id="mobileSidebarOverlay" onclick="toggleMobileSidebar(false)" class="fixed inset-0 bg-slate-950/60 backdrop-blur-[2px] z-[60] hidden lg:hidden transition-opacity"></div>
 
     
-    <aside id="mainSidebar" class="fixed lg:sticky top-0 lg:top-[60px] left-0 z-50 lg:z-20 w-[84vw] max-w-[300px] lg:w-64 h-[100dvh] lg:h-[calc(100vh-60px)] bg-white lg:bg-gradient-to-b lg:from-white/95 lg:via-amber-50/30 lg:to-rose-50/20 border-r border-amber-200/80 p-3 pb-24 lg:pb-3 flex flex-col justify-between overflow-y-auto shadow-2xl lg:shadow-none transition-transform duration-200 ease-out -translate-x-full lg:translate-x-0 shrink-0">
+    <aside id="mainSidebar" class="fixed lg:sticky top-0 lg:top-[62px] left-0 z-[65] lg:z-20 w-[86vw] max-w-[316px] lg:w-64 h-[100dvh] lg:h-[calc(100vh-62px)] bg-white lg:bg-gradient-to-b lg:from-white/95 lg:via-amber-50/30 lg:to-rose-50/20 rounded-r-3xl lg:rounded-none border-r border-amber-200/90 p-3 pb-6 lg:pb-3 flex flex-col justify-between overflow-y-auto shadow-2xl lg:shadow-none transition-transform duration-200 ease-out -translate-x-full lg:translate-x-0 shrink-0">
       <div>
-        <div class="lg:hidden mb-3 pb-3 border-b border-amber-200/80 space-y-2.5">
-          <div class="flex items-center justify-between gap-2">
-            <div class="flex items-center gap-2 min-w-0">
-              <span class="w-8 h-8 rounded-xl tet-gradient text-amber-300 flex items-center justify-center shrink-0 shadow-xs">🌼</span>
+        <div class="lg:hidden -mx-3 -mt-3 mb-3.5 tet-gradient text-white px-4 pt-4 pb-3.5 border-b-2 border-amber-400 shadow-sm space-y-3">
+          <div class="flex items-center justify-between gap-2.5">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <div class="w-10 h-10 rounded-2xl bg-amber-400/25 border border-amber-300/70 text-amber-200 flex items-center justify-center shrink-0 shadow-inner text-lg">🌼</div>
               <div class="min-w-0">
-                <div id="lblDrawerUser" class="text-xs font-extrabold text-slate-900 truncate">Quản trị hệ thống</div>
-                <div id="lblDrawerRole" class="text-[10px] font-bold text-red-700 truncate">Danh mục điều hướng</div>
+                <div id="lblDrawerUser" class="text-[13px] font-black text-amber-50 truncate">Quản trị hệ thống</div>
+                <div id="lblDrawerRole" class="text-[11px] font-bold text-amber-200/95 truncate">Danh mục điều hành Hội trại</div>
               </div>
             </div>
-            <button type="button" onclick="toggleMobileSidebar(false)" class="w-8 h-8 rounded-xl bg-stone-100 active:bg-stone-200 text-slate-700 flex items-center justify-center shrink-0" title="Đóng danh mục">
+            <button type="button" onclick="toggleMobileSidebar(false)" class="w-9 h-9 rounded-xl bg-white/15 hover:bg-white/25 active:scale-95 border border-white/25 text-white flex items-center justify-center shrink-0" title="Đóng danh mục">
               <i data-lucide="x" class="w-4 h-4"></i>
             </button>
           </div>
-          <div class="sm:hidden flex items-center justify-between gap-2 bg-amber-50/90 border border-amber-200 rounded-xl px-2.5 py-1.5 text-[11px]">
-            <span class="font-bold text-amber-950">Hiển thị bảng ĐT:</span>
-            <button type="button" id="btnToggleMobTableMode" onclick="toggleMobileTableMode()" class="px-2.5 py-1 rounded-lg bg-white border border-amber-300 text-red-800 font-extrabold shadow-2xs">📱 Dạng thẻ gọn</button>
+
+          <div class="grid grid-cols-2 gap-1.5 text-[11px]">
+            <button type="button" onclick="toggleMobileSidebar(false); triggerSyncData(false);" class="px-2.5 py-2 rounded-xl bg-white/15 active:bg-white/25 border border-white/20 text-amber-50 font-extrabold flex items-center justify-center gap-1.5">
+              <i data-lucide="refresh-cw" class="w-3.5 h-3.5 text-emerald-300 shrink-0"></i>
+              <span class="truncate">Đồng bộ ngay</span>
+            </button>
+            <button type="button" id="btnToggleMobTableMode" onclick="toggleMobileTableMode()" class="px-2.5 py-2 rounded-xl bg-white/15 active:bg-white/25 border border-white/20 text-amber-50 font-extrabold flex items-center justify-center gap-1">
+              <span class="truncate">📱 Dạng thẻ gọn</span>
+            </button>
+            <button type="button" id="mobDrawerMailBtn" onclick="openMailDrawer()" class="hidden px-2.5 py-2 rounded-xl bg-amber-400/20 active:bg-amber-400/30 border border-amber-300/45 text-amber-100 font-extrabold flex items-center justify-center gap-1.5">
+              <i data-lucide="mail" class="w-3.5 h-3.5 text-amber-300 shrink-0"></i>
+              <span class="truncate">Nhật ký Hộp thư</span>
+            </button>
+            <button type="button" id="mobDrawerSyncDsdkBtn" onclick="toggleMobileSidebar(false); triggerSyncDsdkCampList();" class="hidden px-2.5 py-2 rounded-xl bg-emerald-500 text-slate-950 font-black flex items-center justify-center gap-1.5 shadow-sm">
+              <i data-lucide="database" class="w-3.5 h-3.5 shrink-0"></i>
+              <span class="truncate">Đồng bộ DSDK</span>
+            </button>
           </div>
-          <div id="mobDrawerQuotaWrap" class="hidden flex items-center justify-between gap-2 bg-blue-50/90 border border-blue-200 rounded-xl px-2.5 py-1.5 text-[11px]">
-            <span class="font-bold text-blue-950">📧 Hạn mức Mail: <b data-mail-quota-text="1" class="text-blue-800">--</b></span>
-            <button type="button" onclick="refreshLiveMailQuota(false)" class="px-2 py-0.5 rounded-lg bg-white border border-blue-300 text-blue-800 font-extrabold">🔄 Cập nhật</button>
+
+          <div id="mobDrawerQuotaWrap" class="hidden flex items-center justify-between gap-2 bg-black/25 border border-amber-300/35 rounded-xl px-3 py-1.5 text-[11px]">
+            <span class="font-bold text-amber-100">📧 Hạn mức Gmail: <b data-mail-quota-text="1" class="text-amber-300">--</b></span>
+            <button type="button" onclick="refreshLiveMailQuota(false)" class="px-2 py-0.5 rounded-lg bg-amber-400 text-red-950 font-black text-[10.5px]">Cập nhật</button>
           </div>
         </div>
-        <nav id="sidebarNav" class="space-y-1">
+
+        <div class="lg:hidden px-2 pb-1.5 text-[10px] font-black uppercase tracking-wider text-stone-400">Danh mục phân hệ</div>
+        <nav id="sidebarNav" class="space-y-1.5">
           <button type="button" data-tab="dashboard" onclick="switchTab('dashboard')" class="nav-item-btn active w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold text-slate-700">
             <span class="flex items-center gap-2.5"><i data-lucide="layout-dashboard" class="w-4 h-4"></i> Tổng quan</span>
           </button>
@@ -415,6 +454,17 @@
       </div>
 
       
+      <div class="lg:hidden mt-4 pt-3 border-t border-amber-200/80 grid grid-cols-2 gap-2">
+        <button type="button" onclick="toggleMobileSidebar(false); openAuthModal();" class="py-2.5 px-3 rounded-xl bg-stone-100 active:bg-stone-200 text-slate-800 border border-stone-200/90 text-xs font-extrabold flex items-center justify-center gap-1.5">
+          <i data-lucide="user-check" class="w-3.5 h-3.5 text-red-700"></i>
+          <span>Tài khoản</span>
+        </button>
+        <button type="button" onclick="toggleMobileSidebar(false); doLogoutApp();" class="py-2.5 px-3 rounded-xl bg-red-700 active:bg-red-800 text-amber-50 text-xs font-extrabold flex items-center justify-center gap-1.5 shadow-sm">
+          <i data-lucide="log-out" class="w-3.5 h-3.5 text-amber-300"></i>
+          <span>Đăng xuất</span>
+        </button>
+      </div>
+
       <div id="demoRoleSidebarWrap" class="mt-4 pt-3 border-t border-stone-200 xl:hidden">
         <label class="block text-[11px] font-bold text-stone-500 mb-1">Chuyển nhanh vai trò kiểm thử:</label>
         <select id="selQuickRoleMobile" onchange="quickSwitchRole(this.value)" class="w-full text-xs border border-stone-300 rounded-lg px-2 py-1.5 font-semibold bg-stone-50">
@@ -431,7 +481,7 @@
     </aside>
 
     
-    <main class="flex-1 min-w-0 p-2.5 sm:p-5 lg:p-6 pb-24 lg:pb-6 space-y-4 sm:space-y-5">
+    <main id="appMainScroll" class="flex-1 min-w-0 p-2.5 sm:p-5 lg:p-6 pb-28 lg:pb-6 space-y-4 sm:space-y-5">
 
       
       <div id="scopeBanner" class="hidden glass-card rounded-2xl p-3.5 border-l-4 border-l-amber-500 bg-amber-50/70 flex items-center justify-between gap-3 flex-wrap text-xs">
@@ -3035,13 +3085,13 @@
     </main>
   </div>
 
-  <nav id="mobileBottomNav" aria-label="Điều hướng nhanh trên di động" class="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white/98 border-t border-amber-200/90 shadow-[0_-6px_20px_-6px_rgba(136,19,19,0.16)] safe-bottom-bar">
-    <div id="mobileBottomNavGrid" class="grid grid-cols-5 items-center px-1 py-1"></div>
+  <nav id="mobileBottomNav" aria-label="Điều hướng nhanh trên di động" class="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t-2 border-amber-300/80 shadow-[0_-8px_24px_-6px_rgba(136,19,19,0.18)] safe-bottom-bar">
+    <div id="mobileBottomNavGrid" class="grid grid-cols-5 items-center gap-0.5 px-1.5 py-1.5"></div>
   </nav>
 </div>
 
 
-<div id="modalBackdrop" onclick="if(event.target===this)closeModal()" class="fixed inset-0 bg-slate-950/60 z-50 hidden items-end sm:items-center justify-center p-0 sm:p-5 overflow-y-auto">
+<div id="modalBackdrop" onclick="if(event.target===this)closeModal()" class="fixed inset-0 bg-slate-950/65 backdrop-blur-[2px] z-[80] hidden items-end sm:items-center justify-center p-0 sm:p-5 overflow-y-auto">
   <div id="modalDialog" class="bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl border border-stone-200 w-full max-w-xl max-h-[92dvh] flex flex-col overflow-hidden sm:my-auto">
     <div class="tet-gradient text-white px-4 sm:px-5 py-3.5 flex items-center justify-between shrink-0">
       <h3 id="modalTitle" class="text-sm sm:text-base font-extrabold pr-2">Thông tin</h3>
@@ -3055,7 +3105,7 @@
 </div>
 
 
-<div id="drawerMailBackdrop" onclick="if(event.target===this)closeMailDrawer()" class="fixed inset-0 bg-slate-950/55 z-50 hidden justify-end">
+<div id="drawerMailBackdrop" onclick="if(event.target===this)closeMailDrawer()" class="fixed inset-0 bg-slate-950/60 backdrop-blur-[1px] z-[70] hidden justify-end">
   <div class="bg-white w-full sm:max-w-lg h-[100dvh] shadow-2xl flex flex-col">
     <div class="tet-gradient safe-top-header text-white px-4 sm:px-5 py-3.5 flex items-center justify-between shrink-0">
       <div class="min-w-0 pr-2">
@@ -3072,7 +3122,7 @@
 <div id="printMount"></div>
 
 
-<div id="drawerNotifBackdrop" onclick="if(event.target===this)closeWebNotifDrawer()" class="fixed inset-0 bg-slate-950/55 z-50 hidden justify-end">
+<div id="drawerNotifBackdrop" onclick="if(event.target===this)closeWebNotifDrawer()" class="fixed inset-0 bg-slate-950/60 backdrop-blur-[1px] z-[70] hidden justify-end">
   <div class="bg-white w-full sm:max-w-md h-[100dvh] shadow-2xl flex flex-col">
     <div class="tet-gradient safe-top-header text-white px-4 sm:px-5 py-3.5 flex items-center justify-between shrink-0">
       <div class="min-w-0 pr-2">
@@ -3103,7 +3153,7 @@
   </div>
 </div>
 
-<div id="modalDesktopInstallBackdrop" onclick="if(event.target===this)closeDesktopInstallModal()" class="fixed inset-0 bg-slate-950/65 backdrop-blur-[2px] z-[65] hidden items-center justify-center p-3 sm:p-5">
+<div id="modalDesktopInstallBackdrop" onclick="if(event.target===this)closeDesktopInstallModal()" class="fixed inset-0 bg-slate-950/65 backdrop-blur-[2px] z-[80] hidden items-center justify-center p-3 sm:p-5">
   <div class="bg-white w-full max-w-2xl rounded-3xl shadow-2xl border-2 border-amber-300 overflow-hidden max-h-[92dvh] flex flex-col">
     <div class="tet-gradient text-white px-5 py-4 flex items-center justify-between gap-3 shrink-0 border-b-2 border-amber-400">
       <div class="flex items-center gap-3 min-w-0">
@@ -3206,9 +3256,9 @@
   </div>
 </div>
 
-<div id="browserPushFloatHost" aria-live="polite" class="fixed top-14 sm:top-16 right-2.5 sm:right-5 left-2.5 sm:left-auto sm:w-[390px] z-[70] space-y-2.5 pointer-events-none"></div>
+<div id="browserPushFloatHost" aria-live="polite" class="fixed top-[68px] sm:top-16 right-2.5 sm:right-5 left-2.5 sm:left-auto sm:w-[390px] z-[90] space-y-2.5 pointer-events-none"></div>
 
-<div id="toastHost" class="fixed bottom-20 lg:bottom-4 left-3 right-3 sm:left-auto sm:right-4 z-50 space-y-2 sm:max-w-sm pointer-events-none"></div>
+<div id="toastHost" class="fixed bottom-[76px] lg:bottom-5 left-3 right-3 sm:left-auto sm:right-4 z-[90] space-y-2 sm:max-w-sm pointer-events-none"></div>
 
   <script src="./app.js" defer></script>
 </body>

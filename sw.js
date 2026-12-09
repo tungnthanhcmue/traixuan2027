@@ -1,11 +1,13 @@
 /**
  * Service Worker V7.8.1 – Hội trại Xuân Đinh Mùi 2027 (KTX ĐHSP TP.HCM)
  */
-const SW_CACHE_NAME = 'hcmue-traixuan2027-pwa-v781';
+const SW_CACHE_NAME = 'hcmue-traixuan2027-pwa-v820';
 const PRECACHE_ASSETS = [
   './',
   './index.html',
+  './tailwind-compiled.css',
   './style.css',
+  './vendor/lucide.min.js',
   './manifest.webmanifest',
   './favicon.ico',
   './icons/icon-192.png',

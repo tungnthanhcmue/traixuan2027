@@ -2526,6 +2526,7 @@ function showToast(msg) {
   host.appendChild(el);
 }
 function openModal(title, bodyHtml, footerHtml) {
+  toggleMobileSidebar(false);
   var maxWidthClass = arguments.length > 3 && arguments[3] !== undefined ? arguments[3] : 'max-w-xl';
   var bd = document.getElementById('modalBackdrop');
   var dlg = document.getElementById('modalDialog');
@@ -3672,6 +3673,8 @@ function sendSimulatedCampEmail(regObj) {
   updateMailBadge();
 }
 function openMailDrawer() {
+  toggleMobileSidebar(false);
+  if (typeof closeWebNotifDrawer === 'function') closeWebNotifDrawer();
   refreshLiveMailQuota(true);
   var dr = document.getElementById('drawerMailBackdrop');
   var list = document.getElementById('mailDrawerList');
@@ -3789,6 +3792,7 @@ function applyRoleVisibility() {
   toggleEl('btnTopMailDrawer', !isCamper);
   toggleEl('btnHeaderMailQuota', !isCamper);
   toggleEl('mobDrawerQuotaWrap', !isCamper);
+  toggleEl('mobDrawerMailBtn', !isCamper);
   toggleEl('btnDashExportExcel', !isCamper && (!u || u.role !== 'thanh_vien_btc'));
   toggleEl('btnScoringExportToanDoan', !isCamper && (!u || u.role !== 'thanh_vien_btc'));
   toggleEl('btnDashGoScoring', !isCamper);
@@ -3832,6 +3836,7 @@ function applyRoleVisibility() {
   var allowEditCampStaff = canEditCampStaffing(u);
   var hideStaffCards = shouldHideCampStaffSummaryCards(u);
   toggleEl('btnTopSyncDsdk', canSyncDsdkCampList(u));
+  toggleEl('mobDrawerSyncDsdkBtn', canSyncDsdkCampList(u));
   toggleEl('btnViewCampsMap', allowMap);
   if (!allowMap && APP.campsViewMode === 'map') {
     APP.campsViewMode = 'staff';
@@ -3898,6 +3903,10 @@ function toggleMobileSidebar(force) {
   var ov = document.getElementById('mobileSidebarOverlay');
   if (!sb || !ov) return;
   var willShow = typeof force === 'boolean' ? force : sb.classList.contains('-translate-x-full');
+  if (willShow) {
+    if (typeof closeWebNotifDrawer === 'function') closeWebNotifDrawer();
+    if (typeof closeMailDrawer === 'function') closeMailDrawer();
+  }
   sb.classList.toggle('-translate-x-full', !willShow);
   ov.classList.toggle('hidden', !willShow);
   if (window.innerWidth < 1024) {
@@ -3907,19 +3916,65 @@ function toggleMobileSidebar(force) {
   }
 }
 
+var MOBILE_TAB_DISPLAY_NAMES_V80 = {
+  dashboard: 'Tổng quan Hội trại',
+  notifications: 'Thông báo Hội trại',
+  portal: 'Đăng ký Tiểu trại',
+  shirtreg: 'Size áo & Ảnh thẻ trại',
+  portraitreview: 'Duyệt ảnh thẻ trại',
+  camps: 'Thông tin 15 Tiểu trại',
+  schedule: 'Chương trình Hội trại',
+  shirts: 'Thông số Áo • Bốc thăm • Kéo co',
+  checkin: 'Điểm danh Hoạt động',
+  reports: 'Quản lý & Nộp báo cáo',
+  scoring: 'Bảng Điểm toàn đoàn',
+  students: 'Danh sách Trại sinh',
+  budget: 'Điều hành Ban Tổ chức',
+  btcduty: 'Lịch trực Ban Tổ chức',
+  mailshirt: 'Gửi Mail Size áo - Thẻ trại',
+  mailwhole: 'Gửi Mail Họp toàn trại',
+  mailsub: 'Gửi Mail Họp tiểu trại',
+  admin: 'Cài đặt & Phân quyền'
+};
+
+function updateMobileHeaderActiveSectionLabel_() {
+  var el = document.getElementById('lblMobileActiveSectionText');
+  if (!el) return;
+  var cur = (APP && APP.activeTab) || 'dashboard';
+  el.innerText = MOBILE_TAB_DISPLAY_NAMES_V80[cur] || 'Hội trại Xuân 2027';
+}
+
+function getUnreadWebNotifCountSafe_() {
+  try {
+    if (!DB || !Array.isArray(DB.webNotifications)) return 0;
+    var cnt = 0;
+    for (var i = 0; i < DB.webNotifications.length; i++) {
+      var it = DB.webNotifications[i];
+      if (!it || String(it.TrangThai || 'ACTIVE').toUpperCase() === 'HIDDEN') continue;
+      if (typeof isWebNotifRead_ === 'function' && !isWebNotifRead_(it.MaTB)) cnt++;
+    }
+    return cnt;
+  } catch (e) {
+    return 0;
+  }
+}
+
 function renderMobileBottomNav() {
+  updateMobileHeaderActiveSectionLabel_();
   var grid = document.getElementById('mobileBottomNavGrid');
   if (!grid) return;
   var u = APP.user;
   var isCamper = isCamperRoleUser(u);
+  var unreadCnt = getUnreadWebNotifCountSafe_();
   var items = [];
+
   if (isCamper) {
     items = [
       { tab: 'dashboard', icon: 'layout-dashboard', label: 'Tổng quan' },
+      { tab: 'notifications', icon: 'bell-ring', label: 'Thông báo', badge: unreadCnt },
       { tab: 'portal', icon: 'user-plus', label: 'ĐK Trại' },
       { tab: 'shirtreg', icon: 'id-card', label: 'Size - Thẻ' },
-      { tab: 'camps', icon: 'tent', label: 'Tiểu trại' },
-      { tab: 'schedule', icon: 'calendar-clock', label: 'Lịch trình' }
+      { tab: '__menu__', icon: 'layout-grid', label: 'Danh mục' }
     ];
   } else {
     var p = getUserPerms();
@@ -3928,17 +3983,19 @@ function renderMobileBottomNav() {
     var isCampStaffRole = !!(u && (u.role === 'thanh_vien_btc' || u.role === 'trai_truong' || u.role === 'trai_pho'));
     var canSeeStudents = !!(isAdminUser() || (u && u.role === 'thuong_truc_btc') || (u && u.role === 'thanh_vien_btc') || p.manage_students || isCampStaffRole || scoped);
     var canSeeCheckin = !!(canSeeStudents || p.edit_schedule || p.edit_own_camp || getEffectiveLeaderCamp());
+    var canReviewPhoto = typeof canAccessPortraitApprovalModule === 'function' && canAccessPortraitApprovalModule(u);
+
     items.push({ tab: 'dashboard', icon: 'layout-dashboard', label: 'Tổng quan' });
+    items.push({ tab: 'notifications', icon: 'bell-ring', label: 'Thông báo', badge: unreadCnt });
     items.push(canSeeCheckin
       ? { tab: 'checkin', icon: 'clipboard-check', label: 'Điểm danh' }
       : { tab: 'camps', icon: 'tent', label: 'Tiểu trại' }
     );
-    items.push({ tab: 'shirtreg', icon: 'id-card', label: 'Size - Thẻ' });
-    items.push(canSeeStudents
-      ? { tab: 'students', icon: 'users', label: 'Trại sinh' }
-      : { tab: 'scoring', icon: 'trophy', label: 'Điểm TĐ' }
+    items.push(canReviewPhoto
+      ? { tab: 'portraitreview', icon: 'scan-face', label: 'Duyệt ảnh' }
+      : { tab: 'shirtreg', icon: 'id-card', label: 'Size - Thẻ' }
     );
-    items.push({ tab: '__menu__', icon: 'menu', label: 'Danh mục' });
+    items.push({ tab: '__menu__', icon: 'layout-grid', label: 'Danh mục' });
   }
 
   var primaryTabs = items.map(function (it) { return it.tab; });
@@ -3947,11 +4004,15 @@ function renderMobileBottomNav() {
     var isMenuBtn = it.tab === '__menu__';
     var isActive = isMenuBtn ? (primaryTabs.indexOf(curTab) === -1) : (curTab === it.tab);
     var actionAttr = isMenuBtn ? 'toggleMobileSidebar()' : ("switchTab('" + it.tab + "')");
-    return '<button type="button" onclick="' + actionAttr + '" class="mob-nav-btn ' + (isActive ? 'active ' : 'text-stone-500 ') + 'flex flex-col items-center justify-center py-1 px-0.5 min-h-[48px] rounded-xl select-none">' +
-      '<span class="mob-nav-pill px-2.5 py-0.5 rounded-full flex items-center justify-center transition-colors">' +
-        '<i data-lucide="' + it.icon + '" class="w-4 h-4"></i>' +
+    var badgeHtml = (it.badge && it.badge > 0)
+      ? '<span class="absolute top-0.5 right-2.5 px-1 min-w-[16px] h-[16px] rounded-full bg-rose-600 text-white text-[9.5px] font-black flex items-center justify-center shadow-sm ring-2 ring-white tabular-nums">' + (it.badge > 99 ? '99+' : it.badge) + '</span>'
+      : '';
+    return '<button type="button" onclick="' + actionAttr + '" class="mob-nav-btn ' + (isActive ? 'active ' : '') + 'flex flex-col items-center justify-center select-none cursor-pointer">' +
+      badgeHtml +
+      '<span class="mob-nav-pill">' +
+        '<i data-lucide="' + it.icon + '" class="w-[17px] h-[17px]"></i>' +
       '</span>' +
-      '<span class="text-[10.5px] leading-tight mt-0.5 truncate max-w-full">' + esc(it.label) + '</span>' +
+      '<span class="text-[10.5px] leading-tight mt-0.5 truncate max-w-full px-0.5">' + esc(it.label) + '</span>' +
     '</button>';
   }).join('');
   refreshIcons();
@@ -3975,6 +4036,7 @@ function switchRewardsPillar() {
   refreshIcons();
 }
 function switchOrgSubTab(sub) {
+  if (typeof pushSubTabHistoryV82_ === 'function' && APP && APP.activeTab === 'budget') { pushSubTabHistoryV82_('budget', APP.orgSubTab || 'tasks', sub); }
   if (sub === 'duty') {
     switchTab('btcduty');
     return;
@@ -4007,6 +4069,8 @@ function switchOrgSubTab(sub) {
   refreshIcons();
 }
 function switchTab(tabId) {
+  var _prevTabBeforeSwitch = (APP && APP.activeTab) ? APP.activeTab : 'dashboard';
+  var _prevSubBeforeSwitch = (typeof captureCurrentSubStateV82_ === 'function') ? captureCurrentSubStateV82_(_prevTabBeforeSwitch) : '';
   if (isCamperRoleUser() && ['dashboard', 'portal', 'shirtreg', 'camps', 'schedule', 'notifications'].indexOf(tabId) === -1) {
     tabId = 'portal';
   }
@@ -4071,8 +4135,12 @@ function switchTab(tabId) {
   });
   toggleMobileSidebar(false);
   renderMobileBottomNav();
-  if (window.innerWidth < 1024 && typeof window.scrollTo === 'function') {
-    window.scrollTo({ top: 0, behavior: 'auto' });
+  if (window.innerWidth < 1024) {
+    var mainSc = document.getElementById('appMainScroll');
+    if (mainSc) mainSc.scrollTop = 0;
+    if (typeof window.scrollTo === 'function') {
+      window.scrollTo({ top: 0, behavior: 'auto' });
+    }
   }
   if (['mailshirt', 'mailwhole', 'mailsub', 'btcduty', 'students', 'admin'].indexOf(APP.activeTab) !== -1) {
     refreshLiveMailQuota(true);
@@ -4080,7 +4148,13 @@ function switchTab(tabId) {
   if (APP.user) {
     updatePersistedSessionTab_();
   }
+  if (typeof recordNavHistoryStepV82_ === 'function') {
+    recordNavHistoryStepV82_(_prevTabBeforeSwitch, _prevSubBeforeSwitch, APP.activeTab, captureCurrentSubStateV82_(APP.activeTab));
+  }
   renderActiveTab();
+  if (typeof syncSubPageNavBarUiV82_ === 'function') {
+    syncSubPageNavBarUiV82_();
+  }
   refreshIcons();
 }
 function renderCurrentAndGlobal() {
@@ -6085,6 +6159,7 @@ function exportShirtRegSheetExcel() {
   }], 'Bang_DangKySizeAo_TheTrai_2027.xlsx');
 }
 function setCampsViewMode(mode) {
+  if (typeof pushSubTabHistoryV82_ === 'function' && APP && APP.activeTab === 'camps') { pushSubTabHistoryV82_('camps', APP.campsViewMode || 'staff', mode); }
   var allowMap = canAccessCampsCourtyardMap();
   if (mode === 'map' && !allowMap) {
     showToast('Phần Sơ đồ Sân trại KTX chỉ dành cho Admin!', 'error');
@@ -7052,6 +7127,7 @@ function deleteScheduleItem(id) {
   showToast('Đã xóa mốc lịch trình.');
 }
 function switchScoringSubTab(stab) {
+  if (typeof pushSubTabHistoryV82_ === 'function' && APP && APP.activeTab === 'scoring') { pushSubTabHistoryV82_('scoring', APP.scoringSubTab || 'quatrinh', stab); }
   APP.scoringSubTab = stab;
   document.querySelectorAll('#scoringSubTabs .subtab-btn').forEach(function (b) {
     b.classList.toggle('active', b.dataset.stab === stab);
@@ -7254,6 +7330,7 @@ function autoConvertBgkToAwards() {
   showToast('Đã tự động quy đổi điểm BGK sang cấp Giải Nhất / Nhì / Ba / KK cho các môn tương ứng!');
 }
 function switchCampSpecsSub(sub) {
+  if (typeof pushSubTabHistoryV82_ === 'function' && APP && APP.activeTab === 'shirts') { pushSubTabHistoryV82_('shirts', APP.campSpecsSub || 'shirt', sub); }
   var valid = ['shirt', 'draw', 'weigh'];
   APP.campSpecsSub = valid.includes(sub) ? sub : 'shirt';
   var s = APP.campSpecsSub;
@@ -7854,6 +7931,7 @@ function getBtcAttendanceRoster() {
   return list;
 }
 function switchAttendanceCategory(cat) {
+  if (typeof pushSubTabHistoryV82_ === 'function' && APP && APP.activeTab === 'checkin') { pushSubTabHistoryV82_('checkin', APP.activeAttCat || 'hd_trai', cat); }
   APP.activeAttCat = normalizeAttCategory(cat || 'hd_trai');
   APP.checkinSub = 'attendance';
   if (!APP.activeAttSubFilter) APP.activeAttSubFilter = 'all';
@@ -8463,6 +8541,7 @@ function saveEvaluationRecord() {}
 function deleteEvaluation() {}
 function printSingleCertificate() {}
 function switchStudentsSub(sub) {
+  if (typeof pushSubTabHistoryV82_ === 'function' && APP && APP.activeTab === 'students') { pushSubTabHistoryV82_('students', APP.studentsSub || 'reg', sub); }
   if (!canEditStudentsModule() && sub !== 'reg') {
     showToast('Chỉ Quản trị viên (Admin) mới có quyền truy cập Kho Sinh viên KTX và công cụ đồng bộ!', 'error');
     sub = 'reg';
@@ -15688,7 +15767,7 @@ function getDefaultPortalUrlForMail_() {
     typeof window !== 'undefined' &&
     window.location &&
     /^https?:\/\//i.test(window.location.origin || '') &&
-    !/localhost|127\.0\.0\.1/i.test(window.location.hostname || '')
+    !/localhost|127\.0\.0\.1|appassets\./i.test(window.location.hostname || '')
   ) {
     return window.location.origin;
   }
@@ -18909,6 +18988,7 @@ function pollWebNotificationsSilent_() {
 }
 
 function updateWebNotifBadgesAndBanners_() {
+  setTimeout(function () { if (typeof renderMobileBottomNav === 'function' && APP && APP.user) renderMobileBottomNav(); }, 0);
   var visible = getVisibleWebNotificationsForCurrentUser_(false);
   var unreadCnt = visible.filter(function (it) { return !isWebNotifRead_(it.MaTB); }).length;
 
@@ -19062,6 +19142,8 @@ function renderBrowserPermStatusStrips_() {
 }
 
 function openWebNotifDrawer() {
+  toggleMobileSidebar(false);
+  if (typeof closeMailDrawer === 'function') closeMailDrawer();
   var dr = document.getElementById('drawerNotifBackdrop');
   if (!dr) return;
   renderBrowserPermStatusStrips_();
@@ -19923,7 +20005,7 @@ function initDesktopPwaAndDeepLinkSupport_() {
     syncDesktopInstallUiState_();
   });
 
-  if ('serviceWorker' in navigator && (window.location.protocol === 'https:' || window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')) {
+  if ('serviceWorker' in navigator && !window.Tx2027AndroidNative && !/appassets\./i.test(window.location.hostname || '') && (window.location.protocol === 'https:' || window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')) {
     window.addEventListener('load', function () {
       navigator.serviceWorker.register('./sw.js').catch(function () {});
     });
@@ -19953,6 +20035,281 @@ function initDesktopPwaAndDeepLinkSupport_() {
 }
 
 initDesktopPwaAndDeepLinkSupport_();
+
+
+/* ============================================================================
+ * PHÂN HỆ V8.1: TRẢI NGHIỆM APP ANDROID THỰC THỤ (KHÓA ZOOM 2 NGÓN TAY 100%,
+ * RUNG XÚC GIÁC HAPTIC TICK, ĐỒNG BỘ THANH HỆ THỐNG & BÀN PHÍM ẢO THÔNG MINH)
+ * ============================================================================ */
+(function initTrueNativeAndroidExperienceV81_() {
+  var isNativeApk = false;
+  try {
+    isNativeApk = Boolean(
+      (typeof window !== 'undefined' && window.Tx2027AndroidNative) ||
+      /HoiTraiXuan2027AndroidAPK/i.test((navigator && navigator.userAgent) || '') ||
+      (new URLSearchParams(window.location.search || '')).get('android_apk') === '1'
+    );
+  } catch (e) {}
+
+  if (!isNativeApk) return;
+
+  document.documentElement.classList.add('tx-native-app', 'tx-desktop-app-running');
+
+  // 1. Khóa tuyệt đối mọi cử chỉ 2 ngón tay (pinch-zoom), gesture zoom và Ctrl+wheel ở tầng DOM
+  document.addEventListener('touchstart', function (e) {
+    if (e.touches && e.touches.length > 1) {
+      e.preventDefault();
+    }
+  }, { passive: false });
+
+  document.addEventListener('touchmove', function (e) {
+    if (e.touches && e.touches.length > 1) {
+      e.preventDefault();
+    }
+  }, { passive: false });
+
+  ['gesturestart', 'gesturechange', 'gestureend'].forEach(function (evName) {
+    document.addEventListener(evName, function (e) {
+      e.preventDefault();
+    }, { passive: false });
+  });
+
+  document.addEventListener('wheel', function (e) {
+    if (e.ctrlKey) e.preventDefault();
+  }, { passive: false });
+
+  // Chặn ngữ cảnh chuột phải / nhấn giữ kiểu trình duyệt ngoài các ô nhập liệu
+  document.addEventListener('contextmenu', function (e) {
+    var t = e.target;
+    if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) {
+      return;
+    }
+    e.preventDefault();
+  });
+
+  // 2. Xúc giác Haptic Tick nhẹ như ứng dụng Android gốc khi chạm nút điều hướng & tác vụ
+  document.addEventListener('pointerdown', function (e) {
+    var btn = e.target && e.target.closest ? e.target.closest('button, a, .nav-item-btn, .mob-nav-btn, .subtab-btn') : null;
+    if (btn && !btn.disabled && window.Tx2027AndroidNative && typeof window.Tx2027AndroidNative.hapticTick === 'function') {
+      try { window.Tx2027AndroidNative.hapticTick(); } catch (err) {}
+    }
+  }, { passive: true });
+
+  // 3. Tự động thu gọn Thanh điều hướng đáy khi người dùng mở bàn phím ảo gõ chữ & cuộn ô đang gõ vào giữa tầm mắt
+  var focusHideTimer = null;
+  document.addEventListener('focusin', function (e) {
+    var t = e.target;
+    if (!t) return;
+    var tag = (t.tagName || '').toUpperCase();
+    var type = String(t.type || '').toLowerCase();
+    var isTextEntry = (tag === 'TEXTAREA') || (tag === 'INPUT' && ['checkbox', 'radio', 'button', 'submit', 'file', 'range', 'color', 'hidden'].indexOf(type) === -1);
+    if (isTextEntry) {
+      if (focusHideTimer) clearTimeout(focusHideTimer);
+      document.documentElement.classList.add('tx-ime-open');
+      setTimeout(function () {
+        try { t.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (err) {}
+      }, 220);
+    }
+  });
+
+  document.addEventListener('focusout', function () {
+    if (focusHideTimer) clearTimeout(focusHideTimer);
+    focusHideTimer = setTimeout(function () {
+      var act = document.activeElement;
+      var tag = act ? (act.tagName || '').toUpperCase() : '';
+      if (tag !== 'INPUT' && tag !== 'TEXTAREA') {
+        document.documentElement.classList.remove('tx-ime-open');
+      }
+    }, 160);
+  });
+
+  // 4. Đồng bộ màu Thanh hệ thống Android (Đỏ thẫm ở màn hình Đăng nhập <-> Trắng ở Thanh điều hướng đáy khi vào App)
+  function syncAndroidSystemBarTheme_() {
+    if (!window.Tx2027AndroidNative || typeof window.Tx2027AndroidNative.setSystemBarStyle !== 'function') return;
+    var shell = document.getElementById('appShell');
+    var inMainApp = Boolean(shell && !shell.classList.contains('hidden')) || document.documentElement.classList.contains('tx-has-saved-session');
+    try {
+      window.Tx2027AndroidNative.setSystemBarStyle(inMainApp ? 'app' : 'login');
+    } catch (e) {}
+  }
+
+  window.addEventListener('DOMContentLoaded', function () {
+    syncAndroidSystemBarTheme_();
+    var shell = document.getElementById('appShell');
+    if (shell && typeof MutationObserver !== 'undefined') {
+      var obs = new MutationObserver(syncAndroidSystemBarTheme_);
+      obs.observe(shell, { attributes: true, attributeFilter: ['class'] });
+    }
+  });
+  setTimeout(syncAndroidSystemBarTheme_, 300);
+})();
+
+
+/* ============================================================================
+ * PHÂN HỆ V8.2: ĐIỀU HƯỚNG "← TRỞ LẠI" & "🏠 MÀN HÌNH CHÍNH" THÔNG MINH
+ * - Ghi nhớ ngăn xếp lịch sử chuyển Tab chính & Sub-Tab (tối đa 35 bước)
+ * - Hiển thị thanh điều hướng gọn đẹp ngay dưới Header khi vào bất kỳ mục nào khác Tổng quan
+ * ============================================================================ */
+var __TX2027_NAV_STACK_V82__ = [];
+var __TX2027_IS_REPLAYING_BACK_V82__ = false;
+
+function captureCurrentSubStateV82_(tabId) {
+  if (!APP) return '';
+  switch (tabId) {
+    case 'scoring': return String(APP.scoringSubTab || 'quatrinh');
+    case 'shirts': return String(APP.campSpecsSub || 'shirt');
+    case 'checkin': return String(APP.activeAttCat || 'hd_trai');
+    case 'students': return String(APP.studentsSub || 'reg');
+    case 'budget': return String(APP.orgSubTab || 'tasks');
+    case 'camps': return String(APP.campsViewMode || 'staff');
+    case 'schedule': return typeof SCHEDULE_SUB_VIEW !== 'undefined' ? String(SCHEDULE_SUB_VIEW || 'timeline') : 'timeline';
+    default: return '';
+  }
+}
+
+function restoreSubStateV82_(tabId, subVal) {
+  if (!subVal) return;
+  try {
+    switch (tabId) {
+      case 'scoring':
+        if (typeof switchScoringSubTab === 'function' && APP.scoringSubTab !== subVal) switchScoringSubTab(subVal);
+        break;
+      case 'shirts':
+        if (typeof switchCampSpecsSub === 'function' && APP.campSpecsSub !== subVal) switchCampSpecsSub(subVal);
+        break;
+      case 'checkin':
+        if (typeof switchAttendanceCategory === 'function' && APP.activeAttCat !== subVal) switchAttendanceCategory(subVal);
+        break;
+      case 'students':
+        if (typeof switchStudentsSub === 'function' && APP.studentsSub !== subVal) switchStudentsSub(subVal);
+        break;
+      case 'budget':
+        if (typeof switchOrgSubTab === 'function' && APP.orgSubTab !== subVal) switchOrgSubTab(subVal);
+        break;
+      case 'camps':
+        if (typeof setCampsViewMode === 'function' && APP.campsViewMode !== subVal) setCampsViewMode(subVal);
+        break;
+      case 'schedule':
+        if (typeof switchScheduleSubView === 'function') switchScheduleSubView(subVal);
+        break;
+    }
+  } catch (e) {}
+}
+
+function recordNavHistoryStepV82_(prevTab, prevSub, nextTab, nextSub) {
+  if (__TX2027_IS_REPLAYING_BACK_V82__) return;
+  if (!prevTab || (prevTab === nextTab && prevSub === nextSub)) return;
+  var top = __TX2027_NAV_STACK_V82__.length ? __TX2027_NAV_STACK_V82__[__TX2027_NAV_STACK_V82__.length - 1] : null;
+  if (!top || top.tab !== prevTab || top.sub !== prevSub) {
+    __TX2027_NAV_STACK_V82__.push({ tab: prevTab, sub: prevSub || '' });
+    if (__TX2027_NAV_STACK_V82__.length > 35) {
+      __TX2027_NAV_STACK_V82__.shift();
+    }
+  }
+}
+
+function pushSubTabHistoryV82_(tabId, oldSub, newSub) {
+  if (__TX2027_IS_REPLAYING_BACK_V82__) return;
+  var a = String(oldSub || '');
+  var b = String(newSub || '');
+  if (!a || a === b) return;
+  recordNavHistoryStepV82_(tabId, a, tabId, b);
+  setTimeout(syncSubPageNavBarUiV82_, 0);
+}
+
+function syncSubPageNavBarUiV82_() {
+  var bar = document.getElementById('subPageNavBar');
+  if (!bar) return;
+  var curTab = (APP && APP.activeTab) ? APP.activeTab : 'dashboard';
+  var isHome = (curTab === 'dashboard');
+
+  bar.classList.toggle('hidden', isHome);
+  if (isHome) return;
+
+  var titleMap = (typeof MOBILE_TAB_DISPLAY_NAMES_V80 === 'object' && MOBILE_TAB_DISPLAY_NAMES_V80) ? MOBILE_TAB_DISPLAY_NAMES_V80 : {};
+  var curTitle = titleMap[curTab] || 'Phân hệ Hội trại';
+  var lblCur = document.getElementById('lblSubNavCurrentTitle');
+  if (lblCur) lblCur.innerText = curTitle;
+
+  var lblBack = document.getElementById('lblSubNavBackText');
+  if (lblBack) {
+    var lastEntry = __TX2027_NAV_STACK_V82__.length ? __TX2027_NAV_STACK_V82__[__TX2027_NAV_STACK_V82__.length - 1] : null;
+    if (lastEntry && lastEntry.tab && lastEntry.tab !== curTab && window.innerWidth >= 640) {
+      var prevName = titleMap[lastEntry.tab] || 'Trước đó';
+      lblBack.innerText = 'Trở lại (' + prevName + ')';
+    } else {
+      lblBack.innerText = 'Trở lại';
+    }
+  }
+}
+window.syncSubPageNavBarUiV82_ = syncSubPageNavBarUiV82_;
+
+function closeAnyOpenOverlayDrawersV82_() {
+  if (typeof toggleMobileSidebar === 'function') toggleMobileSidebar(false);
+  if (typeof closeWebNotifDrawer === 'function') closeWebNotifDrawer();
+  if (typeof closeMailDrawer === 'function') closeMailDrawer();
+  if (typeof closeDesktopInstallModal === 'function') closeDesktopInstallModal();
+}
+
+function goBackPreviousScreen() {
+  closeAnyOpenOverlayDrawersV82_();
+  var curTab = (APP && APP.activeTab) ? APP.activeTab : 'dashboard';
+  var curSub = captureCurrentSubStateV82_(curTab);
+
+  while (__TX2027_NAV_STACK_V82__.length > 0) {
+    var target = __TX2027_NAV_STACK_V82__.pop();
+    if (!target || !target.tab) continue;
+    if (target.tab === curTab && (target.sub || '') === curSub) {
+      continue;
+    }
+    __TX2027_IS_REPLAYING_BACK_V82__ = true;
+    try {
+      if (target.tab !== curTab) {
+        switchTab(target.tab);
+      }
+      if (target.sub) {
+        restoreSubStateV82_(target.tab, target.sub);
+      }
+    } finally {
+      __TX2027_IS_REPLAYING_BACK_V82__ = false;
+    }
+    syncSubPageNavBarUiV82_();
+    if (typeof refreshIcons === 'function') refreshIcons();
+    return true;
+  }
+
+  if (curTab !== 'dashboard') {
+    __TX2027_IS_REPLAYING_BACK_V82__ = true;
+    try {
+      switchTab('dashboard');
+    } finally {
+      __TX2027_IS_REPLAYING_BACK_V82__ = false;
+    }
+    syncSubPageNavBarUiV82_();
+    return true;
+  }
+  return false;
+}
+window.goBackPreviousScreen = goBackPreviousScreen;
+
+function goHomeMainScreen() {
+  closeAnyOpenOverlayDrawersV82_();
+  if (typeof closeModal === 'function') closeModal();
+  if (APP && APP.activeTab === 'dashboard') {
+    var sc = document.getElementById('appMainScroll');
+    if (sc) sc.scrollTo({ top: 0, behavior: 'smooth' });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    return;
+  }
+  switchTab('dashboard');
+  syncSubPageNavBarUiV82_();
+}
+window.goHomeMainScreen = goHomeMainScreen;
+
+window.addEventListener('resize', function () {
+  if (typeof syncSubPageNavBarUiV82_ === 'function') syncSubPageNavBarUiV82_();
+});
+setTimeout(syncSubPageNavBarUiV82_, 350);
 
 // Khởi chạy ứng dụng sau khi toàn bộ phân hệ (bao gồm Trung tâm Thông báo Web & Trình duyệt V7.7) đã sẵn sàng
 if (document.readyState === 'loading') {

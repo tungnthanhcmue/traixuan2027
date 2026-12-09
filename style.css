@@ -598,3 +598,341 @@ html.tx-desktop-app-running #btnTopInstallDesktopApp {
   transform: translateY(1px);
   transition: transform 0.18s ease;
 }
+
+
+/* ==========================================================================
+   V8.0 – SPRING LUXE MOBILE EDITION (ANTI-OVERLAP & NATIVE ANDROID POLISH)
+   ========================================================================== */
+
+/* Lớp phòng vệ cứng: Không bao giờ cho phép phần tử .hidden hiện ra kể cả khi mạng chậm */
+.hidden {
+  display: none !important;
+}
+
+/* Ẩn hoàn toàn lớp hoa rơi trang trí trên màn hình cảm ứng < 1024px để mượt 60fps & sạch tầng z-index */
+@media (max-width: 1023px) {
+  #springDecorOverlay {
+    display: none !important;
+  }
+
+  /* Cô lập tuyệt đối Ngăn Menu Trượt khi đang đóng (-translate-x-full) để không bao giờ cản hay đè cảm ứng */
+  #mainSidebar.-translate-x-full {
+    transform: translate3d(-105%, 0, 0) !important;
+    visibility: hidden !important;
+    pointer-events: none !important;
+    box-shadow: none !important;
+  }
+
+  #mainSidebar:not(.-translate-x-full) {
+    transform: translate3d(0, 0, 0) !important;
+    visibility: visible !important;
+    pointer-events: auto !important;
+  }
+
+  /* Nâng cấp diện mạo nút trong Ngăn Menu Trượt di động: rộng rãi, dễ bấm, sang trọng */
+  #sidebarNav .nav-item-btn {
+    min-height: 44px;
+    padding: 0.62rem 0.85rem;
+    border-radius: 0.9rem;
+    font-size: 12.5px;
+    font-weight: 700;
+  }
+
+  #sidebarNav .nav-item-btn.active {
+    background: linear-gradient(135deg, #881313 0%, #c81e1e 65%, #dc2626 100%);
+    color: #fffbeb;
+    box-shadow: 0 8px 18px -6px rgba(153, 27, 27, 0.45), inset 0 0 0 1px rgba(253, 224, 71, 0.45);
+  }
+
+  #sidebarNav .nav-item-btn.active i,
+  #sidebarNav .nav-item-btn.active svg {
+    color: #fde047 !important;
+  }
+
+  /* Chuẩn hóa MỌI thanh menu con (.mob-scroll-tabs) cuộn ngang mượt như App Native, không bao giờ đè chữ hoặc tràn khung */
+  .mob-scroll-tabs {
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    overflow-x: auto !important;
+    overflow-y: hidden !important;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    gap: 0.4rem;
+    padding-bottom: 3px;
+  }
+
+  .mob-scroll-tabs::-webkit-scrollbar {
+    display: none;
+  }
+
+  .mob-scroll-tabs > * {
+    flex-shrink: 0 !important;
+    white-space: nowrap !important;
+    min-height: 38px;
+  }
+
+  /* Mọi thẻ flex chứa thanh menu con không bị phình quá chiều ngang màn hình điện thoại */
+  .glass-card,
+  .tab-pane,
+  .tab-pane > div {
+    max-width: 100%;
+    min-width: 0;
+  }
+}
+
+/* Trên Điện thoại (< 768px): Khóa cứng các nút phụ trên Header để Header luôn gọn đẹp 100%, không bao giờ tràn hay đè nhau */
+@media (max-width: 767px) {
+  .tx-desktop-only-hdr,
+  #btnHeaderMailQuota,
+  #btnTopMailDrawer,
+  #btnTopSyncDsdk,
+  #btnTopInstallDesktopApp,
+  #hdrFastSaveBadge,
+  #btnHeaderLogoutDesktop {
+    display: none !important;
+  }
+
+  #uiHeaderTitle {
+    font-size: 13.5px !important;
+    letter-spacing: -0.01em;
+  }
+}
+
+/* Thiết kế mới cho Thanh Điều hướng Đáy (#mobileBottomNav) chuẩn Material 3 / Xuân 2027 */
+#mobileBottomNav .mob-nav-btn {
+  position: relative;
+  min-height: 52px;
+  padding: 4px 2px;
+  border-radius: 14px;
+  color: #64748b;
+  font-weight: 700;
+  transition: all 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+#mobileBottomNav .mob-nav-btn .mob-nav-pill {
+  width: 42px;
+  height: 26px;
+  border-radius: 9999px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+#mobileBottomNav .mob-nav-btn.active {
+  color: #991b1b;
+  font-weight: 900;
+}
+
+#mobileBottomNav .mob-nav-btn.active .mob-nav-pill {
+  background: linear-gradient(135deg, #991b1b 0%, #dc2626 100%);
+  color: #fde047;
+  box-shadow: 0 4px 10px -2px rgba(185, 28, 28, 0.42);
+  transform: translateY(-1px);
+}
+
+/* Hiệu ứng chuyển phân hệ mượt mà & nút Sub-Tab nổi khối sang trọng */
+@keyframes txPaneFadeIn {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.tab-pane:not(.hidden) {
+  animation: txPaneFadeIn 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.subtab-btn {
+  background: #ffffff;
+  color: #44403c;
+  border: 1px solid #e5d5c0;
+  box-shadow: 0 1px 2px rgba(136, 19, 19, 0.04);
+  transition: all 0.16s ease;
+}
+.subtab-btn.active {
+  background: linear-gradient(135deg, #881313 0%, #c81e1e 100%) !important;
+  color: #fffbeb !important;
+  border-color: #fbbf24 !important;
+  box-shadow: 0 6px 14px -4px rgba(153, 27, 27, 0.38) !important;
+}
+
+
+/* ==========================================================================
+   V8.1 – TRUE NATIVE ANDROID APP ARCHITECTURE (ZERO PINCH-ZOOM & NATIVE SHELL)
+   ========================================================================== */
+
+/* 1. Khóa phóng to 2 ngón tay & double-tap zoom ở tầng GPU Compositor cho chế độ App */
+html.tx-native-app,
+html.tx-native-app body,
+html.tx-native-app *,
+html.tx-native-app *::before,
+html.tx-native-app *::after {
+  touch-action: pan-x pan-y !important;
+  -webkit-touch-callout: none !important;
+}
+
+/* Cho phép thanh kéo tiến độ (<input type="range">) kéo ngang mượt mà */
+html.tx-native-app input[type="range"] {
+  touch-action: pan-x !important;
+}
+
+/* 2. Trải nghiệm cảm ứng chuẩn App Native: Không hiện khung bôi đen xanh của Web khi chạm giữ nút/thẻ,
+      nhưng giữ nguyên 100% chọn chữ & dán (Paste) trong các ô nhập liệu và mã MSSV/Email */
+html.tx-native-app {
+  -webkit-user-select: none;
+  user-select: none;
+  overscroll-behavior: none !important;
+}
+
+html.tx-native-app input,
+html.tx-native-app textarea,
+html.tx-native-app select,
+html.tx-native-app [contenteditable="true"],
+html.tx-native-app code,
+html.tx-native-app pre,
+html.tx-native-app .selectable-text {
+  -webkit-user-select: text !important;
+  user-select: text !important;
+  -webkit-touch-callout: default !important;
+}
+
+html.tx-native-app img,
+html.tx-native-app a,
+html.tx-native-app button {
+  -webkit-user-drag: none;
+}
+
+/* Ẩn câu chữ mang tính trình duyệt Web khi đang ở trong App Android */
+html.tx-native-app .tx-web-only-hint,
+html.tx-native-app #gateInstallDesktopCard,
+html.tx-native-app #btnTopInstallDesktopApp {
+  display: none !important;
+}
+
+/* Ẩn thanh cuộn kiểu trình duyệt máy tính để giống 100% App Android gốc */
+html.tx-native-app ::-webkit-scrollbar {
+  width: 0px !important;
+  height: 0px !important;
+  display: none !important;
+}
+
+/* 3. KIẾN TRÚC APP SHELL CỐ ĐỊNH 3 TẦNG ĐỘC LẬP (Toolbar trên + Nội dung cuộn giữa + Bottom Nav dưới):
+      Loại bỏ hoàn toàn hiện tượng cuộn trượt cả trang web, rung lắc ngang hay lệch thanh menu! */
+@media (max-width: 1023px) {
+  html.tx-native-app,
+  html.tx-native-app body {
+    position: fixed !important;
+    inset: 0 !important;
+    width: 100% !important;
+    height: 100% !important;
+    min-height: 0 !important;
+    max-height: 100% !important;
+    overflow: hidden !important;
+  }
+
+  html.tx-native-app #gateLoginScreen {
+    height: 100% !important;
+    min-height: 0 !important;
+    max-height: 100% !important;
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-y: contain;
+  }
+
+  html.tx-native-app #appShell:not(.hidden) {
+    display: flex !important;
+    flex-direction: column !important;
+    width: 100% !important;
+    height: 100% !important;
+    min-height: 0 !important;
+    max-height: 100% !important;
+    overflow: hidden !important;
+  }
+
+  html.tx-native-app #topAppHeader {
+    position: relative !important;
+    top: auto !important;
+    flex-shrink: 0 !important;
+    width: 100% !important;
+  }
+
+  html.tx-native-app #appWorkspaceRow {
+    flex: 1 1 0% !important;
+    min-height: 0 !important;
+    width: 100% !important;
+    overflow: hidden !important;
+  }
+
+  html.tx-native-app #appMainScroll {
+    height: 100% !important;
+    min-height: 0 !important;
+    max-height: 100% !important;
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-y: contain;
+    padding-bottom: 1.5rem !important;
+  }
+
+  html.tx-native-app #mobileBottomNav {
+    position: relative !important;
+    bottom: auto !important;
+    left: auto !important;
+    right: auto !important;
+    flex-shrink: 0 !important;
+    width: 100% !important;
+  }
+
+  /* Khi bàn phím ảo Android bật lên để gõ chữ -> tự ẩn gọn Bottom Nav nhường trọn không gian nhập liệu như Zalo/MoMo! */
+  html.tx-native-app.tx-ime-open #mobileBottomNav {
+    display: none !important;
+  }
+}
+
+/* Phản hồi chạm mượt mà như Material Ripple của Android Native */
+html.tx-native-app button:not(:disabled):active,
+html.tx-native-app .nav-item-btn:active,
+html.tx-native-app .subtab-btn:active {
+  transform: scale(0.97);
+  transition: transform 0.08s ease;
+}
+
+
+/* ==========================================================================
+   V8.2 – ZERO-ZOOM HARD LOCK & SUB-PAGE BACK/HOME BAR
+   ========================================================================== */
+
+/* Khóa cứng touch-action: pan-x pan-y trên TOÀN BỘ ứng dụng di động (kể cả ngoài WebView)
+   để thay thế hoàn toàn touch-action: manipulation (vốn vẫn cho phép pinch-zoom!) */
+@media (max-width: 1023px) {
+  html,
+  body,
+  *,
+  *::before,
+  *::after {
+    touch-action: pan-x pan-y !important;
+  }
+
+  input[type="range"] {
+    touch-action: pan-x !important;
+  }
+}
+
+/* Trong chế độ Native App Shell, #subPageNavBar là dòng flex cố định nằm ngay dưới #topAppHeader */
+@media (max-width: 1023px) {
+  html.tx-native-app #subPageNavBar:not(.hidden) {
+    position: relative !important;
+    flex-shrink: 0 !important;
+    width: 100% !important;
+  }
+}
+
+/* Trên trình duyệt Web, ghim #subPageNavBar mượt ngay dưới #topAppHeader khi cuộn */
+@media (min-width: 1024px) {
+  #subPageNavBar:not(.hidden) {
+    position: sticky;
+    top: 61px;
+    z-index: 25;
+  }
+}
