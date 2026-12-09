@@ -13900,7 +13900,7 @@ function saveReportRequestModal(editMaYeuCau) {
       } else {
         DB.reportRequests.unshift(optRec);
       }
-      SELECTED_REPORT_REQ_ID = finalMaYeuCau;
+      window.SELECTED_REPORT_REQ_ID = finalMaYeuCau;
       scheduleImmediateLocalDbCache_();
       closeModal();
       renderCurrentAndGlobal();
@@ -13934,7 +13934,7 @@ function saveReportRequestModal(editMaYeuCau) {
       }
       PENDING_REPORT_TEMPLATE_UPLOAD = null;
       applyFastReportReqDelta_(res);
-      SELECTED_REPORT_REQ_ID = finalMaYeuCau;
+      window.SELECTED_REPORT_REQ_ID = finalMaYeuCau;
       setGlobalFastSaveBadge_('saved', '✓ Đã lưu');
       closeModal();
       renderCurrentAndGlobal();
@@ -19553,7 +19553,7 @@ function submitWebNotificationForm() {
   }
 
   if (!isGasRuntime()) {
-    saveDbToStorage();
+    scheduleImmediateLocalDbCache_();
     return;
   }
 
@@ -19596,7 +19596,7 @@ function toggleHideWebNotifQuick_(maTb) {
   showToast(nextStatus === 'HIDDEN' ? 'Đã tạm ẩn thông báo khỏi bảng tin người xem.' : 'Đã hiển thị lại thông báo!', 'info');
 
   if (!isGasRuntime()) {
-    saveDbToStorage();
+    scheduleImmediateLocalDbCache_();
     return;
   }
 
@@ -19645,7 +19645,7 @@ function confirmDeleteWebNotification(maTb) {
       showToast('Đã xóa thông báo khỏi bảng tin!', 'info');
 
       if (!isGasRuntime()) {
-        saveDbToStorage();
+        scheduleImmediateLocalDbCache_();
         return;
       }
 

@@ -19,3 +19,8 @@
 
 /app.js
   Cache-Control: public, max-age=300, stale-while-revalidate=86400
+
+/HoiTraiXuan2027-KTX-HCMUE.apk
+  Content-Type: application/vnd.android.package-archive
+  Content-Disposition: attachment; filename="HoiTraiXuan2027-KTX-HCMUE.apk"
+  Cache-Control: public, max-age=300
