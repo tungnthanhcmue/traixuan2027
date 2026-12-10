@@ -30,3 +30,14 @@
 .z-\[95\]{z-index:95}
 .bg-emerald-800{--tw-bg-opacity:1;background-color:rgb(6 95 70 / var(--tw-bg-opacity, 1))}
 .hover\:bg-amber-300:hover{--tw-bg-opacity:1;background-color:rgb(252 211 77 / var(--tw-bg-opacity, 1))}
+
+/* V8.8 Report Email Workflow Utilities */
+.bg-sky-50\/75{background-color:rgb(240 249 255 / 0.75)}
+.bg-emerald-50\/75{background-color:rgb(236 253 245 / 0.75)}
+.border-sky-300{--tw-border-opacity:1;border-color:rgb(125 211 252 / var(--tw-border-opacity, 1))}
+.focus\:border-sky-700:focus{--tw-border-opacity:1;border-color:rgb(3 105 161 / var(--tw-border-opacity, 1))}
+.focus\:border-emerald-700:focus{--tw-border-opacity:1;border-color:rgb(4 120 87 / var(--tw-border-opacity, 1))}
+.text-sky-950{--tw-text-opacity:1;color:rgb(8 47 73 / var(--tw-text-opacity, 1))}
+.text-emerald-950{--tw-text-opacity:1;color:rgb(2 44 34 / var(--tw-text-opacity, 1))}
+.text-rose-950{--tw-text-opacity:1;color:rgb(76 5 25 / var(--tw-text-opacity, 1))}
+.accent-emerald-700{accent-color:#047857}

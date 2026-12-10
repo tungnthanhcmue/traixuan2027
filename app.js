@@ -118,6 +118,7 @@ const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbznTzGA3FV2yj2DT69Y
     'deleteReportRequestGas',
     'submitCampReportGas',
     'reviewCampReportGas',
+    'sendCampReportEmailsGas',
     'reviewCamperPortraitsGas',
     'sendPortraitReviewEmailsGas',
     'syncPortraitFileSizesFromDriveGas',
@@ -3727,6 +3728,10 @@ function openMailDrawer() {
     if (t === 'PORTRAIT_APPROVED') return { cls: 'bg-emerald-100 text-emerald-900', lbl: '✓ Đã duyệt Ảnh thẻ trại' };
     if (t === 'PORTRAIT_REJECTED') return { cls: 'bg-rose-100 text-rose-900', lbl: '✕ Từ chối Ảnh thẻ - Đề nghị tải lại' };
     if (t === 'BTC_DUTY_REMIND') return { cls: 'bg-indigo-100 text-indigo-900', lbl: '⏰ Nhắc Lịch trực BTC (Trước 1 ngày)' };
+    if (t === 'REPORT_RECEIVED') return { cls: 'bg-sky-100 text-sky-900', lbl: '📥 BTC đã tiếp nhận Báo cáo' };
+    if (t === 'REPORT_APPROVED') return { cls: 'bg-emerald-100 text-emerald-900', lbl: '✓ Kết quả Báo cáo: Đã duyệt' };
+    if (t === 'REPORT_REVISION') return { cls: 'bg-rose-100 text-rose-900', lbl: '⚠ Kết quả Báo cáo: Cần bổ sung' };
+    if (t === 'REPORT_RESULT') return { cls: 'bg-blue-100 text-blue-900', lbl: '📋 Phản hồi kết quả Báo cáo' };
     return { cls: 'bg-emerald-100 text-emerald-800', lbl: 'Xác nhận Tiểu trại' };
   };
   list.innerHTML = DB.mailLogs.length ? DB.mailLogs.map(function (m) {
@@ -13280,6 +13285,203 @@ function extractReportSubmissionAttachments_(sub) {
   };
 }
 
+
+// [V8.8] HỖ TRỢ PHÂN GIẢI EMAIL TIỂU TRẠI & TRẠNG THÁI GỬI MAIL TIẾP NHẬN / TRẢ KẾT QUẢ BÁO CÁO
+var REPORT_REVIEW_COMMENT_PRESETS_V88 = [
+  { status: 'Đã duyệt', label: '✓ Đạt chuẩn – Thông qua', text: 'Hồ sơ báo cáo đầy đủ, đúng biểu mẫu quy định. Ban Tổ chức thống nhất phê duyệt.' },
+  { status: 'Đã duyệt', label: '✓ Nghiệm thu danh sách & phương án', text: 'Ban Tổ chức đã nghiệm thu nội dung báo cáo và phương án chuẩn bị của Tiểu trại.' },
+  { status: 'Cần bổ sung', label: '⚠ Yêu cầu bổ sung thông tin', text: 'Đề nghị Tiểu trại bổ sung đầy đủ số liệu / tệp đính kèm theo yêu cầu và nộp cập nhật lại trên hệ thống.' },
+  { status: 'Cần bổ sung', label: '⚠ Chưa mở quyền xem Link Drive', text: 'Đường dẫn (Link) báo cáo hiện chưa mở quyền xem — vui lòng bật quyền chia sẻ "Bất kỳ ai có đường liên kết đều có thể xem" và nộp cập nhật lại.' }
+];
+
+function parseValidEmailListClient_(rawStr) {
+  var s = String(rawStr === undefined || rawStr === null ? '' : rawStr).trim();
+  if (!s) return { ok: true, emails: [], normalized: '' };
+  var parts = s.split(/[,;|\s\n\r]+/).map(function (x) { return String(x || '').trim().toLowerCase(); }).filter(Boolean);
+  var seen = {};
+  var valid = [];
+  var invalid = [];
+  parts.forEach(function (em) {
+    if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) {
+      if (!seen[em]) {
+        seen[em] = true;
+        valid.push(em);
+      }
+    } else {
+      invalid.push(em);
+    }
+  });
+  if (invalid.length > 0) {
+    return {
+      ok: false,
+      emails: valid,
+      normalized: valid.join(', '),
+      message: 'Địa chỉ email không đúng định dạng: "' + invalid[0] + '". Nếu nhập nhiều email, vui lòng ngăn cách bằng dấu phẩy (,).'
+    };
+  }
+  return { ok: true, emails: valid, normalized: valid.join(', ') };
+}
+
+function resolveClientPersonTextEmails_(personText, maTrai) {
+  var raw = String(personText || '').trim();
+  if (!raw || !DB) return [];
+  var found = [];
+  var pushEm = function (em) {
+    var clean = String(em || '').trim().toLowerCase();
+    if (clean && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean) && found.indexOf(clean) === -1) {
+      found.push(clean);
+    }
+  };
+  var direct = raw.match(/[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}/g);
+  if (direct) direct.forEach(pushEm);
+
+  var pm = raw.match(/\(([0-9A-Za-z.\-_]{5,20})\)/);
+  var candMssv = pm ? String(pm[1]).replace(/[^a-zA-Z0-9]/g, '').toUpperCase() : '';
+  if (candMssv && candMssv.length >= 5) {
+    (DB.regs || []).forEach(function (r) {
+      if (String(r.MSSV || '').replace(/[^a-zA-Z0-9]/g, '').toUpperCase() === candMssv) pushEm(r.Email);
+    });
+    (DB.shirtRegs || []).forEach(function (sr) {
+      if (String(sr.MSSV || '').replace(/[^a-zA-Z0-9]/g, '').toUpperCase() === candMssv) pushEm(sr.Email);
+    });
+    (DB.students || []).forEach(function (s) {
+      if (String(s.MSSV || '').replace(/[^a-zA-Z0-9]/g, '').toUpperCase() === candMssv) pushEm(s.Email);
+    });
+  }
+
+  var cleanName = typeof stripVN === 'function'
+    ? stripVN(raw.replace(/\([^)]*\)/g, '')).trim()
+    : raw.replace(/\([^)]*\)/g, '').trim().toLowerCase();
+  if (cleanName && cleanName.length >= 4) {
+    (DB.users || []).forEach(function (u) {
+      var un = typeof stripVN === 'function'
+        ? stripVN(String(u.FullName || '').replace(/\([^)]*\)/g, '')).trim()
+        : String(u.FullName || '').trim().toLowerCase();
+      if (un === cleanName || String(u.Username || '').trim().toLowerCase() === raw.toLowerCase()) {
+        pushEm(u.Email);
+      }
+    });
+    (DB.regs || []).forEach(function (r) {
+      if (maTrai && r.MaTrai !== maTrai) return;
+      var rn = typeof stripVN === 'function' ? stripVN(r.HoTen || '').trim() : String(r.HoTen || '').trim().toLowerCase();
+      if (rn === cleanName) pushEm(r.Email);
+    });
+  }
+  return found;
+}
+
+function resolveClientCampReportEmails_(maTrai, existingSub) {
+  var seen = {};
+  var list = [];
+  var add = function (em) {
+    var clean = String(em || '').trim().toLowerCase();
+    if (clean && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean) && !seen[clean]) {
+      seen[clean] = true;
+      list.push(clean);
+    }
+  };
+
+  if (existingSub && existingSub.EmailLienHe) {
+    parseValidEmailListClient_(existingSub.EmailLienHe).emails.forEach(add);
+  }
+
+  // Nếu người đang đăng nhập là Ban điều hành của Tiểu trại này và có sẵn email phiên
+  if (APP && APP.user) {
+    var myCamps = getReportSubmittableCamps(APP.user);
+    var isMgr = canManageReportRequests(APP.user);
+    if (!isMgr && myCamps.indexOf(maTrai) !== -1 && APP.user.email) {
+      add(APP.user.email);
+    }
+  }
+
+  if (existingSub && existingSub.NguoiNop) {
+    resolveClientPersonTextEmails_(existingSub.NguoiNop, maTrai).forEach(add);
+  }
+
+  ((DB && DB.users) || []).forEach(function (u) {
+    if (!u || u.Active === false || String(u.Active).toUpperCase() === 'FALSE') return;
+    if (['trai_truong', 'trai_pho', 'thanh_vien_btc'].indexOf(u.Role) === -1) return;
+    var rawMa = String(u.MaTrai || '').trim();
+    if (rawMa && rawMa.toUpperCase() !== 'ALL') {
+      var codes = rawMa.split(/[,;|\s]+/).map(function (c) { return c.trim().toUpperCase(); });
+      if (codes.indexOf(maTrai) !== -1) add(u.Email);
+    }
+  });
+
+  var campObj = ((DB && DB.camps) || []).find(function (c) { return c.MaTrai === maTrai; });
+  if (campObj) {
+    [
+      campObj.TraiTruong,
+      campObj.TraiPho1, campObj.TraiPho2, campObj.TraiPho3,
+      campObj.BTCPhuTrach1, campObj.BTCPhuTrach2, campObj.BTCPhuTrach3
+    ].forEach(function (slotVal) {
+      resolveClientPersonTextEmails_(slotVal, maTrai).forEach(add);
+    });
+  }
+
+  return list.slice(0, 8);
+}
+
+function buildReportEmailStatusBadgesHtml_(sub) {
+  if (!sub) return '';
+  var rcvSt = String(sub.TrangThaiMailTiepNhan || '').trim();
+  var rcvTime = String(sub.ThoiGianMailTiepNhan || '').trim();
+  var resSt = String(sub.TrangThaiMailKetQua || '').trim();
+  var resTime = String(sub.ThoiGianMailKetQua || '').trim();
+  var badges = [];
+
+  if (rcvSt.indexOf('Đã gửi mail tiếp nhận') === 0) {
+    badges.push(
+      '<span title="Email xác nhận BTC đã tiếp nhận: ' + esc(rcvSt + (rcvTime ? (' • ' + rcvTime) : '') + (sub.EmailLienHe ? (' • Tới: ' + sub.EmailLienHe) : '')) + '" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-sky-50 border border-sky-200 text-sky-800 text-[10px] font-extrabold">' +
+        '📨 Đã gửi mail tiếp nhận' +
+      '</span>'
+    );
+  } else if (rcvSt) {
+    badges.push(
+      '<span title="' + esc(rcvSt) + '" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-50 border border-amber-200 text-amber-900 text-[10px] font-bold">' +
+        '📨 ' + esc(rcvSt) +
+      '</span>'
+    );
+  }
+
+  if (resSt.indexOf('Đã gửi mail') === 0) {
+    var isRev = resSt.indexOf('Cần bổ sung') !== -1;
+    badges.push(
+      '<span title="Email trả kết quả: ' + esc(resSt + (resTime ? (' • ' + resTime) : '') + (sub.EmailLienHe ? (' • Tới: ' + sub.EmailLienHe) : '')) + '" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full ' +
+        (isRev ? 'bg-rose-50 border border-rose-200 text-rose-800' : 'bg-emerald-50 border border-emerald-200 text-emerald-800') +
+        ' text-[10px] font-extrabold">' +
+        '📧 ' + esc(resSt) +
+      '</span>'
+    );
+  } else if (resSt) {
+    badges.push(
+      '<span title="' + esc(resSt) + '" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-50 border border-amber-200 text-amber-900 text-[10px] font-bold">' +
+        '📧 ' + esc(resSt) +
+      '</span>'
+    );
+  } else if (sub.TrangThaiNop === 'Đã duyệt' || sub.TrangThaiNop === 'Cần bổ sung' || sub.NhanXetBTC) {
+    badges.push(
+      '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-stone-100 border border-stone-200 text-stone-600 text-[10px] font-semibold">' +
+        '📧 Chưa gửi mail KQ'
+      + '</span>'
+    );
+  }
+
+  if (!badges.length) return '';
+  return '<div class="flex flex-wrap items-center gap-1 mt-1">' + badges.join('') + '</div>';
+}
+
+function ingestReportRpcMailLogsAndQuota_(res) {
+  if (!res) return;
+  if (Array.isArray(res.newMailLogs) && res.newMailLogs.length > 0 && DB) {
+    DB.mailLogs = res.newMailLogs.concat(Array.isArray(DB.mailLogs) ? DB.mailLogs : []).slice(0, 150);
+    if (typeof updateMailBadge === 'function') updateMailBadge();
+  }
+  if (typeof res.mailQuota === 'number' && res.mailQuota >= 0 && typeof updateAllMailQuotaBadges === 'function') {
+    updateAllMailQuotaBadges(res.mailQuota);
+  }
+}
+
 function renderReportsModule() {
   if (!canAccessReportsModule()) return;
   updateReportsNavBadge();
@@ -13497,6 +13699,9 @@ function renderReportsModule() {
 
     var managerActionBtns = isManager
       ? ('<div class="flex items-center gap-1.5 flex-wrap">' +
+          (submittedInTarget > 0
+            ? '<button type="button" onclick="openBatchReportResultMailModal(\'' + esc(req.MaYeuCau) + '\')" class="px-2.5 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-300 text-emerald-900 text-[11px] font-extrabold">📧 Gửi mail KQ (' + submittedInTarget + ')</button>'
+            : '') +
           '<button type="button" onclick="openReportRequestModal(\'' + esc(req.MaYeuCau) + '\')" class="px-2.5 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-300 text-amber-950 text-[11px] font-extrabold">✏️ Sửa yêu cầu</button>' +
           '<button type="button" onclick="toggleLockReportRequest(\'' + esc(req.MaYeuCau) + '\')" class="px-2.5 py-1.5 rounded-xl bg-stone-100 hover:bg-stone-200 border border-stone-300 text-slate-700 text-[11px] font-bold">' + (isLocked ? '🔓 Mở lại' : '🔒 Khóa nộp') + '</button>' +
           '<button type="button" onclick="deleteReportRequest(\'' + esc(req.MaYeuCau) + '\')" class="px-2.5 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 text-[11px] font-bold">🗑️ Xóa</button>' +
@@ -13555,14 +13760,25 @@ function renderReportsModule() {
              '<div class="text-[10.5px] text-stone-500">' + esc(sub.VaiTroNguoiNop || '') + (sub.ThoiGianNop ? (' • ' + esc(sub.ThoiGianNop)) : '') + '</div>')
           : '<span class="text-stone-400">—</span>';
 
-        var reviewCell = (sub && sub.NhanXetBTC)
-          ? ('<div class="text-[11px] text-emerald-900 bg-emerald-50 border border-emerald-200 rounded-lg px-2 py-1 whitespace-pre-line">' + esc(sub.NhanXetBTC) + '</div>')
+        var mailPillsHtml = buildReportEmailStatusBadgesHtml_(sub);
+        var reviewCell = sub
+          ? ('<div class="space-y-1">' +
+               (sub.NhanXetBTC
+                 ? ('<div class="text-[11px] ' + (sub.TrangThaiNop === 'Cần bổ sung' ? 'text-rose-900 bg-rose-50 border-rose-200' : 'text-emerald-900 bg-emerald-50 border-emerald-200') + ' border rounded-lg px-2 py-1 whitespace-pre-line">' + esc(sub.NhanXetBTC) + '</div>')
+                 : '<span class="text-stone-400 text-[11px]">Chưa có nhận xét</span>') +
+               (sub.NguoiDuyet ? ('<div class="text-[10px] text-stone-500">Duyệt bởi: <b>' + esc(sub.NguoiDuyet) + '</b>' + (sub.ThoiGianDuyet ? (' • ' + esc(sub.ThoiGianDuyet)) : '') + '</div>') : '') +
+               mailPillsHtml +
+             '</div>')
           : '<span class="text-stone-400 text-[11px]">—</span>';
 
+        var hasReviewedForQuickMail = Boolean(sub && (sub.TrangThaiNop === 'Đã duyệt' || sub.TrangThaiNop === 'Cần bổ sung' || sub.NhanXetBTC));
         var rowActs =
           '<div class="flex items-center justify-center gap-1 flex-wrap">' +
             (sub
-              ? '<button type="button" onclick="openReviewCampReportModal(\'' + esc(req.MaYeuCau) + '\', \'' + esc(mc) + '\')" class="px-2 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 border border-emerald-300 text-emerald-900 text-[11px] font-extrabold">✔ Duyệt / Nhận xét</button>'
+              ? '<button type="button" onclick="openReviewCampReportModal(\'' + esc(req.MaYeuCau) + '\', \'' + esc(mc) + '\')" class="px-2 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 border border-emerald-300 text-emerald-900 text-[11px] font-extrabold">✔ Duyệt &amp; Trả KQ</button>'
+              : '') +
+            (hasReviewedForQuickMail
+              ? '<button type="button" onclick="quickSendSingleReportResultEmail(\'' + esc(req.MaYeuCau) + '\', \'' + esc(mc) + '\')" title="Gửi hoặc gửi lại Email trả kết quả báo cáo cho Tiểu trại" class="px-2 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 border border-blue-200 text-blue-800 text-[11px] font-extrabold">📧 ' + (String(sub.TrangThaiMailKetQua || '').indexOf('Đã gửi') === 0 ? 'Gửi lại KQ' : 'Gửi mail KQ') + '</button>'
               : '') +
             '<button type="button" onclick="openSubmitCampReportModal(\'' + esc(req.MaYeuCau) + '\', \'' + esc(mc) + '\')" class="px-2 py-1 rounded-lg bg-red-50 hover:bg-red-100 border border-red-200 text-red-800 text-[11px] font-bold">' + (sub ? 'Cập nhật' : '+ Nộp hộ') + '</button>' +
           '</div>';
@@ -13695,11 +13911,16 @@ function renderReportsModule() {
                   ? ('<div class="flex flex-col items-start gap-1.5">' + myAttBlocks.join('') + '</div>')
                   : '<div class="text-stone-400 italic">Không đính kèm tệp hoặc link</div>') +
                 '<div class="text-[11px] text-stone-500 pt-0.5">Người nộp: <b>' + esc(sub.NguoiNop || '—') + '</b> (' + esc(sub.VaiTroNguoiNop || '') + ') • Lúc: <b>' + esc(sub.ThoiGianNop || '—') + '</b></div>' +
+                '<div class="pt-1 flex items-center justify-between gap-2 flex-wrap">' +
+                  buildReportEmailStatusBadgesHtml_(sub) +
+                  '<button type="button" onclick="resendSingleReportReceiptEmail(\'' + esc(req.MaYeuCau) + '\', \'' + esc(mc) + '\', false)" class="text-[10.5px] font-extrabold text-sky-700 hover:underline">📨 Gửi lại mail biên nhận</button>' +
+                '</div>' +
               '</div>' +
             '</div>' +
             (sub.NhanXetBTC
-              ? ('<div class="rounded-xl bg-amber-50 border border-amber-300 px-3 py-2 text-xs text-amber-950">' +
-                  '<b>💬 Phản hồi / Nhận xét từ Ban Tổ chức:</b> ' + esc(sub.NhanXetBTC) +
+              ? ('<div class="rounded-xl ' + (sub.TrangThaiNop === 'Cần bổ sung' ? 'bg-rose-50 border-rose-300 text-rose-950' : 'bg-amber-50 border-amber-300 text-amber-950') + ' border px-3 py-2 text-xs space-y-0.5">' +
+                  '<div><b>💬 Kết quả / Nhận xét từ Ban Tổ chức:</b> ' + esc(sub.NhanXetBTC) + '</div>' +
+                  (sub.NguoiDuyet ? ('<div class="text-[10.5px] opacity-80">Người duyệt: <b>' + esc(sub.NguoiDuyet) + '</b>' + (sub.ThoiGianDuyet ? (' • Lúc: ' + esc(sub.ThoiGianDuyet)) : '') + '</div>') : '') +
                 '</div>')
               : '') +
           '</div>'
@@ -14280,6 +14501,10 @@ function openSubmitCampReportModal(maYeuCau, preselectedCamp) {
   (DB.camps || []).forEach(function (c) { campMap[c.MaTrai] = c; });
   var existingSub = findCampSubmissionForRequest(maYeuCau, chosenCamp);
   var existingAtt = extractReportSubmissionAttachments_(existingSub);
+  var autoCampEmails = resolveClientCampReportEmails_(chosenCamp, existingSub);
+  var prefillContactEmail = (existingSub && existingSub.EmailLienHe)
+    ? existingSub.EmailLienHe
+    : autoCampEmails.join(', ');
 
   var campOptionsHtml = mySubmittable.map(function (mc) {
     var cObj = campMap[mc] || { MaTrai: mc, TenTrai: mc };
@@ -14350,6 +14575,18 @@ function openSubmitCampReportModal(maYeuCau, preselectedCamp) {
           'Có thể <b>để trống</b>, <b>chỉ nộp qua Link</b> (không cần tải file), hoặc <b>gửi kèm cả File tải lên lẫn Link bổ sung</b>. Nhớ bật quyền <i>"Bất kỳ ai có đường liên kết đều có thể xem"</i> nếu dùng Google Drive.' +
         '</div>' +
       '</div>' +
+      '<div class="rounded-2xl bg-sky-50/75 border border-sky-200 p-3 space-y-2">' +
+        '<div class="flex items-center justify-between gap-2 flex-wrap">' +
+          '<label for="inpRepSubContactEmail" class="font-extrabold text-slate-800 flex items-center gap-1.5">' +
+            '<span>📧 5. Email nhận xác nhận "BTC đã tiếp nhận" &amp; Kết quả duyệt</span>' +
+          '</label>' +
+          '<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-extrabold">Tự động gửi ngay khi nộp</span>' +
+        '</div>' +
+        '<input id="inpRepSubContactEmail" type="text" value="' + esc(prefillContactEmail) + '" placeholder="Nhập Gmail nhận biên nhận & kết quả của Tiểu trại (có thể nhập nhiều email cách nhau dấu phẩy)..." class="w-full px-3 py-2 rounded-xl border border-sky-300 bg-white focus:border-sky-700 focus:outline-none text-xs font-semibold text-slate-800">' +
+        '<div class="text-[11px] text-sky-950 leading-relaxed">' +
+          '✓ Ngay khi nộp, hệ thống tự động gửi Email xác nhận <b>"Ban Tổ chức đã tiếp nhận báo cáo"</b> về địa chỉ trên (cùng Ban điều hành Tiểu trại) và gửi tiếp Email <b>trả kết quả thẩm định</b> khi BTC duyệt.' +
+        '</div>' +
+      '</div>' +
     '</div>';
 
   var footerHtml =
@@ -14396,18 +14633,31 @@ function confirmSubmitCampReport(maYeuCau) {
     return;
   }
 
+  var rawContactEmails = String((document.getElementById('inpRepSubContactEmail') || {}).value || '').trim();
+  var parsedContacts = parseValidEmailListClient_(rawContactEmails);
+  if (!parsedContacts.ok) {
+    showToast(parsedContacts.message, 'error');
+    var emInp = document.getElementById('inpRepSubContactEmail');
+    if (emInp) emInp.focus();
+    return;
+  }
+
   var payload = {
     fastDelta: true,
     MaYeuCau: maYeuCau,
     MaTrai: maTrai,
     GhiChu: note,
     ExternalLink: extLink,
+    EmailLienHe: parsedContacts.normalized,
+    sendReceiptEmail: true,
+    webAppUrl: (typeof window !== 'undefined' && window.location && /^https?:\/\//i.test(window.location.origin)) ? window.location.origin : 'https://traixuan.ktxhcmue.com',
     RemoveExistingFile: Boolean(REMOVE_EXISTING_REPORT_SUBMIT_FILE && !PENDING_REPORT_SUBMIT_UPLOAD),
     fileUpload: PENDING_REPORT_SUBMIT_UPLOAD,
     _userCtx: buildClientUserContext()
   };
 
   var applyFastReportSubDelta_ = function (resObj) {
+    ingestReportRpcMailLogsAndQuota_(resObj);
     if (resObj && resObj.fastDelta) {
       if (Array.isArray(resObj.reportSubmissions)) {
         DB.reportSubmissions = resObj.reportSubmissions;
@@ -14426,7 +14676,7 @@ function confirmSubmitCampReport(maYeuCau) {
   };
 
   if (isGasRuntime()) {
-    // Nếu chỉ nộp qua Link hoặc cập nhật Ghi chú (không tải tệp nhị phân nặng lên Drive) -> Phản hồi tức thì 0ms!
+    // Nếu chỉ nộp qua Link hoặc cập nhật Ghi chú (không tải tệp nhị phân nặng lên Drive) -> Phản hồi tức thì 0ms và gửi mail tiếp nhận ngầm!
     if (!PENDING_REPORT_SUBMIT_UPLOAD) {
       if (!Array.isArray(DB.reportSubmissions)) DB.reportSubmissions = [];
       var backupSubsFast = JSON.parse(JSON.stringify(DB.reportSubmissions));
@@ -14448,6 +14698,8 @@ function confirmSubmitCampReport(maYeuCau) {
         optSub.DungLuongKB = 0;
       }
       optSub.LinkNopNgoai = extLink;
+      optSub.EmailLienHe = parsedContacts.normalized || optSub.EmailLienHe || '';
+      optSub.TrangThaiMailTiepNhan = 'Đang gửi mail tiếp nhận...';
       optSub.TrangThaiNop = isLateFast ? 'Nộp trễ' : 'Đã nộp';
       optSub.NguoiNop = (APP.user && APP.user.fullName) || 'Ban điều hành trại';
       optSub.VaiTroNguoiNop = (APP.user && (APP.user.roleShort || APP.user.roleName || APP.user.role)) || '';
@@ -14463,26 +14715,29 @@ function confirmSubmitCampReport(maYeuCau) {
       scheduleImmediateLocalDbCache_();
       closeModal();
       renderCurrentAndGlobal();
-      showToast('✓ Đã nộp báo cáo của ' + (campFast.TenTrai || maTrai) + ' thành công!');
+      showToast('⏳ Đã ghi nhận báo cáo ' + (campFast.TenTrai || maTrai) + ' — đang gửi Email xác nhận "BTC đã tiếp nhận"...', 'info');
 
       enqueueFastModuleRpc_('reports', 'submitCampReportGas', payload, function (res) {
         applyFastReportSubDelta_(res);
         if (APP.activeTab === 'reports' && typeof renderReportsModule === 'function') renderReportsModule();
+        if (res && res.message) {
+          showToast(res.message, (res.mailResult && res.mailResult.sent === false) ? 'info' : 'success');
+        }
       }, function (err) {
         DB.reportSubmissions = backupSubsFast;
         scheduleImmediateLocalDbCache_();
         renderCurrentAndGlobal();
         showToast('Không lưu được bài nộp lên máy chủ: ' + ((err && err.message) || err), 'error');
-      }, '⏳ Đang nộp báo cáo...');
+      }, '⏳ Đang nộp & gửi mail tiếp nhận...');
       return;
     }
 
     var btn = document.getElementById('btnConfirmSubmitCampReport');
     if (btn) {
       btn.disabled = true;
-      btn.innerText = 'Đang tải tệp (' + formatFileSizeKbLabel(PENDING_REPORT_SUBMIT_UPLOAD.sizeKB) + ') lên Google Drive...';
+      btn.innerText = 'Đang tải tệp (' + formatFileSizeKbLabel(PENDING_REPORT_SUBMIT_UPLOAD.sizeKB) + ') & gửi mail tiếp nhận...';
     }
-    setGlobalFastSaveBadge_('saving', '⏳ Đang tải tệp báo cáo...');
+    setGlobalFastSaveBadge_('saving', '⏳ Đang tải tệp & gửi mail tiếp nhận...');
     callGasWithRetry('submitCampReportGas', [JSON.stringify(payload)], function (res) {
       if (btn) btn.disabled = false;
       if (!res || !res.success) {
@@ -14494,7 +14749,7 @@ function confirmSubmitCampReport(maYeuCau) {
       PENDING_REPORT_SUBMIT_UPLOAD = null;
       REMOVE_EXISTING_REPORT_SUBMIT_FILE = false;
       applyFastReportSubDelta_(res);
-      setGlobalFastSaveBadge_('saved', '✓ Đã nộp báo cáo');
+      setGlobalFastSaveBadge_('saved', '✓ Đã nộp & gửi mail tiếp nhận');
       closeModal();
       renderCurrentAndGlobal();
       showToast(res.message || ('✓ Đã nộp báo cáo của ' + maTrai + ' thành công!'));
@@ -14540,6 +14795,9 @@ function confirmSubmitCampReport(maYeuCau) {
     rec.DungLuongKB = 0;
   }
   rec.LinkNopNgoai = extLink;
+  rec.EmailLienHe = parsedContacts.normalized || rec.EmailLienHe || '';
+  rec.TrangThaiMailTiepNhan = rec.EmailLienHe ? 'Đã gửi mail tiếp nhận' : 'Chưa có email nhận';
+  rec.ThoiGianMailTiepNhan = rec.EmailLienHe ? now : '';
   rec.TrangThaiNop = statusLabel;
   rec.NguoiNop = actorName;
   rec.VaiTroNguoiNop = actorRole;
@@ -14555,24 +14813,68 @@ function confirmSubmitCampReport(maYeuCau) {
 }
 window.confirmSubmitCampReport = confirmSubmitCampReport;
 
-// --- MODAL DUYỆT & NHẬN XÉT BÁO CÁO (CHỈ ADMIN & THƯỜNG TRỰC BTC) ---
+// --- MODAL DUYỆT, NHẬN XÉT & GỬI MAIL TRẢ KẾT QUẢ BÁO CÁO (CHỈ ADMIN & THƯỜNG TRỰC BTC) ---
+function applyReportReviewPresetV88(idx) {
+  var p = REPORT_REVIEW_COMMENT_PRESETS_V88[idx];
+  if (!p) return;
+  var sel = document.getElementById('selRepReviewStatus');
+  var cmt = document.getElementById('inpRepReviewComment');
+  if (sel && p.status) sel.value = p.status;
+  if (cmt) {
+    cmt.value = p.text;
+    cmt.focus();
+  }
+}
+window.applyReportReviewPresetV88 = applyReportReviewPresetV88;
+
+function onToggleRepReviewSendMailCheckbox(chk) {
+  var btn = document.getElementById('btnSaveRepReview');
+  if (!btn) return;
+  btn.innerText = (chk && chk.checked)
+    ? '✔ Lưu & Gửi Mail trả kết quả'
+    : '✔ Lưu kết quả (Không gửi mail)';
+}
+window.onToggleRepReviewSendMailCheckbox = onToggleRepReviewSendMailCheckbox;
+
 function openReviewCampReportModal(maYeuCau, maTrai) {
   if (!canManageReportRequests()) return;
   var req = (DB.reportRequests || []).find(function (r) { return r.MaYeuCau === maYeuCau; });
   var sub = findCampSubmissionForRequest(maYeuCau, maTrai);
   if (!req || !sub) return;
   var att = extractReportSubmissionAttachments_(sub);
+  var autoEmails = resolveClientCampReportEmails_(maTrai, sub);
+  var prefillEmails = sub.EmailLienHe ? sub.EmailLienHe : autoEmails.join(', ');
 
-  var statuses = ['Đã duyệt', 'Đã nộp', 'Nộp trễ', 'Cần bổ sung'];
-  var statusOpts = statuses.map(function (st) {
-    return '<option value="' + esc(st) + '" ' + (sub.TrangThaiNop === st ? 'selected' : '') + '>' + esc(st) + '</option>';
+  var defaultChosenStatus = (sub.TrangThaiNop === 'Đã duyệt' || sub.TrangThaiNop === 'Cần bổ sung')
+    ? sub.TrangThaiNop
+    : 'Đã duyệt';
+  var statuses = [
+    { val: 'Đã duyệt', lbl: '✅ Đã duyệt (Đạt yêu cầu – Thông qua)' },
+    { val: 'Cần bổ sung', lbl: '⚠️ Cần bổ sung (Đề nghị chỉnh sửa & nộp lại)' },
+    { val: 'Đã nộp', lbl: '📥 Đã tiếp nhận (Ghi nhận phản hồi sơ bộ)' },
+    { val: 'Nộp trễ', lbl: '⏰ Nộp trễ (Ghi nhận nộp trễ & phản hồi)' }
+  ];
+  var statusOpts = statuses.map(function (item) {
+    return '<option value="' + esc(item.val) + '" ' + (defaultChosenStatus === item.val ? 'selected' : '') + '>' + esc(item.lbl) + '</option>';
+  }).join('');
+
+  var presetChipsHtml = REPORT_REVIEW_COMMENT_PRESETS_V88.map(function (p, pIdx) {
+    var isRev = p.status === 'Cần bổ sung';
+    return '<button type="button" onclick="applyReportReviewPresetV88(' + pIdx + ')" class="px-2.5 py-1 rounded-lg border text-[10.5px] font-extrabold ' +
+      (isRev ? 'bg-rose-50 hover:bg-rose-100 border-rose-200 text-rose-800' : 'bg-emerald-50 hover:bg-emerald-100 border-emerald-200 text-emerald-900') + '">' +
+      esc(p.label) +
+    '</button>';
   }).join('');
 
   var bodyHtml =
-    '<div class="space-y-3 text-xs">' +
+    '<div class="space-y-3.5 text-xs">' +
       '<div class="rounded-xl bg-stone-50 border border-stone-200 p-3 space-y-1.5">' +
-        '<div class="font-extrabold text-slate-900">' + esc(req.TieuDe) + '</div>' +
-        '<div>Tiểu trại: <b class="text-red-700">' + esc(sub.MaTrai + ' – ' + (sub.TenTrai || sub.MaTrai)) + '</b> • Người nộp: <b>' + esc(sub.NguoiNop || '—') + '</b> (' + esc(sub.ThoiGianNop || '') + ')</div>' +
+        '<div class="flex items-center justify-between gap-2 flex-wrap">' +
+          '<span class="px-2 py-0.5 rounded bg-red-800 text-amber-200 text-[10.5px] font-black">' + esc(req.MaYeuCau) + '</span>' +
+          '<span class="text-[11px] text-stone-500">Nộp lúc: <b>' + esc(sub.ThoiGianNop || '—') + '</b></span>' +
+        '</div>' +
+        '<div class="font-extrabold text-slate-900 text-sm">' + esc(req.TieuDe) + '</div>' +
+        '<div>Tiểu trại: <b class="text-red-700">' + esc(sub.MaTrai + ' – ' + (sub.TenTrai || sub.MaTrai)) + '</b> • Người nộp: <b>' + esc(sub.NguoiNop || '—') + '</b></div>' +
         (sub.GhiChu ? ('<div class="pt-1 text-slate-700 whitespace-pre-line"><b>Ghi chú của trại:</b> ' + esc(sub.GhiChu) + '</div>') : '') +
         (att.hasFile
           ? ('<div class="pt-0.5"><a href="' + esc(att.fileUrl) + '" target="_blank" rel="noopener noreferrer" class="font-extrabold text-blue-700 underline break-all">📎 Mở tệp báo cáo đã tải lên (' + esc(att.fileName || 'Tệp đính kèm') + (att.sizeKB ? (' – ' + formatFileSizeKbLabel(att.sizeKB)) : '') + ') ↗</a></div>')
@@ -14580,22 +14882,35 @@ function openReviewCampReportModal(maYeuCau, maTrai) {
         (att.hasLink
           ? ('<div class="pt-0.5"><a href="' + esc(att.linkUrl) + '" target="_blank" rel="noopener noreferrer" class="font-extrabold text-violet-800 underline break-all">🔗 Mở link báo cáo đã nộp (' + esc(att.linkProvider) + ') ↗</a></div>')
           : '') +
+        buildReportEmailStatusBadgesHtml_(sub) +
       '</div>' +
       '<div>' +
-        '<label class="block font-extrabold text-slate-800 mb-1">Trạng thái thẩm định báo cáo</label>' +
-        '<select id="selRepReviewStatus" class="w-full px-3 py-2 rounded-xl border border-stone-300 bg-white font-extrabold text-slate-900">' + statusOpts + '</select>' +
+        '<label class="block font-extrabold text-slate-800 mb-1">1. Kết quả thẩm định báo cáo</label>' +
+        '<select id="selRepReviewStatus" class="w-full px-3 py-2.5 rounded-xl border border-stone-300 bg-white font-extrabold text-slate-900">' + statusOpts + '</select>' +
       '</div>' +
-      '<div>' +
-        '<label class="block font-extrabold text-slate-800 mb-1">Nhận xét / Phản hồi của Ban Tổ chức gửi Tiểu trại</label>' +
-        '<textarea id="inpRepReviewComment" rows="3" placeholder="VD: Hồ sơ đầy đủ, thống nhất phương án; hoặc đề nghị bổ sung sơ đồ bố trí bình chữa cháy..." class="w-full px-3.5 py-2 rounded-xl border border-stone-300 focus:border-red-600 focus:outline-none">' + esc(sub.NhanXetBTC || '') + '</textarea>' +
+      '<div class="space-y-1.5">' +
+        '<label class="block font-extrabold text-slate-800">2. Nhận xét / Kết luận của Ban Tổ chức gửi Tiểu trại</label>' +
+        '<div class="flex flex-wrap gap-1.5">' + presetChipsHtml + '</div>' +
+        '<textarea id="inpRepReviewComment" rows="3" placeholder="Nhập nhận xét kết quả thẩm định hoặc nội dung đề nghị Tiểu trại bổ sung..." class="w-full px-3.5 py-2 rounded-xl border border-stone-300 focus:border-red-600 focus:outline-none leading-relaxed">' + esc(sub.NhanXetBTC || '') + '</textarea>' +
+      '</div>' +
+      '<div class="rounded-2xl bg-emerald-50/75 border border-emerald-200 p-3 space-y-2">' +
+        '<label class="flex items-start gap-2 cursor-pointer select-none">' +
+          '<input id="chkRepReviewSendMail" type="checkbox" checked onchange="onToggleRepReviewSendMailCheckbox(this)" class="mt-0.5 w-4 h-4 accent-emerald-700 rounded">' +
+          '<span class="font-extrabold text-emerald-950 leading-snug">📧 Tự động gửi Email trả kết quả thẩm định &amp; nhận xét về Tiểu trại ngay khi lưu</span>' +
+        '</label>' +
+        '<div>' +
+          '<label for="inpRepReviewContactEmail" class="block text-[11px] font-bold text-slate-700 mb-1">Địa chỉ Email nhận kết quả của Tiểu trại (hỗ trợ nhiều email cách nhau bằng dấu phẩy):</label>' +
+          '<input id="inpRepReviewContactEmail" type="text" value="' + esc(prefillEmails) + '" placeholder="Nhập Gmail của Trại trưởng / Trại phó / Người nộp..." class="w-full px-3 py-2 rounded-xl border border-emerald-300 bg-white focus:border-emerald-700 focus:outline-none text-xs font-semibold text-slate-800">' +
+        '</div>' +
       '</div>' +
     '</div>';
 
   var footerHtml =
-    '<button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-stone-200 hover:bg-stone-300 text-slate-800 text-xs font-bold">Đóng</button>' +
-    '<button type="button" id="btnSaveRepReview" onclick="saveReviewCampReportModal(\'' + esc(maYeuCau) + '\', \'' + esc(maTrai) + '\')" class="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-extrabold shadow">✔ Lưu kết quả duyệt</button>';
+    '<button type="button" onclick="closeModal()" class="px-3.5 py-2 rounded-xl bg-stone-200 hover:bg-stone-300 text-slate-800 text-xs font-bold">Đóng</button>' +
+    '<button type="button" onclick="resendSingleReportReceiptEmail(\'' + esc(maYeuCau) + '\', \'' + esc(maTrai) + '\', true)" class="px-3.5 py-2 rounded-xl bg-sky-50 hover:bg-sky-100 border border-sky-300 text-sky-900 text-xs font-extrabold">📨 Gửi lại biên nhận</button>' +
+    '<button type="button" id="btnSaveRepReview" onclick="saveReviewCampReportModal(\'' + esc(maYeuCau) + '\', \'' + esc(maTrai) + '\')" class="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-extrabold shadow">✔ Lưu &amp; Gửi Mail trả kết quả</button>';
 
-  openModal('Duyệt & Nhận xét Báo cáo – ' + maTrai, bodyHtml, footerHtml, 'max-w-lg');
+  openModal('Duyệt & Trả kết quả Báo cáo – ' + maTrai, bodyHtml, footerHtml, 'max-w-xl');
 }
 window.openReviewCampReportModal = openReviewCampReportModal;
 
@@ -14603,19 +14918,40 @@ function saveReviewCampReportModal(maYeuCau, maTrai) {
   if (!canManageReportRequests()) return;
   var nextSt = String((document.getElementById('selRepReviewStatus') || {}).value || 'Đã duyệt').trim();
   var comment = String((document.getElementById('inpRepReviewComment') || {}).value || '').trim();
+  var sendMail = Boolean((document.getElementById('chkRepReviewSendMail') || { checked: true }).checked);
+  var rawEmails = String((document.getElementById('inpRepReviewContactEmail') || {}).value || '').trim();
+  var parsedEmails = parseValidEmailListClient_(rawEmails);
+  if (!parsedEmails.ok) {
+    showToast(parsedEmails.message, 'error');
+    var emEl = document.getElementById('inpRepReviewContactEmail');
+    if (emEl) emEl.focus();
+    return;
+  }
+
+  var reviewerName = ((APP.user && APP.user.fullName) || 'Ban Tổ chức') +
+    (APP.user && APP.user.roleName ? (' (' + APP.user.roleName + ')') : '');
+  var now = nowVNStr();
 
   if (isGasRuntime()) {
     var subTarget = findCampSubmissionForRequest(maYeuCau, maTrai);
-    var prevSt = subTarget ? subTarget.TrangThaiNop : '';
-    var prevCmt = subTarget ? subTarget.NhanXetBTC : '';
+    var prevSnapshot = subTarget ? Object.assign({}, subTarget) : null;
     if (subTarget) {
       subTarget.TrangThaiNop = nextSt;
       subTarget.NhanXetBTC = comment;
+      subTarget.NguoiDuyet = reviewerName;
+      subTarget.ThoiGianDuyet = now;
+      if (parsedEmails.normalized) subTarget.EmailLienHe = parsedEmails.normalized;
+      if (sendMail) subTarget.TrangThaiMailKetQua = 'Đang gửi mail KQ...';
     }
     scheduleImmediateLocalDbCache_();
     closeModal();
     renderCurrentAndGlobal();
-    showToast('✓ Đã cập nhật trạng thái duyệt & nhận xét cho ' + maTrai + '!');
+    showToast(
+      sendMail
+        ? ('⏳ Đã lưu kết quả "' + nextSt + '" — đang gửi Email trả kết quả cho ' + maTrai + '...')
+        : ('✓ Đã cập nhật kết quả duyệt & nhận xét cho ' + maTrai + '!'),
+      sendMail ? 'info' : 'success'
+    );
 
     enqueueFastModuleRpc_('reports', 'reviewCampReportGas', {
       fastDelta: true,
@@ -14623,8 +14959,12 @@ function saveReviewCampReportModal(maYeuCau, maTrai) {
       MaTrai: maTrai,
       TrangThaiNop: nextSt,
       NhanXetBTC: comment,
+      EmailLienHe: parsedEmails.normalized,
+      sendResultEmail: sendMail,
+      webAppUrl: (typeof window !== 'undefined' && window.location && /^https?:\/\//i.test(window.location.origin)) ? window.location.origin : 'https://traixuan.ktxhcmue.com',
       _userCtx: buildClientUserContext()
     }, function (res) {
+      ingestReportRpcMailLogsAndQuota_(res);
       if (res && res.fastDelta && Array.isArray(res.reportSubmissions)) {
         DB.reportSubmissions = res.reportSubmissions;
         scheduleImmediateLocalDbCache_();
@@ -14632,15 +14972,17 @@ function saveReviewCampReportModal(maYeuCau, maTrai) {
       } else if (res && res.db) {
         applyLoadedGasDb({ db: res.db });
       }
+      if (res && res.message) {
+        showToast(res.message, (sendMail && res.mailResult && res.mailResult.sent === false) ? 'info' : 'success');
+      }
     }, function (err) {
-      if (subTarget) {
-        subTarget.TrangThaiNop = prevSt;
-        subTarget.NhanXetBTC = prevCmt;
+      if (subTarget && prevSnapshot) {
+        Object.assign(subTarget, prevSnapshot);
       }
       scheduleImmediateLocalDbCache_();
       renderCurrentAndGlobal();
-      showToast('Lỗi máy chủ khi lưu nhận xét: ' + formatGasDutyRpcError_(err), 'error');
-    }, '⏳ Đang lưu nhận xét...');
+      showToast('Lỗi máy chủ khi lưu & gửi kết quả báo cáo: ' + formatGasDutyRpcError_(err), 'error');
+    }, sendMail ? '⏳ Đang gửi mail trả kết quả...' : '⏳ Đang lưu nhận xét...');
     return;
   }
 
@@ -14648,13 +14990,243 @@ function saveReviewCampReportModal(maYeuCau, maTrai) {
   if (sub) {
     sub.TrangThaiNop = nextSt;
     sub.NhanXetBTC = comment;
+    sub.NguoiDuyet = reviewerName;
+    sub.ThoiGianDuyet = now;
+    if (parsedEmails.normalized) sub.EmailLienHe = parsedEmails.normalized;
+    if (sendMail) {
+      sub.TrangThaiMailKetQua = nextSt === 'Cần bổ sung' ? 'Đã gửi mail Cần bổ sung' : 'Đã gửi mail Đã duyệt';
+      sub.ThoiGianMailKetQua = now;
+    }
     persistDb();
   }
   closeModal();
   renderCurrentAndGlobal();
-  showToast('✓ Đã lưu nhận xét & trạng thái báo cáo!');
+  showToast(sendMail ? ('✓ Đã lưu & gửi mail trả kết quả cho ' + maTrai + '!') : '✓ Đã lưu nhận xét & trạng thái báo cáo!');
 }
 window.saveReviewCampReportModal = saveReviewCampReportModal;
+
+function quickSendSingleReportResultEmail(maYeuCau, maTrai) {
+  if (!canManageReportRequests()) return;
+  var sub = findCampSubmissionForRequest(maYeuCau, maTrai);
+  if (!sub) return;
+  var autoEmails = resolveClientCampReportEmails_(maTrai, sub);
+  var emailToUse = sub.EmailLienHe ? sub.EmailLienHe : autoEmails.join(', ');
+  if (!emailToUse) {
+    var entered = window.prompt('Tiểu trại ' + maTrai + ' chưa có địa chỉ Gmail liên hệ. Vui lòng nhập Gmail nhận kết quả báo cáo:', '');
+    if (entered === null) return;
+    var parsed = parseValidEmailListClient_(entered);
+    if (!parsed.ok || !parsed.emails.length) {
+      showToast(parsed.message || 'Vui lòng nhập ít nhất 1 địa chỉ email hợp lệ!', 'error');
+      return;
+    }
+    emailToUse = parsed.normalized;
+  }
+  if (!isGasRuntime()) {
+    sub.EmailLienHe = emailToUse;
+    sub.TrangThaiMailKetQua = sub.TrangThaiNop === 'Cần bổ sung' ? 'Đã gửi mail Cần bổ sung' : 'Đã gửi mail Đã duyệt';
+    sub.ThoiGianMailKetQua = nowVNStr();
+    persistDb();
+    renderCurrentAndGlobal();
+    showToast('✓ Đã gửi email trả kết quả báo cáo tới ' + emailToUse + '!');
+    return;
+  }
+  showToast('⏳ Đang gửi Email trả kết quả báo cáo cho ' + maTrai + '...', 'info');
+  enqueueFastModuleRpc_('reports', 'sendCampReportEmailsGas', {
+    fastDelta: true,
+    mode: 'single_result',
+    MaYeuCau: maYeuCau,
+    MaTrai: maTrai,
+    EmailLienHe: emailToUse,
+    webAppUrl: (typeof window !== 'undefined' && window.location && /^https?:\/\//i.test(window.location.origin)) ? window.location.origin : 'https://traixuan.ktxhcmue.com',
+    _userCtx: buildClientUserContext()
+  }, function (res) {
+    ingestReportRpcMailLogsAndQuota_(res);
+    if (res && res.fastDelta && Array.isArray(res.reportSubmissions)) {
+      DB.reportSubmissions = res.reportSubmissions;
+      scheduleImmediateLocalDbCache_();
+      renderCurrentAndGlobal();
+    }
+    showToast((res && res.message) || ('✓ Đã gửi email trả kết quả cho ' + maTrai + '!'), (res && res.sentCount > 0) ? 'success' : 'info');
+  }, function (err) {
+    showToast('Lỗi gửi email trả kết quả: ' + formatGasDutyRpcError_(err), 'error');
+  }, '⏳ Đang gửi mail KQ...');
+}
+window.quickSendSingleReportResultEmail = quickSendSingleReportResultEmail;
+
+function resendSingleReportReceiptEmail(maYeuCau, maTrai, fromReviewModal) {
+  var sub = findCampSubmissionForRequest(maYeuCau, maTrai);
+  if (!sub) return;
+  var modalEmailEl = fromReviewModal ? document.getElementById('inpRepReviewContactEmail') : null;
+  var rawCandidate = modalEmailEl ? String(modalEmailEl.value || '').trim() : '';
+  var autoEmails = resolveClientCampReportEmails_(maTrai, sub);
+  var emailToUse = rawCandidate || sub.EmailLienHe || autoEmails.join(', ');
+  if (!emailToUse) {
+    var entered = window.prompt('Nhập địa chỉ Gmail của Tiểu trại ' + maTrai + ' để nhận lại Email xác nhận "BTC đã tiếp nhận":', '');
+    if (entered === null) return;
+    var parsed = parseValidEmailListClient_(entered);
+    if (!parsed.ok || !parsed.emails.length) {
+      showToast(parsed.message || 'Vui lòng nhập địa chỉ Gmail hợp lệ!', 'error');
+      return;
+    }
+    emailToUse = parsed.normalized;
+    if (modalEmailEl) modalEmailEl.value = emailToUse;
+  } else {
+    var check = parseValidEmailListClient_(emailToUse);
+    if (!check.ok) {
+      showToast(check.message, 'error');
+      return;
+    }
+    emailToUse = check.normalized;
+  }
+
+  if (!isGasRuntime()) {
+    sub.EmailLienHe = emailToUse;
+    sub.TrangThaiMailTiepNhan = 'Đã gửi mail tiếp nhận';
+    sub.ThoiGianMailTiepNhan = nowVNStr();
+    persistDb();
+    renderCurrentAndGlobal();
+    showToast('✓ Đã gửi lại email "BTC đã tiếp nhận" tới ' + emailToUse + '!');
+    return;
+  }
+
+  showToast('⏳ Đang gửi Email xác nhận "BTC đã tiếp nhận" cho ' + maTrai + '...', 'info');
+  enqueueFastModuleRpc_('reports', 'sendCampReportEmailsGas', {
+    fastDelta: true,
+    mode: 'single_receipt',
+    MaYeuCau: maYeuCau,
+    MaTrai: maTrai,
+    EmailLienHe: emailToUse,
+    webAppUrl: (typeof window !== 'undefined' && window.location && /^https?:\/\//i.test(window.location.origin)) ? window.location.origin : 'https://traixuan.ktxhcmue.com',
+    _userCtx: buildClientUserContext()
+  }, function (res) {
+    ingestReportRpcMailLogsAndQuota_(res);
+    if (res && res.fastDelta && Array.isArray(res.reportSubmissions)) {
+      DB.reportSubmissions = res.reportSubmissions;
+      scheduleImmediateLocalDbCache_();
+      renderCurrentAndGlobal();
+    }
+    showToast((res && res.message) || ('✓ Đã gửi lại biên nhận tiếp nhận cho ' + maTrai + '!'), (res && res.sentCount > 0) ? 'success' : 'info');
+  }, function (err) {
+    showToast('Lỗi gửi lại biên nhận: ' + formatGasDutyRpcError_(err), 'error');
+  }, '⏳ Đang gửi biên nhận...');
+}
+window.resendSingleReportReceiptEmail = resendSingleReportReceiptEmail;
+
+function openBatchReportResultMailModal(maYeuCau) {
+  if (!canManageReportRequests()) return;
+  var req = (DB.reportRequests || []).find(function (r) { return r.MaYeuCau === maYeuCau; });
+  if (!req) return;
+
+  var subs = (DB.reportSubmissions || []).filter(function (s) { return s.MaYeuCau === maYeuCau; });
+  var reviewedAll = 0;
+  var reviewedUnsent = 0;
+  var receiptUnsent = 0;
+
+  subs.forEach(function (s) {
+    var st = String(s.TrangThaiNop || 'Đã nộp').trim();
+    var hasRev = (st === 'Đã duyệt' || st === 'Cần bổ sung' || Boolean(String(s.NhanXetBTC || '').trim()));
+    var resMail = String(s.TrangThaiMailKetQua || '').trim();
+    var rcvMail = String(s.TrangThaiMailTiepNhan || '').trim();
+    if (hasRev) {
+      reviewedAll++;
+      var sentForCurrent =
+        (st === 'Đã duyệt' && resMail === 'Đã gửi mail Đã duyệt') ||
+        (st === 'Cần bổ sung' && resMail === 'Đã gửi mail Cần bổ sung') ||
+        (st !== 'Đã duyệt' && st !== 'Cần bổ sung' && resMail.indexOf('Đã gửi mail') === 0);
+      if (!sentForCurrent) reviewedUnsent++;
+    }
+    if (rcvMail.indexOf('Đã gửi mail tiếp nhận') !== 0) {
+      receiptUnsent++;
+    }
+  });
+
+  var bodyHtml =
+    '<div class="space-y-3.5 text-xs">' +
+      '<div class="rounded-2xl bg-amber-50/90 border border-amber-200 p-3 space-y-1">' +
+        '<div class="font-black text-slate-900 text-sm">[' + esc(req.MaYeuCau) + '] ' + esc(req.TieuDe) + '</div>' +
+        '<div class="text-stone-600">Tổng bài đã nộp: <b class="text-slate-900">' + subs.length + ' Tiểu trại</b> • Đã thẩm định/nhận xét: <b class="text-emerald-800">' + reviewedAll + '</b> • Chưa gửi mail KQ: <b class="text-red-700">' + reviewedUnsent + '</b></div>' +
+      '</div>' +
+      '<div>' +
+        '<label class="block font-extrabold text-slate-800 mb-1">1. Chọn chế độ gửi Email thông báo báo cáo</label>' +
+        '<select id="selBatchRepMailMode" class="w-full px-3 py-2.5 rounded-xl border border-stone-300 bg-white font-extrabold text-slate-900">' +
+          '<option value="batch_result_unsent" ' + (reviewedUnsent > 0 ? 'selected' : '') + '>📧 Gửi Mail trả kết quả cho các Tiểu trại ĐÃ DUYỆT / CÓ NHẬN XÉT nhưng chưa gửi (' + reviewedUnsent + ' trại)</option>' +
+          '<option value="batch_result_all" ' + (reviewedUnsent === 0 && reviewedAll > 0 ? 'selected' : '') + '>📧 Gửi / Gửi lại Mail trả kết quả cho TẤT CẢ Tiểu trại đã thẩm định (' + reviewedAll + ' trại)</option>' +
+          '<option value="batch_receipt_unsent">📨 Gửi bổ sung Mail "BTC đã tiếp nhận" cho các Tiểu trại đã nộp nhưng chưa nhận biên nhận (' + receiptUnsent + ' trại)</option>' +
+        '</select>' +
+      '</div>' +
+      '<div>' +
+        '<label class="block font-extrabold text-slate-800 mb-1">2. Lời nhắn chung bổ sung từ Ban Tổ chức (Không bắt buộc)</label>' +
+        '<textarea id="inpBatchRepMailExtraNote" rows="2" placeholder="Nhập lời nhắn chung đính kèm cuối email (nếu có)..." class="w-full px-3.5 py-2 rounded-xl border border-stone-300 focus:border-emerald-700 focus:outline-none"></textarea>' +
+      '</div>' +
+      '<div class="text-[11px] text-stone-600 bg-stone-50 border border-stone-200 rounded-xl p-2.5 leading-relaxed">' +
+        'Hệ thống tự động gửi tới Email liên hệ trên bài nộp, Người nộp, Trại trưởng, Trại phó và Thành viên BTC phụ trách của từng Tiểu trại.' +
+      '</div>' +
+    '</div>';
+
+  var footerHtml =
+    '<button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-stone-200 hover:bg-stone-300 text-slate-800 text-xs font-bold">Đóng</button>' +
+    '<button type="button" id="btnConfirmBatchRepMail" onclick="confirmBatchReportResultMail(\'' + esc(maYeuCau) + '\')" class="px-5 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-extrabold shadow">📧 Phát hành Email ngay</button>';
+
+  openModal('Phát hành Email Kết quả Báo cáo – ' + maYeuCau, bodyHtml, footerHtml, 'max-w-lg');
+}
+window.openBatchReportResultMailModal = openBatchReportResultMailModal;
+
+function confirmBatchReportResultMail(maYeuCau) {
+  if (!canManageReportRequests()) return;
+  var mode = String((document.getElementById('selBatchRepMailMode') || {}).value || 'batch_result_unsent').trim();
+  var extraNote = String((document.getElementById('inpBatchRepMailExtraNote') || {}).value || '').trim();
+
+  var btn = document.getElementById('btnConfirmBatchRepMail');
+  if (btn) {
+    btn.disabled = true;
+    btn.innerText = '⏳ Đang phát hành Email...';
+  }
+
+  if (!isGasRuntime()) {
+    closeModal();
+    showToast('✓ Đã mô phỏng phát hành Email báo cáo đồng loạt!');
+    return;
+  }
+
+  callGasWithRetry('sendCampReportEmailsGas', [JSON.stringify({
+    fastDelta: true,
+    mode: mode,
+    MaYeuCau: maYeuCau,
+    extraNote: extraNote,
+    webAppUrl: (typeof window !== 'undefined' && window.location && /^https?:\/\//i.test(window.location.origin)) ? window.location.origin : 'https://traixuan.ktxhcmue.com',
+    _userCtx: buildClientUserContext()
+  })], function (res) {
+    if (btn) btn.disabled = false;
+    if (!res || res.success === false) {
+      if (btn) btn.innerText = '📧 Phát hành Email ngay';
+      showToast((res && res.message) || 'Chưa gửi được email báo cáo!', 'info');
+      ingestReportRpcMailLogsAndQuota_(res);
+      if (res && res.fastDelta && Array.isArray(res.reportSubmissions)) {
+        DB.reportSubmissions = res.reportSubmissions;
+        scheduleImmediateLocalDbCache_();
+        renderCurrentAndGlobal();
+      }
+      return;
+    }
+    ingestReportRpcMailLogsAndQuota_(res);
+    if (res.fastDelta && Array.isArray(res.reportSubmissions)) {
+      DB.reportSubmissions = res.reportSubmissions;
+      scheduleImmediateLocalDbCache_();
+    } else if (res.db) {
+      applyLoadedGasDb({ db: res.db });
+    }
+    closeModal();
+    renderCurrentAndGlobal();
+    showToast(res.message || '✓ Đã phát hành Email báo cáo thành công!');
+  }, function (err) {
+    if (btn) {
+      btn.disabled = false;
+      btn.innerText = '📧 Phát hành Email ngay';
+    }
+    showToast('Lỗi kết nối khi phát hành Email báo cáo: ' + ((err && err.message) || err), 'error');
+  }, 0);
+}
+window.confirmBatchReportResultMail = confirmBatchReportResultMail;
 
 // --- XUẤT EXCEL TỔNG HỢP TIẾN ĐỘ NỘP BÁO CÁO ---
 function exportReportsSummaryExcel() {
@@ -14724,7 +15296,14 @@ function exportReportsSummaryExcel() {
         'Người nộp': sub ? (sub.NguoiNop || '') : '',
         'Vai trò người nộp': sub ? (sub.VaiTroNguoiNop || '') : '',
         'Thời gian nộp': sub ? (sub.ThoiGianNop || '') : '',
-        'Nhận xét từ BTC': sub ? (sub.NhanXetBTC || '') : ''
+        'Email nhận thông báo': sub ? (sub.EmailLienHe || '') : '',
+        'Mail BTC đã tiếp nhận': sub ? (sub.TrangThaiMailTiepNhan || '') : '',
+        'Thời gian gửi Mail tiếp nhận': sub ? (sub.ThoiGianMailTiepNhan || '') : '',
+        'Nhận xét từ BTC': sub ? (sub.NhanXetBTC || '') : '',
+        'Người duyệt kết quả': sub ? (sub.NguoiDuyet || '') : '',
+        'Thời gian duyệt kết quả': sub ? (sub.ThoiGianDuyet || '') : '',
+        'Mail trả kết quả': sub ? (sub.TrangThaiMailKetQua || '') : '',
+        'Thời gian gửi Mail kết quả': sub ? (sub.ThoiGianMailKetQua || '') : ''
       });
     });
   });
@@ -20081,7 +20660,7 @@ function initDesktopPwaAndDeepLinkSupport_() {
 
   if ('serviceWorker' in navigator && !window.Tx2027AndroidNative && !/appassets\./i.test(window.location.hostname || '') && (window.location.protocol === 'https:' || window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')) {
     window.addEventListener('load', function () {
-      navigator.serviceWorker.register('./sw.js?v=8.7.0').then(function (reg) {
+      navigator.serviceWorker.register('./sw.js?v=8.8.0').then(function (reg) {
         try { if (reg && typeof reg.update === 'function') reg.update(); } catch (e) {}
       }).catch(function () {});
     });
@@ -21472,7 +22051,7 @@ window.exportLoginActivityExcel = exportLoginActivityExcel;
  * - An toàn tuyệt đối: Bảo toàn 100% phiên đăng nhập 30 ngày, giữ nguyên Tab đang xem,
  *   tự chờ nếu người dùng đang gõ biểu mẫu/tải tệp, và khóa chống lặp tải lại 100%.
  * ============================================================================ */
-var __TX2027_CLIENT_BUILD_ID_V87__ = 'V8.7.0-OTA-MULTITASK';
+var __TX2027_CLIENT_BUILD_ID_V87__ = 'V8.8.0-REPORT-MAIL-WORKFLOW';
 var __TX2027_OTA_BASELINE_SIG_V87__ = '';
 var __TX2027_OTA_CHECK_INFLIGHT_V87__ = false;
 var __TX2027_OTA_LAST_CHECK_MS_V87__ = 0;
@@ -21732,7 +22311,7 @@ function forceManualOtaRefreshNow() {
     if (typeof showToast === 'function') showToast('Điện thoại đang ngoại tuyến — vui lòng bật Wi-Fi/4G để tải giao diện mới!', 'error');
     return;
   }
-  executeSafeOtaNavigationReloadV87_('manual_' + Date.now(), ['./app.js?v=8.7.0', './style.css?v=8.7.0', './tailwind-compiled.css?v=8.7.0', './app.js', './style.css'], true);
+  executeSafeOtaNavigationReloadV87_('manual_' + Date.now(), ['./app.js?v=8.8.0', './style.css?v=8.8.0', './tailwind-compiled.css?v=8.8.0', './app.js', './style.css'], true);
 }
 window.forceManualOtaRefreshNow = forceManualOtaRefreshNow;
 

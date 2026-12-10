@@ -1,6 +1,7 @@
 {
-  "version": "8.7.0",
-  "buildId": "V8.7.0-OTA-MULTITASK",
+  "version": "8.8.0",
+  "buildId": "V8.8.0-REPORT-MAIL-WORKFLOW",
   "otaMultitaskAutoReload": true,
+  "reportAutoEmails": true,
   "channel": "github-cloudflare-ota"
 }
