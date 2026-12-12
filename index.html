@@ -21,9 +21,9 @@
   <link rel="manifest" href="./manifest.webmanifest">
   <meta name="application-name" content="Trại Xuân 2027">
   <meta name="apple-mobile-web-app-title" content="Trại Xuân 2027">
-  <meta name="tx2027-build-id" content="V8.8.0-REPORT-MAIL-WORKFLOW">
-  <link rel="stylesheet" href="./tailwind-compiled.css?v=8.8.0">
-  <link rel="stylesheet" href="./style.css?v=8.8.0">
+  <meta name="tx2027-build-id" content="V8.9.0-CAMP-MEETING-SLOTS">
+  <link rel="stylesheet" href="./tailwind-compiled.css?v=8.9.0">
+  <link rel="stylesheet" href="./style.css?v=8.9.0">
   <script>
     (function () {
       try {
@@ -377,7 +377,7 @@
           </div>
 
           <div class="flex items-center justify-between gap-2 bg-black/20 border border-white/15 rounded-xl px-3 py-1.5 text-[10.5px]">
-            <span class="font-bold text-amber-100/95 truncate">⚡ Giao diện OTA <b id="lblDrawerOtaVersion">V8.8</b></span>
+            <span class="font-bold text-amber-100/95 truncate">⚡ Giao diện OTA <b id="lblDrawerOtaVersion">V8.9</b></span>
             <button type="button" onclick="toggleMobileSidebar(false); forceManualOtaRefreshNow();" class="px-2 py-0.5 rounded-lg bg-white/20 active:bg-white/30 text-amber-50 border border-white/25 font-extrabold shrink-0">Làm mới giao diện</button>
           </div>
         </div>
@@ -420,6 +420,10 @@
           <button type="button" data-tab="reports" id="navBtnReports" onclick="switchTab('reports')" class="nav-item-btn hidden w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold text-slate-700">
             <span class="flex items-center gap-2.5 text-left"><i data-lucide="file-up" class="w-4 h-4 text-red-700 shrink-0"></i> <span>Nộp báo cáo</span></span>
             <span id="navBadgeReports" class="text-[10px] px-1.5 py-0.5 rounded-full bg-amber-100 text-red-800 font-extrabold shrink-0">0</span>
+          </button>
+          <button type="button" data-tab="campmeeting" id="navBtnCampMeeting" onclick="switchTab('campmeeting')" class="nav-item-btn hidden w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold text-slate-700">
+            <span class="flex items-center gap-2.5 text-left"><i data-lucide="calendar-plus" class="w-4 h-4 text-red-700 shrink-0"></i> <span>Đăng ký lịch họp trại</span></span>
+            <span id="navBadgeCampMeeting" class="text-[10px] px-1.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-extrabold shrink-0">Mở ĐK</span>
           </button>
           <button type="button" data-tab="scoring" id="navBtnScoringRewards" onclick="switchTab('scoring')" class="nav-item-btn w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold text-slate-700">
             <span class="flex items-center gap-2.5"><i data-lucide="trophy" class="w-4 h-4"></i> Điểm toàn đoàn</span>
@@ -2202,6 +2206,45 @@
         </div>
       </section>
 
+      <section id="pane-campmeeting" class="tab-pane hidden space-y-5">
+        <div class="glass-card rounded-2xl overflow-hidden border-2 border-amber-300/80">
+          <div class="p-4 sm:p-5 tet-gradient text-white flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="space-y-1">
+              <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-400/20 border border-amber-300/40 text-amber-200 text-[10.5px] font-extrabold uppercase tracking-wider">
+                <i data-lucide="calendar-plus" class="w-3.5 h-3.5"></i> Điều phối sân sinh hoạt Tiểu trại (12/12 – 29/12/2026)
+              </div>
+              <h2 class="text-base sm:text-lg font-black tracking-tight flex items-center gap-2">
+                ĐĂNG KÝ LỊCH HỌP TIỂU TRẠI – SÂN TRƯỚC &amp; SÂN SAU KTX
+              </h2>
+              <p class="text-xs text-amber-100/95 leading-relaxed">
+                Mỗi ngày chỉ nhận tối đa <b>05 Tiểu trại họp Sân trước</b> và <b>04 Tiểu trại họp Sân sau</b> • Mỗi trại chỉ chọn <b>01 sân họp/ngày</b> • Mở đăng ký trước <b>không quá 02 ngày</b> (ngày chưa đến kỳ mở hoặc đã đủ chỗ tự động ẩn khỏi danh sách chọn).
+              </p>
+            </div>
+            <div class="flex items-center gap-2 flex-wrap shrink-0">
+              <button type="button" onclick="reloadCampMeetingFromServer()" class="px-3.5 py-2 rounded-xl bg-white/15 hover:bg-white/25 border border-white/30 text-white text-xs font-extrabold inline-flex items-center gap-1.5">
+                <i data-lucide="refresh-cw" class="w-4 h-4"></i> Làm mới slot
+              </button>
+              <button type="button" onclick="exportCampMeetingScheduleExcel()" class="px-3.5 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-red-950 text-xs font-black shadow-md inline-flex items-center gap-1.5">
+                <i data-lucide="file-spreadsheet" class="w-4 h-4"></i> Xuất Excel lịch họp
+              </button>
+            </div>
+          </div>
+
+          <div id="campMeetingRoleBanner" class="px-4 py-2.5 bg-amber-50/90 border-b border-amber-200/80 text-xs text-amber-950 flex items-center justify-between gap-2 flex-wrap"></div>
+
+          <div class="p-4 sm:p-5 space-y-5 bg-gradient-to-br from-amber-50/30 via-white to-red-50/20">
+            <div id="campMeetingKpiGrid" class="grid grid-cols-2 lg:grid-cols-4 gap-3"></div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+              <div id="campMeetingFormCol" class="lg:col-span-5 space-y-4"></div>
+              <div id="campMeetingBoardCol" class="lg:col-span-7 space-y-4"></div>
+            </div>
+
+            <div id="campMeetingHistoryWrap" class="space-y-2.5"></div>
+          </div>
+        </div>
+      </section>
+
       <section id="pane-admin" class="tab-pane hidden space-y-5">
         
         <div class="glass-card rounded-2xl overflow-hidden border-2 border-amber-300/80">
@@ -3470,6 +3513,6 @@
     </button>
   </div>
 
-  <script src="./app.js?v=8.8.0" defer></script>
+  <script src="./app.js?v=8.9.0" defer></script>
 </body>
 </html>

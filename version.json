@@ -1,7 +1,8 @@
 {
-  "version": "8.8.0",
-  "buildId": "V8.8.0-REPORT-MAIL-WORKFLOW",
+  "version": "8.9.0",
+  "buildId": "V8.9.0-CAMP-MEETING-SLOTS",
   "otaMultitaskAutoReload": true,
   "reportAutoEmails": true,
+  "campMeetingBooking": true,
   "channel": "github-cloudflare-ota"
 }

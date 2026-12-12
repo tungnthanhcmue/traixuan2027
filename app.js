@@ -132,7 +132,9 @@ const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbznTzGA3FV2yj2DT69Y
     'pollLatestNotificationsGas',
     'getLoginActivityGas',
     'pingActiveSessionPlatformGas',
-    'rebuildHistoricalLoginsGas'
+    'rebuildHistoricalLoginsGas',
+    'registerCampMeetingSlotGas',
+    'cancelCampMeetingSlotGas'
   ];
 
   function invokeGasApi(action, args, successCb, failureCb, userObj) {
@@ -880,6 +882,7 @@ function ensureV42CampAndUiSchema(dbObj) {
   if (!Array.isArray(dbObj.shirtRegs)) dbObj.shirtRegs = [];
   if (!Array.isArray(dbObj.reportRequests)) dbObj.reportRequests = [];
   if (!Array.isArray(dbObj.reportSubmissions)) dbObj.reportSubmissions = [];
+  if (!Array.isArray(dbObj.campMeetingBookings)) dbObj.campMeetingBookings = [];
   if (!Array.isArray(dbObj.lichTrucBtc)) dbObj.lichTrucBtc = [];
   if (!Array.isArray(dbObj.webNotifications)) dbObj.webNotifications = [];
   if (!Array.isArray(dbObj.loginSummaries)) dbObj.loginSummaries = [];
@@ -3020,6 +3023,12 @@ function applyLoadedGasDb(res) {
     if (!Array.isArray(res.db.reportSubmissions) && DB && Array.isArray(DB.reportSubmissions)) {
       res.db.reportSubmissions = DB.reportSubmissions;
     }
+    if (!Array.isArray(res.db.campMeetingBookings) && DB && Array.isArray(DB.campMeetingBookings)) {
+      res.db.campMeetingBookings = DB.campMeetingBookings;
+    }
+    if (!res.db._serverTodayIso && DB && DB._serverTodayIso) {
+      res.db._serverTodayIso = DB._serverTodayIso;
+    }
     if (!Array.isArray(res.db.lichTrucBtc) && DB && Array.isArray(DB.lichTrucBtc)) {
       res.db.lichTrucBtc = DB.lichTrucBtc;
     }
@@ -3808,12 +3817,14 @@ function applyRoleVisibility() {
   toggleEl('navBtnPortal', canSeePortal);
   toggleEl('btnHeroPortalShortcut', canSeePortal);
   var canSeeReports = canAccessReportsModule(u);
+  var canSeeCampMeeting = typeof canAccessCampMeetingModule === 'function' ? canAccessCampMeetingModule(u) : false;
   var canSeePortraitReview = canAccessPortraitApprovalModule(u);
   toggleEl('navBtnPortraitReview', canSeePortraitReview);
   toggleEl('btnGoPortraitReviewFromShirt', canSeePortraitReview);
   toggleEl('navBtnCampSpecs', canSeeCampSpecs);
   toggleEl('navBtnCheckin', canSeeCheckin);
   toggleEl('navBtnReports', canSeeReports);
+  toggleEl('navBtnCampMeeting', canSeeCampMeeting);
   toggleEl('navBtnScoringRewards', canSeeScoring);
   toggleEl('navBtnStudents', canSeeStudents);
   var canSeeBtcDuty = canAccessBtcDutyTab(u);
@@ -3926,6 +3937,7 @@ function applyRoleVisibility() {
   if (APP.activeTab === 'students' && !canSeeStudents) needRedirect = true;
   if (APP.activeTab === 'checkin' && !canSeeCheckin) needRedirect = true;
   if (APP.activeTab === 'reports' && !canSeeReports) needRedirect = true;
+  if (APP.activeTab === 'campmeeting' && !canSeeCampMeeting) needRedirect = true;
   if (APP.activeTab === 'scoring' && !canSeeScoring) needRedirect = true;
   if (APP.activeTab === 'shirts' && !canSeeCampSpecs) needRedirect = true;
   if (APP.activeTab === 'mailshirt' && !allowShirtMail) needRedirect = true;
@@ -3972,6 +3984,7 @@ var MOBILE_TAB_DISPLAY_NAMES_V80 = {
   shirts: 'Thông số Áo • Bốc thăm • Kéo co',
   checkin: 'Điểm danh Hoạt động',
   reports: 'Quản lý & Nộp báo cáo',
+  campmeeting: 'Đăng ký Lịch họp Trại',
   scoring: 'Bảng Điểm toàn đoàn',
   students: 'Danh sách Trại sinh',
   budget: 'Điều hành Ban Tổ chức',
@@ -4163,6 +4176,10 @@ function switchTab(tabId) {
     showToast('Chức năng Nộp báo cáo chỉ dành cho Ban Tổ chức, Trại trưởng và Trại phó!', 'error');
     tabId = isCamperRoleUser() ? 'portal' : 'dashboard';
   }
+  if (tabId === 'campmeeting' && (typeof canAccessCampMeetingModule === 'function' && !canAccessCampMeetingModule())) {
+    showToast('Chức năng Đăng ký lịch họp trại chỉ dành cho Trại trưởng và Ban Tổ chức!', 'error');
+    tabId = isCamperRoleUser() ? 'portal' : 'dashboard';
+  }
   if (tabId === 'keoco') {
     APP.activeTab = 'shirts';
     APP.campSpecsSub = 'weigh';
@@ -4245,6 +4262,7 @@ function renderCurrentAndGlobal() {
   var attBadge = document.getElementById('navBadgeCheckinCount');
   if (attBadge) attBadge.innerText = getAttendanceSessions().length + ' đợt';
   updateReportsNavBadge();
+  if (typeof updateCampMeetingNavBadge === 'function') updateCampMeetingNavBadge();
   updateOrgDutySubTabBadge_();
   updateMailNavBadges();
   if (typeof updateWebNotifBadgesAndBanners_ === 'function') {
@@ -4290,6 +4308,9 @@ function renderActiveTab() {
       break;
     case 'reports':
       renderReportsModule();
+      break;
+    case 'campmeeting':
+      if (typeof renderCampMeetingModule === 'function') renderCampMeetingModule();
       break;
     case 'students':
       renderStudentsModule();
@@ -20660,7 +20681,7 @@ function initDesktopPwaAndDeepLinkSupport_() {
 
   if ('serviceWorker' in navigator && !window.Tx2027AndroidNative && !/appassets\./i.test(window.location.hostname || '') && (window.location.protocol === 'https:' || window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')) {
     window.addEventListener('load', function () {
-      navigator.serviceWorker.register('./sw.js?v=8.8.0').then(function (reg) {
+      navigator.serviceWorker.register('./sw.js?v=8.9.0').then(function (reg) {
         try { if (reg && typeof reg.update === 'function') reg.update(); } catch (e) {}
       }).catch(function () {});
     });
@@ -22051,7 +22072,7 @@ window.exportLoginActivityExcel = exportLoginActivityExcel;
  * - An toàn tuyệt đối: Bảo toàn 100% phiên đăng nhập 30 ngày, giữ nguyên Tab đang xem,
  *   tự chờ nếu người dùng đang gõ biểu mẫu/tải tệp, và khóa chống lặp tải lại 100%.
  * ============================================================================ */
-var __TX2027_CLIENT_BUILD_ID_V87__ = 'V8.8.0-REPORT-MAIL-WORKFLOW';
+var __TX2027_CLIENT_BUILD_ID_V87__ = 'V8.9.0-CAMP-MEETING-SLOTS';
 var __TX2027_OTA_BASELINE_SIG_V87__ = '';
 var __TX2027_OTA_CHECK_INFLIGHT_V87__ = false;
 var __TX2027_OTA_LAST_CHECK_MS_V87__ = 0;
@@ -22311,7 +22332,7 @@ function forceManualOtaRefreshNow() {
     if (typeof showToast === 'function') showToast('Điện thoại đang ngoại tuyến — vui lòng bật Wi-Fi/4G để tải giao diện mới!', 'error');
     return;
   }
-  executeSafeOtaNavigationReloadV87_('manual_' + Date.now(), ['./app.js?v=8.8.0', './style.css?v=8.8.0', './tailwind-compiled.css?v=8.8.0', './app.js', './style.css'], true);
+  executeSafeOtaNavigationReloadV87_('manual_' + Date.now(), ['./app.js?v=8.9.0', './style.css?v=8.9.0', './tailwind-compiled.css?v=8.9.0', './app.js', './style.css'], true);
 }
 window.forceManualOtaRefreshNow = forceManualOtaRefreshNow;
 
@@ -22403,7 +22424,1021 @@ window.checkForLiveOtaWebUpdateV87_ = checkForLiveOtaWebUpdateV87_;
   }, 120000);
 })();
 
-// Khởi chạy ứng dụng sau khi toàn bộ phân hệ (V7.7 -> V8.7 Tự động cập nhật OTA Đa nhiệm) đã sẵn sàng
+
+/* ============================================================================
+ * PHÂN HỆ V8.9: ĐĂNG KÝ LỊCH HỌP TIỂU TRẠI (12/12 – 29/12/2026)
+ * - Trại trưởng đăng ký sân họp cho Tiểu trại mình phụ trách (Admin & Thường trực BTC điều phối)
+ * - Mỗi ngày tối đa 05 Tiểu trại Sân trước + 04 Tiểu trại Sân sau (đủ slot không cho ĐK nữa)
+ * - Mỗi Tiểu trại chỉ chọn 01 sân họp/ngày (menu thả xuống)
+ * - Ngày đăng ký họp: menu thả xuống từ 12/12 đến 29/12; chỉ mở đăng ký trước không quá 02 ngày
+ *   (VD hôm nay 12/12 chỉ mở 12/12 và 13/12); ngày chưa đến hạn mở, ngày đã qua, hoặc ngày
+ *   đã chọn đủ đều tự động ẩn khỏi menu thả xuống.
+ * ============================================================================ */
+var CAMP_MEETING_MASTER_DATES_V89 = (function () {
+  var list = [];
+  for (var d = 12; d <= 29; d++) {
+    var dd = ('0' + d).slice(-2);
+    list.push('2026-12-' + dd);
+  }
+  return list;
+})();
+
+var CAMP_MEETING_QUOTA_FRONT_V89 = 5;
+var CAMP_MEETING_QUOTA_BACK_V89 = 4;
+var CAMP_MEETING_UI_STATE_V89 = {
+  selectedCamp: '',
+  selectedDateIso: '',
+  selectedYard: '',
+  boardFilterDateIso: '',
+  draftTimeSlot: '19g00 – 21g00',
+  draftNote: ''
+};
+
+function getTodayIsoVNForCampMeeting_() {
+  if (DB && typeof DB._serverTodayIso === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(DB._serverTodayIso)) {
+    return DB._serverTodayIso;
+  }
+  try {
+    var parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Ho_Chi_Minh',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit'
+    }).formatToParts(new Date());
+    var y = '', m = '', d = '';
+    parts.forEach(function (p) {
+      if (p.type === 'year') y = p.value;
+      if (p.type === 'month') m = p.value;
+      if (p.type === 'day') d = p.value;
+    });
+    if (y && m && d) return y + '-' + m + '-' + d;
+  } catch (e) {}
+  var now = new Date();
+  var vnMs = now.getTime() + (now.getTimezoneOffset() + 420) * 60000;
+  var vnD = new Date(vnMs);
+  return vnD.getUTCFullYear() + '-' + ('0' + (vnD.getUTCMonth() + 1)).slice(-2) + '-' + ('0' + vnD.getUTCDate()).slice(-2);
+}
+
+function diffDaysCampMeetingIsoV89_(targetIso, baseIso) {
+  var m1 = String(targetIso || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  var m2 = String(baseIso || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m1 || !m2) return NaN;
+  var t1 = Date.UTC(Number(m1[1]), Number(m1[2]) - 1, Number(m1[3]));
+  var t2 = Date.UTC(Number(m2[1]), Number(m2[2]) - 1, Number(m2[3]));
+  return Math.round((t1 - t2) / 86400000);
+}
+
+function formatCampMeetingDateLabelV89_(isoDate, includeWeekday) {
+  var m = String(isoDate || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m) return String(isoDate || '');
+  var shortVn = m[3] + '/' + m[2] + '/' + m[1];
+  if (!includeWeekday) return m[3] + '/' + m[2];
+  var dt = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
+  var wNames = ['Chủ Nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'];
+  return m[3] + '/' + m[2] + '/' + m[1] + ' (' + wNames[dt.getUTCDay()] + ')';
+}
+
+function canAccessCampMeetingModule(userOverride) {
+  var u = userOverride || (APP && APP.user);
+  if (!u || isCamperRoleUser(u)) return false;
+  return ['admin', 'thuong_truc_btc', 'thanh_vien_btc', 'trai_truong', 'trai_pho'].indexOf(u.role) !== -1;
+}
+window.canAccessCampMeetingModule = canAccessCampMeetingModule;
+
+function isUserTraiTruongRegistrantV89_(userOverride, maTrai) {
+  var u = userOverride || (APP && APP.user);
+  if (!u || isCamperRoleUser(u)) return false;
+  if (u.role === 'admin' || u.role === 'thuong_truc_btc') return true;
+  if (u.role === 'trai_truong') {
+    var allowed = getReportSubmittableCamps(u);
+    return !maTrai || allowed.indexOf(maTrai) !== -1;
+  }
+  // Kiểm tra dự phòng nếu nhân sự đứng tên trực tiếp tại cột TraiTruong của Tiểu trại đó
+  if (maTrai && DB && Array.isArray(DB.camps)) {
+    var campObj = DB.camps.find(function (c) { return c.MaTrai === maTrai; });
+    if (campObj && campObj.TraiTruong) {
+      var allowed2 = getReportSubmittableCamps(u);
+      if (allowed2.indexOf(maTrai) !== -1) {
+        var cleanSlot = typeof stripVN === 'function' ? stripVN(campObj.TraiTruong.replace(/\([^)]*\)/g, '')).trim() : '';
+        var cleanMe = typeof stripVN === 'function' ? stripVN(String(u.fullName || '').replace(/\([^)]*\)/g, '')).trim() : '';
+        if (cleanSlot && cleanMe && cleanSlot === cleanMe) return true;
+      }
+    }
+  }
+  return false;
+}
+
+function getRegistrableCampsForMeetingV89_(userOverride) {
+  var u = userOverride || (APP && APP.user);
+  if (!u || isCamperRoleUser(u)) return [];
+  if (u.role === 'admin' || u.role === 'thuong_truc_btc') {
+    return ((DB && DB.camps) || []).map(function (c) { return c.MaTrai; });
+  }
+  var myCamps = getReportSubmittableCamps(u);
+  return myCamps.filter(function (mc) {
+    return isUserTraiTruongRegistrantV89_(u, mc);
+  });
+}
+
+function getCampMeetingSlotStatsForDateV89_(isoDate, optBookings) {
+  var list = Array.isArray(optBookings) ? optBookings : ((DB && Array.isArray(DB.campMeetingBookings)) ? DB.campMeetingBookings : []);
+  var frontList = [];
+  var backList = [];
+  list.forEach(function (b) {
+    if (!b || b.NgayHop !== isoDate) return;
+    if (b.SanHop === 'Sân trước') frontList.push(b);
+    else if (b.SanHop === 'Sân sau') backList.push(b);
+  });
+  var frontLeft = Math.max(0, CAMP_MEETING_QUOTA_FRONT_V89 - frontList.length);
+  var backLeft = Math.max(0, CAMP_MEETING_QUOTA_BACK_V89 - backList.length);
+  return {
+    dateIso: isoDate,
+    frontList: frontList,
+    backList: backList,
+    frontCount: frontList.length,
+    backCount: backList.length,
+    frontLeft: frontLeft,
+    backLeft: backLeft,
+    totalCount: frontList.length + backList.length,
+    totalLeft: frontLeft + backLeft,
+    isAllFull: (frontLeft === 0 && backLeft === 0)
+  };
+}
+
+/**
+ * Lọc danh sách ngày hiển thị trong menu thả xuống (12/12 -> 29/12):
+ * - Chỉ giữ các ngày trong cửa sổ mở trước không quá 02 ngày: diffDays === 0 (hôm nay) hoặc diffDays === 1 (ngày mai).
+ *   (Ngày đã qua diffDays < 0 hoặc ngày chưa đến kỳ mở diffDays >= 2 đều bị ẩn hoàn toàn).
+ * - Ngày đã đủ cả 5 trại Sân trước + 4 trại Sân sau (9/9 slot) bị ẩn hoàn toàn.
+ * - Ngày mà Tiểu trại đang chọn đã đăng ký 1 sân họp rồi cũng bị ẩn khỏi menu đăng ký mới.
+ */
+function getAvailableMeetingDatesForDropdownV89_(maTrai, todayIsoOverride, optBookings) {
+  var todayIso = todayIsoOverride || getTodayIsoVNForCampMeeting_();
+  var list = Array.isArray(optBookings) ? optBookings : ((DB && Array.isArray(DB.campMeetingBookings)) ? DB.campMeetingBookings : []);
+  var visibleDates = [];
+
+  CAMP_MEETING_MASTER_DATES_V89.forEach(function (dIso) {
+    var diff = diffDaysCampMeetingIsoV89_(dIso, todayIso);
+    if (isNaN(diff) || diff < 0 || diff > 1) return; // Ngày đã qua hoặc ngày chưa đến kỳ mở trước 2 ngày -> ẨN
+    var st = getCampMeetingSlotStatsForDateV89_(dIso, list);
+    if (st.isAllFull) return; // Đã đủ 5 sân trước + 4 sân sau -> ẨN
+    if (maTrai) {
+      var alreadyBookedByCamp = list.some(function (b) {
+        return b && b.NgayHop === dIso && b.MaTrai === maTrai;
+      });
+      if (alreadyBookedByCamp) return; // Tiểu trại này đã chọn đủ 1 sân trong ngày đó -> ẨN
+    }
+    visibleDates.push({
+      dateIso: dIso,
+      diffDays: diff,
+      stats: st
+    });
+  });
+
+  return visibleDates;
+}
+window.getAvailableMeetingDatesForDropdownV89_ = getAvailableMeetingDatesForDropdownV89_;
+
+function getTwoDayWindowDatesV89_(todayIsoOverride) {
+  var todayIso = todayIsoOverride || getTodayIsoVNForCampMeeting_();
+  return CAMP_MEETING_MASTER_DATES_V89.filter(function (dIso) {
+    var diff = diffDaysCampMeetingIsoV89_(dIso, todayIso);
+    return !isNaN(diff) && diff >= 0 && diff <= 1;
+  });
+}
+
+function updateCampMeetingNavBadge() {
+  var badge = document.getElementById('navBadgeCampMeeting');
+  if (!badge) return;
+  if (!canAccessCampMeetingModule()) {
+    badge.innerText = '0';
+    return;
+  }
+  var u = APP.user || {};
+  var isMgr = (u.role === 'admin' || u.role === 'thuong_truc_btc');
+  var todayIso = getTodayIsoVNForCampMeeting_();
+  var bookings = (DB && Array.isArray(DB.campMeetingBookings)) ? DB.campMeetingBookings : [];
+  if (isMgr) {
+    var todayCnt = bookings.filter(function (b) { return b.NgayHop === todayIso; }).length;
+    badge.innerText = todayCnt > 0 ? (todayCnt + '/9 hôm nay') : (bookings.length + ' lịch');
+    badge.className = 'text-[10px] px-1.5 py-0.5 rounded-full font-extrabold shrink-0 bg-amber-100 text-red-800';
+  } else {
+    var myCamps = getReportSubmittableCamps(u);
+    var upcomingMine = bookings.filter(function (b) {
+      return myCamps.indexOf(b.MaTrai) !== -1 && b.NgayHop >= todayIso;
+    }).length;
+    badge.innerText = upcomingMine > 0 ? (upcomingMine + ' đã ĐK') : 'Mở ĐK';
+    badge.className = 'text-[10px] px-1.5 py-0.5 rounded-full font-extrabold shrink-0 ' +
+      (upcomingMine > 0 ? 'bg-emerald-100 text-emerald-800' : 'bg-red-100 text-red-800');
+  }
+}
+window.updateCampMeetingNavBadge = updateCampMeetingNavBadge;
+
+function reloadCampMeetingFromServer() {
+  if (!isGasRuntime() || !APP.user) {
+    renderCampMeetingModule();
+    showToast('Đã làm mới bảng slot sân họp Tiểu trại.');
+    return;
+  }
+  showToast('⏳ Đang đồng bộ tình trạng slot Sân trước & Sân sau mới nhất...', 'info');
+  callGasWithRetry('loadWebAppDbForUserGas', [JSON.stringify(buildClientUserContext())], function (res) {
+    if (res && res.success) {
+      applyLoadedGasDb(res);
+      renderCurrentAndGlobal();
+      showToast('✓ Đã cập nhật số lượng slot lịch họp trại mới nhất!');
+    } else {
+      showToast((res && res.message) || 'Không thể tải dữ liệu lịch họp!', 'error');
+    }
+  }, function (err) {
+    showToast('Lỗi kết nối máy chủ: ' + ((err && err.message) || err), 'error');
+  }, 1);
+}
+window.reloadCampMeetingFromServer = reloadCampMeetingFromServer;
+
+function onCampMeetingFormChangeV89_(changedField) {
+  var campEl = document.getElementById('selCampMeetCamp');
+  var dateEl = document.getElementById('selCampMeetDate');
+  var yardEl = document.getElementById('selCampMeetYard');
+  var timeEl = document.getElementById('inpCampMeetTime');
+  var noteEl = document.getElementById('inpCampMeetNote');
+
+  if (campEl) CAMP_MEETING_UI_STATE_V89.selectedCamp = campEl.value;
+  if (dateEl && changedField !== 'camp') CAMP_MEETING_UI_STATE_V89.selectedDateIso = dateEl.value;
+  if (yardEl && changedField === 'yard') CAMP_MEETING_UI_STATE_V89.selectedYard = yardEl.value;
+  if (timeEl) CAMP_MEETING_UI_STATE_V89.draftTimeSlot = timeEl.value;
+  if (noteEl) CAMP_MEETING_UI_STATE_V89.draftNote = noteEl.value;
+
+  if (changedField === 'date' && CAMP_MEETING_UI_STATE_V89.selectedDateIso) {
+    CAMP_MEETING_UI_STATE_V89.boardFilterDateIso = CAMP_MEETING_UI_STATE_V89.selectedDateIso;
+  }
+  renderCampMeetingModule();
+}
+window.onCampMeetingFormChangeV89_ = onCampMeetingFormChangeV89_;
+
+function pickCampMeetingQuickTimeV89_(slotStr) {
+  CAMP_MEETING_UI_STATE_V89.draftTimeSlot = slotStr;
+  var inp = document.getElementById('inpCampMeetTime');
+  if (inp) inp.value = slotStr;
+}
+window.pickCampMeetingQuickTimeV89_ = pickCampMeetingQuickTimeV89_;
+
+function setCampMeetingBoardFilterDateV89_(dateIso) {
+  CAMP_MEETING_UI_STATE_V89.boardFilterDateIso = dateIso;
+  renderCampMeetingModule();
+}
+window.setCampMeetingBoardFilterDateV89_ = setCampMeetingBoardFilterDateV89_;
+
+function jumpToSubMeetingMailFromBookingV89_(ngayIso, sanHop, maTrai, khungGio) {
+  if (!canSendSubCampMeetingMail()) {
+    showToast('Tài khoản của bạn chưa có quyền gửi Email Họp tiểu trại!', 'info');
+    return;
+  }
+  switchTab('mailsub');
+  setTimeout(function () {
+    var selCamp = document.getElementById('selSubMeetCamp');
+    if (selCamp && maTrai) {
+      selCamp.value = maTrai;
+      if (typeof renderSubMeetingModule === 'function') renderSubMeetingModule();
+    }
+    var timeInp = document.getElementById('inpSubMeetTime');
+    var locInp = document.getElementById('inpSubMeetLocation');
+    if (timeInp) {
+      timeInp.value = (khungGio ? (khungGio + ', ') : '19g00, ') + formatCampMeetingDateLabelV89_(ngayIso, true);
+    }
+    if (locInp) {
+      locInp.value = sanHop + ' Ký túc xá ĐHSP TP.HCM – Khu vực sinh hoạt ' + maTrai;
+    }
+    if (typeof renderSubMeetingPreview === 'function') renderSubMeetingPreview();
+    showToast('✓ Đã điền sẵn Thời gian & Địa điểm ' + sanHop + ' ngày ' + formatCampMeetingDateLabelV89_(ngayIso, false) + ' vào mẫu Email mời họp!');
+  }, 60);
+}
+window.jumpToSubMeetingMailFromBookingV89_ = jumpToSubMeetingMailFromBookingV89_;
+
+function submitCampMeetingRegistrationV89_() {
+  var campEl = document.getElementById('selCampMeetCamp');
+  var dateEl = document.getElementById('selCampMeetDate');
+  var yardEl = document.getElementById('selCampMeetYard');
+  var timeEl = document.getElementById('inpCampMeetTime');
+  var noteEl = document.getElementById('inpCampMeetNote');
+
+  var maTrai = String((campEl && campEl.value) || '').trim();
+  var ngayIso = String((dateEl && dateEl.value) || '').trim();
+  var sanHop = String((yardEl && yardEl.value) || '').trim();
+  var khungGio = String((timeEl && timeEl.value) || '').trim();
+  var noiDung = String((noteEl && noteEl.value) || '').trim();
+
+  if (!maTrai) {
+    showToast('Vui lòng chọn Tiểu trại đăng ký lịch họp!', 'error');
+    return;
+  }
+  if (!isUserTraiTruongRegistrantV89_(APP.user, maTrai)) {
+    showToast('Chỉ Trại trưởng (hoặc Thường trực BTC / Admin) mới được phép đăng ký sân họp Tiểu trại!', 'error');
+    return;
+  }
+  if (!ngayIso) {
+    showToast('Hiện không còn ngày trống hợp lệ trong khung 02 ngày mở đăng ký!', 'error');
+    return;
+  }
+  if (sanHop !== 'Sân trước' && sanHop !== 'Sân sau') {
+    showToast('Vui lòng chọn Sân họp (Sân trước hoặc Sân sau) từ menu thả xuống!', 'error');
+    return;
+  }
+
+  var todayIso = getTodayIsoVNForCampMeeting_();
+  var diff = diffDaysCampMeetingIsoV89_(ngayIso, todayIso);
+  if (isNaN(diff) || diff < 0 || diff > 1) {
+    showToast('Chỉ được đăng ký lịch họp trước không quá 02 ngày!', 'error');
+    renderCampMeetingModule();
+    return;
+  }
+
+  var st = getCampMeetingSlotStatsForDateV89_(ngayIso);
+  if (sanHop === 'Sân trước' && st.frontLeft <= 0) {
+    showToast('Sân trước ngày ' + formatCampMeetingDateLabelV89_(ngayIso, false) + ' đã đủ 5/5 Tiểu trại!', 'error');
+    renderCampMeetingModule();
+    return;
+  }
+  if (sanHop === 'Sân sau' && st.backLeft <= 0) {
+    showToast('Sân sau ngày ' + formatCampMeetingDateLabelV89_(ngayIso, false) + ' đã đủ 4/4 Tiểu trại!', 'error');
+    renderCampMeetingModule();
+    return;
+  }
+
+  var existingSameDay = ((DB && DB.campMeetingBookings) || []).find(function (b) {
+    return b.NgayHop === ngayIso && b.MaTrai === maTrai;
+  });
+  if (existingSameDay) {
+    showToast('Tiểu trại ' + maTrai + ' đã đăng ký ' + existingSameDay.SanHop + ' ngày ' + formatCampMeetingDateLabelV89_(ngayIso, false) + ' rồi (mỗi trại chỉ được chọn 01 sân/ngày)!', 'error');
+    renderCampMeetingModule();
+    return;
+  }
+
+  CAMP_MEETING_UI_STATE_V89.draftTimeSlot = khungGio;
+  CAMP_MEETING_UI_STATE_V89.draftNote = noiDung;
+
+  if (!isGasRuntime()) {
+    var campObj = ((DB && DB.camps) || []).find(function (c) { return c.MaTrai === maTrai; }) || { TenTrai: maTrai };
+    DB.campMeetingBookings.push({
+      MaDangKy: 'LH_' + ngayIso.replace(/-/g, '') + '_' + maTrai,
+      NgayHop: ngayIso,
+      SanHop: sanHop,
+      MaTrai: maTrai,
+      TenTrai: campObj.TenTrai || maTrai,
+      KhungGio: khungGio,
+      NoiDungHop: noiDung,
+      NguoiDangKy: (APP.user && APP.user.fullName) || 'Trại trưởng',
+      UsernameDangKy: (APP.user && APP.user.username) || '',
+      VaiTroNguoiDK: (APP.user && APP.user.roleName) || 'Trại trưởng',
+      ThoiGianDK: nowVNStr()
+    });
+    CAMP_MEETING_UI_STATE_V89.boardFilterDateIso = ngayIso;
+    CAMP_MEETING_UI_STATE_V89.draftNote = '';
+    persistDb();
+    renderCurrentAndGlobal();
+    showToast('✓ Đã đăng ký ' + sanHop + ' ngày ' + formatCampMeetingDateLabelV89_(ngayIso, false) + ' cho ' + maTrai + '!');
+    return;
+  }
+
+  var btn = document.getElementById('btnSubmitCampMeetingV89');
+  if (btn) {
+    btn.disabled = true;
+    btn.innerText = '⏳ Đang kiểm tra & chốt slot sân họp...';
+  }
+  setGlobalFastSaveBadge_('saving', '⏳ Đang chốt slot sân họp...');
+
+  callGasWithRetry('registerCampMeetingSlotGas', [JSON.stringify({
+    mode: 'create',
+    MaTrai: maTrai,
+    NgayHop: ngayIso,
+    SanHop: sanHop,
+    KhungGio: khungGio,
+    NoiDungHop: noiDung,
+    _userCtx: buildClientUserContext()
+  })], function (res) {
+    if (btn) {
+      btn.disabled = false;
+      btn.innerText = '📅 Xác nhận Đăng ký Lịch họp Trại';
+    }
+    if (res && res.serverTodayIso) DB._serverTodayIso = res.serverTodayIso;
+    if (res && Array.isArray(res.campMeetingBookings)) {
+      DB.campMeetingBookings = res.campMeetingBookings;
+      scheduleImmediateLocalDbCache_();
+    }
+    if (!res || !res.success) {
+      setGlobalFastSaveBadge_('error', '⚠ Không thể chốt slot');
+      renderCurrentAndGlobal();
+      showToast((res && res.message) || 'Không thể đăng ký slot sân họp!', 'error');
+      return;
+    }
+    setGlobalFastSaveBadge_('saved', '✓ Đã chốt slot sân họp');
+    CAMP_MEETING_UI_STATE_V89.boardFilterDateIso = ngayIso;
+    CAMP_MEETING_UI_STATE_V89.draftNote = '';
+    renderCurrentAndGlobal();
+    showToast(res.message || '✓ Đã đăng ký lịch họp Tiểu trại thành công!');
+  }, function (err) {
+    setGlobalFastSaveBadge_('error', '⚠ Lỗi kết nối');
+    if (btn) {
+      btn.disabled = false;
+      btn.innerText = '📅 Xác nhận Đăng ký Lịch họp Trại';
+    }
+    showToast('Lỗi kết nối khi đăng ký lịch họp: ' + ((err && err.message) || err), 'error');
+  }, 0);
+}
+window.submitCampMeetingRegistrationV89_ = submitCampMeetingRegistrationV89_;
+
+function switchCampMeetingYardV89_(ngayIso, maTrai) {
+  var bookings = (DB && Array.isArray(DB.campMeetingBookings)) ? DB.campMeetingBookings : [];
+  var cur = bookings.find(function (b) { return b.NgayHop === ngayIso && b.MaTrai === maTrai; });
+  if (!cur) return;
+  if (!isUserTraiTruongRegistrantV89_(APP.user, maTrai)) {
+    showToast('Chỉ Trại trưởng (hoặc Thường trực BTC / Admin) mới có quyền đổi sân họp!', 'error');
+    return;
+  }
+  var todayIso = getTodayIsoVNForCampMeeting_();
+  var diff = diffDaysCampMeetingIsoV89_(ngayIso, todayIso);
+  if (isNaN(diff) || diff < 0 || diff > 1) {
+    showToast('Chỉ được phép đổi sân đối với ngày nằm trong khung 02 ngày mở đăng ký hiện tại!', 'error');
+    return;
+  }
+  var targetYard = cur.SanHop === 'Sân trước' ? 'Sân sau' : 'Sân trước';
+  var st = getCampMeetingSlotStatsForDateV89_(ngayIso);
+  var targetLeft = targetYard === 'Sân trước' ? st.frontLeft : st.backLeft;
+  var targetMax = targetYard === 'Sân trước' ? CAMP_MEETING_QUOTA_FRONT_V89 : CAMP_MEETING_QUOTA_BACK_V89;
+  if (targetLeft <= 0) {
+    showToast(targetYard + ' ngày ' + formatCampMeetingDateLabelV89_(ngayIso, false) + ' đã đủ ' + targetMax + '/' + targetMax + ' Tiểu trại, không còn slot để chuyển sang!', 'error');
+    return;
+  }
+  if (!window.confirm('Chuyển lịch họp ngày ' + formatCampMeetingDateLabelV89_(ngayIso, true) + ' của ' + maTrai + ' từ "' + cur.SanHop + '" sang "' + targetYard + '" (đang còn ' + targetLeft + ' slot trống)?')) {
+    return;
+  }
+
+  if (!isGasRuntime()) {
+    cur.SanHop = targetYard;
+    cur.ThoiGianDK = nowVNStr();
+    persistDb();
+    renderCurrentAndGlobal();
+    showToast('✓ Đã chuyển lịch họp ' + maTrai + ' sang ' + targetYard + '!');
+    return;
+  }
+
+  setGlobalFastSaveBadge_('saving', '⏳ Đang chuyển sân họp...');
+  callGasWithRetry('registerCampMeetingSlotGas', [JSON.stringify({
+    mode: 'switch_yard',
+    MaTrai: maTrai,
+    NgayHop: ngayIso,
+    SanHop: targetYard,
+    KhungGio: cur.KhungGio || '',
+    NoiDungHop: cur.NoiDungHop || '',
+    _userCtx: buildClientUserContext()
+  })], function (res) {
+    if (res && res.serverTodayIso) DB._serverTodayIso = res.serverTodayIso;
+    if (res && Array.isArray(res.campMeetingBookings)) {
+      DB.campMeetingBookings = res.campMeetingBookings;
+      scheduleImmediateLocalDbCache_();
+    }
+    if (!res || !res.success) {
+      setGlobalFastSaveBadge_('error', '⚠ Không thể đổi sân');
+      renderCurrentAndGlobal();
+      showToast((res && res.message) || 'Không thể chuyển sân họp!', 'error');
+      return;
+    }
+    setGlobalFastSaveBadge_('saved', '✓ Đã đổi sân họp');
+    renderCurrentAndGlobal();
+    showToast(res.message || '✓ Đã chuyển sân họp thành công!');
+  }, function (err) {
+    setGlobalFastSaveBadge_('error', '⚠ Lỗi mạng');
+    showToast('Lỗi kết nối khi chuyển sân họp: ' + ((err && err.message) || err), 'error');
+  }, 0);
+}
+window.switchCampMeetingYardV89_ = switchCampMeetingYardV89_;
+
+function cancelCampMeetingBookingV89_(ngayIso, maTrai) {
+  var bookings = (DB && Array.isArray(DB.campMeetingBookings)) ? DB.campMeetingBookings : [];
+  var cur = bookings.find(function (b) { return b.NgayHop === ngayIso && b.MaTrai === maTrai; });
+  if (!cur) return;
+  if (!isUserTraiTruongRegistrantV89_(APP.user, maTrai)) {
+    showToast('Chỉ Trại trưởng (hoặc Thường trực BTC / Admin) mới có quyền hủy lịch họp!', 'error');
+    return;
+  }
+  if (!window.confirm('Xác nhận hủy lịch họp ngày ' + formatCampMeetingDateLabelV89_(ngayIso, true) + ' tại ' + cur.SanHop + ' của ' + maTrai + ' để nhường lại slot trống?')) {
+    return;
+  }
+
+  if (!isGasRuntime()) {
+    DB.campMeetingBookings = bookings.filter(function (b) {
+      return !(b.NgayHop === ngayIso && b.MaTrai === maTrai);
+    });
+    persistDb();
+    renderCurrentAndGlobal();
+    showToast('✓ Đã hủy lịch họp và trả lại slot trống!');
+    return;
+  }
+
+  setGlobalFastSaveBadge_('saving', '⏳ Đang hủy lịch họp...');
+  callGasWithRetry('cancelCampMeetingSlotGas', [JSON.stringify({
+    MaTrai: maTrai,
+    NgayHop: ngayIso,
+    _userCtx: buildClientUserContext()
+  })], function (res) {
+    if (res && res.serverTodayIso) DB._serverTodayIso = res.serverTodayIso;
+    if (res && Array.isArray(res.campMeetingBookings)) {
+      DB.campMeetingBookings = res.campMeetingBookings;
+      scheduleImmediateLocalDbCache_();
+    }
+    if (!res || !res.success) {
+      setGlobalFastSaveBadge_('error', '⚠ Lỗi hủy lịch');
+      renderCurrentAndGlobal();
+      showToast((res && res.message) || 'Không thể hủy lịch họp!', 'error');
+      return;
+    }
+    setGlobalFastSaveBadge_('saved', '✓ Đã hủy lịch họp');
+    renderCurrentAndGlobal();
+    showToast(res.message || '✓ Đã hủy lịch họp thành công!');
+  }, function (err) {
+    setGlobalFastSaveBadge_('error', '⚠ Lỗi mạng');
+    showToast('Lỗi kết nối khi hủy lịch họp: ' + ((err && err.message) || err), 'error');
+  }, 0);
+}
+window.cancelCampMeetingBookingV89_ = cancelCampMeetingBookingV89_;
+
+function exportCampMeetingScheduleExcel() {
+  if (!canAccessCampMeetingModule()) return;
+  if (typeof XLSX === 'undefined') {
+    showToast('Thư viện xuất Excel đang tải, vui lòng thử lại sau giây lát!', 'error');
+    return;
+  }
+  var bookings = (DB && Array.isArray(DB.campMeetingBookings)) ? DB.campMeetingBookings.slice() : [];
+  if (!bookings.length) {
+    showToast('Hiện chưa có lượt đăng ký lịch họp Tiểu trại nào để xuất Excel!', 'info');
+    return;
+  }
+  var rows = bookings.map(function (b, idx) {
+    return {
+      'STT': idx + 1,
+      'Mã đăng ký': b.MaDangKy || '',
+      'Ngày họp': formatCampMeetingDateLabelV89_(b.NgayHop, true),
+      'Sân họp': b.SanHop || '',
+      'Mã Tiểu trại': b.MaTrai || '',
+      'Tên Tiểu trại': b.TenTrai || '',
+      'Khung giờ dự kiến': b.KhungGio || '',
+      'Nội dung buổi họp': b.NoiDungHop || '',
+      'Người đăng ký': b.NguoiDangKy || '',
+      'Vai trò': b.VaiTroNguoiDK || '',
+      'Thời điểm đăng ký': b.ThoiGianDK || ''
+    };
+  });
+  var wb = XLSX.utils.book_new();
+  var ws = XLSX.utils.json_to_sheet(rows);
+  XLSX.utils.book_append_sheet(wb, ws, 'LichHopTieuTrai');
+  XLSX.writeFile(wb, 'LichHopTieuTrai_12_12_den_29_12_2026.xlsx');
+  showToast('✓ Đã xuất file Excel tổng hợp lịch họp Tiểu trại!');
+}
+window.exportCampMeetingScheduleExcel = exportCampMeetingScheduleExcel;
+
+function renderCampMeetingModule() {
+  if (!canAccessCampMeetingModule()) return;
+  updateCampMeetingNavBadge();
+
+  var u = APP.user || {};
+  var isManager = (u.role === 'admin' || u.role === 'thuong_truc_btc');
+  var campMap = {};
+  ((DB && DB.camps) || []).forEach(function (c) { campMap[c.MaTrai] = c; });
+
+  var registrableCamps = getRegistrableCampsForMeetingV89_(u);
+  var viewableCamps = isManager ? ((DB && DB.camps) || []).map(function (c) { return c.MaTrai; }) : getReportSubmittableCamps(u);
+  var canRegister = registrableCamps.length > 0;
+
+  var todayIso = getTodayIsoVNForCampMeeting_();
+  var twoDayWindow = getTwoDayWindowDatesV89_(todayIso);
+  var bookings = (DB && Array.isArray(DB.campMeetingBookings)) ? DB.campMeetingBookings : [];
+
+  // Banner phân quyền
+  var bannerEl = document.getElementById('campMeetingRoleBanner');
+  if (bannerEl) {
+    var openWindowText = twoDayWindow.length
+      ? twoDayWindow.map(function (d) { return formatCampMeetingDateLabelV89_(d, false) + '/2026'; }).join(' và ')
+      : 'Ngoài giai đoạn 12/12 – 29/12/2026';
+    if (isManager) {
+      bannerEl.innerHTML =
+        '<span>👑 <b>Quyền điều phối (' + esc(u.roleName || 'Admin / Thường trực BTC') + '):</b> Theo dõi toàn bộ slot Sân trước (5 trại/ngày) &amp; Sân sau (4 trại/ngày) của 15 Tiểu trại, hỗ trợ đăng ký hoặc hủy slot.</span>' +
+        '<span class="font-extrabold text-red-800">Hôm nay ' + esc(formatCampMeetingDateLabelV89_(todayIso, false)) + '/2026 • Đang mở ĐK: ' + esc(openWindowText) + '</span>';
+    } else if (canRegister) {
+      var myCampTitle = registrableCamps.map(function (mc) { return campMap[mc] ? (mc + ' – ' + campMap[mc].TenTrai) : mc; }).join('; ');
+      bannerEl.innerHTML =
+        '<span>⛺ <b>Quyền Trại trưởng (' + esc(u.fullName || u.username) + '):</b> Được đăng ký lịch họp Sân trước / Sân sau cho <b class="text-red-800">' + esc(myCampTitle) + '</b>.</span>' +
+        '<span class="font-extrabold text-emerald-800">Đang mở ĐK ngày: ' + esc(openWindowText) + '</span>';
+    } else {
+      bannerEl.innerHTML =
+        '<span>👀 <b>Chế độ theo dõi lịch họp (' + esc(u.roleName || u.role) + '):</b> Xem tình hình đăng ký sân họp của các Tiểu trại (chức năng bấm Đăng ký sân họp dành riêng cho <b>Trại trưởng</b>).</span>' +
+        '<span class="font-extrabold text-red-800">Khung mở ĐK hôm nay: ' + esc(openWindowText) + '</span>';
+    }
+  }
+
+  // Chọn Tiểu trại đang thao tác
+  var chosenCamp = CAMP_MEETING_UI_STATE_V89.selectedCamp;
+  if (canRegister) {
+    if (!chosenCamp || registrableCamps.indexOf(chosenCamp) === -1) {
+      chosenCamp = registrableCamps[0] || '';
+      CAMP_MEETING_UI_STATE_V89.selectedCamp = chosenCamp;
+    }
+  } else {
+    chosenCamp = viewableCamps[0] || '';
+  }
+
+  // Tính danh sách ngày khả dụng trong Menu thả xuống (từ 12/12 đến 29/12, ẩn ngày chưa đến / đã qua / đã đủ)
+  var availableDateItems = getAvailableMeetingDatesForDropdownV89_(canRegister ? chosenCamp : '', todayIso, bookings);
+  var chosenDateIso = CAMP_MEETING_UI_STATE_V89.selectedDateIso;
+  if (!availableDateItems.some(function (it) { return it.dateIso === chosenDateIso; })) {
+    chosenDateIso = availableDateItems.length ? availableDateItems[0].dateIso : '';
+    CAMP_MEETING_UI_STATE_V89.selectedDateIso = chosenDateIso;
+  }
+
+  // Ngày đang xem ở Bảng sơ đồ Slot bên phải
+  var boardDateIso = CAMP_MEETING_UI_STATE_V89.boardFilterDateIso;
+  var datesWithBookings = [];
+  bookings.forEach(function (b) {
+    if (b.NgayHop && datesWithBookings.indexOf(b.NgayHop) === -1) datesWithBookings.push(b.NgayHop);
+  });
+  var selectableBoardDates = twoDayWindow.slice();
+  datesWithBookings.forEach(function (d) {
+    if (selectableBoardDates.indexOf(d) === -1) selectableBoardDates.push(d);
+  });
+  selectableBoardDates.sort();
+  if (!selectableBoardDates.length) {
+    selectableBoardDates = [CAMP_MEETING_MASTER_DATES_V89[0]];
+  }
+  if (!boardDateIso || selectableBoardDates.indexOf(boardDateIso) === -1) {
+    boardDateIso = chosenDateIso || selectableBoardDates[0];
+    CAMP_MEETING_UI_STATE_V89.boardFilterDateIso = boardDateIso;
+  }
+
+  var kpiRefDate = chosenDateIso || boardDateIso || todayIso;
+  var kpiStats = getCampMeetingSlotStatsForDateV89_(kpiRefDate, bookings);
+  var kpiGrid = document.getElementById('campMeetingKpiGrid');
+  if (kpiGrid) {
+    var openWindowShort = twoDayWindow.length
+      ? twoDayWindow.map(function (d) { return formatCampMeetingDateLabelV89_(d, false); }).join(' & ')
+      : 'Đã đóng';
+    var myActiveBookings = bookings.filter(function (b) {
+      return isManager ? (b.NgayHop >= todayIso) : (viewableCamps.indexOf(b.MaTrai) !== -1 && b.NgayHop >= todayIso);
+    });
+    kpiGrid.innerHTML =
+      '<div class="rounded-2xl bg-white border border-stone-200 p-3.5 shadow-2xs">' +
+        '<div class="text-[11px] font-bold text-stone-500">Ngày mở đăng ký hôm nay</div>' +
+        '<div class="text-lg sm:text-xl font-black text-red-800 mt-0.5">' + esc(openWindowShort) + '</div>' +
+        '<div class="text-[10.5px] text-stone-600 font-semibold mt-0.5">Trước không quá 02 ngày</div>' +
+      '</div>' +
+      '<div class="rounded-2xl bg-emerald-50/75 border border-emerald-200 p-3.5 shadow-2xs">' +
+        '<div class="text-[11px] font-bold text-emerald-900">Sân trước (' + esc(formatCampMeetingDateLabelV89_(kpiRefDate, false)) + ')</div>' +
+        '<div class="text-lg sm:text-xl font-black text-emerald-800 mt-0.5">' + kpiStats.frontCount + ' / ' + CAMP_MEETING_QUOTA_FRONT_V89 + ' trại</div>' +
+        '<div class="text-[10.5px] font-bold mt-0.5 ' + (kpiStats.frontLeft > 0 ? 'text-emerald-700' : 'text-rose-700') + '">' +
+          (kpiStats.frontLeft > 0 ? ('Còn trống ' + kpiStats.frontLeft + ' slot') : '⛔ Đã đủ 5 trại (Khóa)') +
+        '</div>' +
+      '</div>' +
+      '<div class="rounded-2xl bg-sky-50/75 border border-sky-200 p-3.5 shadow-2xs">' +
+        '<div class="text-[11px] font-bold text-sky-900">Sân sau (' + esc(formatCampMeetingDateLabelV89_(kpiRefDate, false)) + ')</div>' +
+        '<div class="text-lg sm:text-xl font-black text-sky-800 mt-0.5">' + kpiStats.backCount + ' / ' + CAMP_MEETING_QUOTA_BACK_V89 + ' trại</div>' +
+        '<div class="text-[10.5px] font-bold mt-0.5 ' + (kpiStats.backLeft > 0 ? 'text-sky-700' : 'text-rose-700') + '">' +
+          (kpiStats.backLeft > 0 ? ('Còn trống ' + kpiStats.backLeft + ' slot') : '⛔ Đã đủ 4 trại (Khóa)') +
+        '</div>' +
+      '</div>' +
+      '<div class="rounded-2xl bg-amber-50/80 border border-amber-200 p-3.5 shadow-2xs">' +
+        '<div class="text-[11px] font-bold text-amber-950">' + (isManager ? 'Tổng lượt ĐK sắp tới' : 'Lịch họp trại của bạn') + '</div>' +
+        '<div class="text-lg sm:text-xl font-black text-amber-900 mt-0.5">' + myActiveBookings.length + ' buổi</div>' +
+        '<div class="text-[10.5px] text-amber-900/85 font-semibold mt-0.5">Khung 12/12 – 29/12/2026</div>' +
+      '</div>';
+  }
+
+  // CỘT TRÁI: BIỂU MẪU ĐĂNG KÝ DÀNH CHO TRẠI TRƯỞNG + DANH SÁCH LỊCH ĐÃ ĐĂNG KÝ CỦA TIỂU TRẠI
+  var formCol = document.getElementById('campMeetingFormCol');
+  if (formCol) {
+    var myCampBookings = bookings.filter(function (b) {
+      return chosenCamp ? (b.MaTrai === chosenCamp) : (viewableCamps.indexOf(b.MaTrai) !== -1);
+    });
+
+    var bookedCardsHtml = myCampBookings.length
+      ? myCampBookings.map(function (b) {
+          var cObj = campMap[b.MaTrai] || { TenTrai: b.MaTrai, MaMauAo: '#b91c1c' };
+          var diffB = diffDaysCampMeetingIsoV89_(b.NgayHop, todayIso);
+          var canCancelThis = canRegister && isUserTraiTruongRegistrantV89_(u, b.MaTrai) && (isManager || diffB >= 0);
+          var otherYard = b.SanHop === 'Sân trước' ? 'Sân sau' : 'Sân trước';
+          var stB = getCampMeetingSlotStatsForDateV89_(b.NgayHop, bookings);
+          var otherLeft = otherYard === 'Sân trước' ? stB.frontLeft : stB.backLeft;
+          var canSwitchThis = canRegister && isUserTraiTruongRegistrantV89_(u, b.MaTrai) && diffB >= 0 && diffB <= 1 && otherLeft > 0;
+
+          return '<div class="rounded-xl bg-white border border-emerald-200 p-3 space-y-1.5 text-xs shadow-2xs">' +
+            '<div class="flex items-center justify-between gap-2 flex-wrap">' +
+              '<span class="font-black text-slate-900">📅 ' + esc(formatCampMeetingDateLabelV89_(b.NgayHop, true)) + '</span>' +
+              '<span class="px-2.5 py-0.5 rounded-full text-[10.5px] font-extrabold ' + (b.SanHop === 'Sân trước' ? 'bg-emerald-100 text-emerald-900' : 'bg-sky-100 text-sky-900') + '">' +
+                (b.SanHop === 'Sân trước' ? '🏟️ Sân trước' : '🏕️ Sân sau') +
+              '</span>' +
+            '</div>' +
+            '<div class="text-[11.5px] text-slate-700">' +
+              '<span class="px-1.5 py-0.5 rounded text-white text-[10px] font-extrabold mr-1.5" style="background:' + esc(cObj.MaMauAo || '#b91c1c') + '">' + esc(b.MaTrai) + '</span>' +
+              '<b>' + esc(b.TenTrai || cObj.TenTrai) + '</b>' +
+              (b.KhungGio ? (' • ⏰ <b>' + esc(b.KhungGio) + '</b>') : '') +
+            '</div>' +
+            (b.NoiDungHop ? ('<div class="text-[11px] text-stone-600 bg-stone-50 rounded-lg px-2.5 py-1.5 border border-stone-200/80">' + esc(b.NoiDungHop) + '</div>') : '') +
+            '<div class="flex items-center justify-between gap-1.5 flex-wrap pt-1">' +
+              '<span class="text-[10.5px] text-stone-400">ĐK bởi: ' + esc(b.NguoiDangKy || '—') + '</span>' +
+              '<div class="flex items-center gap-1.5 flex-wrap">' +
+                (canSendSubCampMeetingMail()
+                  ? '<button type="button" onclick="jumpToSubMeetingMailFromBookingV89_(\'' + esc(b.NgayHop) + '\', \'' + esc(b.SanHop) + '\', \'' + esc(b.MaTrai) + '\', \'' + esc(b.KhungGio || '') + '\')" class="px-2 py-1 rounded-lg bg-teal-50 hover:bg-teal-100 border border-teal-200 text-teal-900 text-[10.5px] font-extrabold">📧 Mời họp qua Mail</button>'
+                  : '') +
+                (canSwitchThis
+                  ? '<button type="button" onclick="switchCampMeetingYardV89_(\'' + esc(b.NgayHop) + '\', \'' + esc(b.MaTrai) + '\')" class="px-2 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 border border-amber-300 text-amber-950 text-[10.5px] font-extrabold">🔄 Đổi sang ' + esc(otherYard) + '</button>'
+                  : '') +
+                (canCancelThis
+                  ? '<button type="button" onclick="cancelCampMeetingBookingV89_(\'' + esc(b.NgayHop) + '\', \'' + esc(b.MaTrai) + '\')" class="px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 text-[10.5px] font-bold">🗑️ Hủy slot</button>'
+                  : '') +
+              '</div>' +
+            '</div>' +
+          '</div>';
+        }).join('')
+      : '<div class="rounded-xl border border-dashed border-stone-300 bg-stone-50/70 p-3.5 text-center text-xs text-stone-500">Tiểu trại này hiện chưa có lịch họp nào được đăng ký.</div>';
+
+    if (!canRegister) {
+      formCol.innerHTML =
+        '<div class="rounded-2xl bg-white border border-stone-200 p-4 space-y-3">' +
+          '<div class="flex items-center gap-2 text-red-800 font-black text-sm">' +
+            '<i data-lucide="lock" class="w-4 h-4"></i> Quy định tài khoản đăng ký sân họp' +
+          '</div>' +
+          '<p class="text-xs text-stone-600 leading-relaxed">' +
+            'Chức năng bấm đăng ký chọn <b>Sân trước</b> hoặc <b>Sân sau</b> được phân quyền riêng cho <b>Trại trưởng</b> của Tiểu trại (và Thường trực BTC / Admin). Bạn có thể xem trực tiếp lịch họp của Tiểu trại mình ngay bên dưới:' +
+          '</p>' +
+          '<div class="space-y-2">' + bookedCardsHtml + '</div>' +
+        '</div>';
+    } else {
+      var campSelectOptions = registrableCamps.map(function (mc) {
+        var cObj = campMap[mc] || { MaTrai: mc, TenTrai: mc };
+        return '<option value="' + esc(mc) + '" ' + (mc === chosenCamp ? 'selected' : '') + '>' + esc(mc + ' – ' + cObj.TenTrai) + '</option>';
+      }).join('');
+
+      var dateSelectOptions = availableDateItems.length
+        ? availableDateItems.map(function (item) {
+            var tagDay = item.diffDays === 0 ? 'Hôm nay' : 'Ngày mai';
+            var slotNote = 'Còn ' + item.stats.frontLeft + ' Sân trước, ' + item.stats.backLeft + ' Sân sau';
+            return '<option value="' + esc(item.dateIso) + '" ' + (item.dateIso === chosenDateIso ? 'selected' : '') + '>' +
+              esc(formatCampMeetingDateLabelV89_(item.dateIso, true) + ' [' + tagDay + ' – ' + slotNote + ']') +
+            '</option>';
+          }).join('')
+        : '<option value="">-- Không còn ngày trống để chọn trong khung 02 ngày hiện tại --</option>';
+
+      var activeDateStats = chosenDateIso
+        ? getCampMeetingSlotStatsForDateV89_(chosenDateIso, bookings)
+        : { frontCount: 0, backCount: 0, frontLeft: 0, backLeft: 0 };
+
+      var chosenYard = CAMP_MEETING_UI_STATE_V89.selectedYard;
+      if (chosenDateIso) {
+        if (chosenYard === 'Sân trước' && activeDateStats.frontLeft <= 0) chosenYard = '';
+        if (chosenYard === 'Sân sau' && activeDateStats.backLeft <= 0) chosenYard = '';
+        if (!chosenYard) {
+          chosenYard = activeDateStats.frontLeft > 0 ? 'Sân trước' : (activeDateStats.backLeft > 0 ? 'Sân sau' : '');
+        }
+        CAMP_MEETING_UI_STATE_V89.selectedYard = chosenYard;
+      } else {
+        chosenYard = '';
+      }
+
+      var yardOptionsHtml = chosenDateIso
+        ? (
+            '<option value="Sân trước" ' + (activeDateStats.frontLeft <= 0 ? 'disabled ' : '') + (chosenYard === 'Sân trước' ? 'selected' : '') + '>' +
+              (activeDateStats.frontLeft > 0
+                ? ('🏟️ Sân trước (Đã ĐK: ' + activeDateStats.frontCount + '/' + CAMP_MEETING_QUOTA_FRONT_V89 + ' trại – Còn ' + activeDateStats.frontLeft + ' slot)')
+                : ('⛔ Sân trước (Đã đủ ' + CAMP_MEETING_QUOTA_FRONT_V89 + '/' + CAMP_MEETING_QUOTA_FRONT_V89 + ' trại – Không thể chọn)')) +
+            '</option>' +
+            '<option value="Sân sau" ' + (activeDateStats.backLeft <= 0 ? 'disabled ' : '') + (chosenYard === 'Sân sau' ? 'selected' : '') + '>' +
+              (activeDateStats.backLeft > 0
+                ? ('🏕️ Sân sau (Đã ĐK: ' + activeDateStats.backCount + '/' + CAMP_MEETING_QUOTA_BACK_V89 + ' trại – Còn ' + activeDateStats.backLeft + ' slot)')
+                : ('⛔ Sân sau (Đã đủ ' + CAMP_MEETING_QUOTA_BACK_V89 + '/' + CAMP_MEETING_QUOTA_BACK_V89 + ' trại – Không thể chọn)')) +
+            '</option>'
+          )
+        : '<option value="">-- Vui lòng đợi đợt mở ngày tiếp theo hoặc hủy lịch cũ để đổi --</option>';
+
+      // Giải thích rõ lý do nếu có ngày trong cửa sổ 2 ngày đang bị ẩn
+      var hiddenWindowNotes = [];
+      twoDayWindow.forEach(function (wIso) {
+        var stW = getCampMeetingSlotStatsForDateV89_(wIso, bookings);
+        var bookedByMe = bookings.find(function (b) { return b.NgayHop === wIso && b.MaTrai === chosenCamp; });
+        if (bookedByMe) {
+          hiddenWindowNotes.push('✓ Ngày <b>' + esc(formatCampMeetingDateLabelV89_(wIso, false)) + '</b>: Tiểu trại <b>' + esc(chosenCamp) + '</b> đã đăng ký tại <b>' + esc(bookedByMe.SanHop) + '</b> (đã ẩn khỏi menu để tránh trùng).');
+        } else if (stW.isAllFull) {
+          hiddenWindowNotes.push('⛔ Ngày <b>' + esc(formatCampMeetingDateLabelV89_(wIso, false)) + '</b>: Đã đủ 9/9 Tiểu trại (5 Sân trước + 4 Sân sau) nên đã tự động ẩn.');
+        }
+      });
+
+      var canClickSubmit = Boolean(chosenCamp && chosenDateIso && (chosenYard === 'Sân trước' || chosenYard === 'Sân sau'));
+
+      formCol.innerHTML =
+        '<div class="rounded-2xl bg-white border-2 border-red-200/90 p-4 space-y-3.5 shadow-sm text-xs">' +
+          '<div class="flex items-center justify-between gap-2 border-b border-stone-200 pb-2.5">' +
+            '<div class="font-black text-slate-900 text-sm flex items-center gap-1.5">' +
+              '<span class="w-6 h-6 rounded-lg bg-red-700 text-amber-200 inline-flex items-center justify-center text-xs">1</span>' +
+              '<span>ĐĂNG KÝ SÂN HỌP TIỂU TRẠI</span>' +
+            '</div>' +
+            '<span class="px-2 py-0.5 rounded-full bg-amber-100 text-red-900 text-[10.5px] font-extrabold">12/12 – 29/12</span>' +
+          '</div>' +
+          '<div>' +
+            '<label for="selCampMeetCamp" class="block font-extrabold text-slate-800 mb-1">Tiểu trại đăng ký <span class="text-red-600">*</span></label>' +
+            '<select id="selCampMeetCamp" onchange="onCampMeetingFormChangeV89_(\'camp\')" ' + (registrableCamps.length <= 1 ? 'disabled ' : '') + 'class="w-full px-3 py-2.5 rounded-xl border border-stone-300 bg-white font-extrabold text-slate-900">' +
+              campSelectOptions +
+            '</select>' +
+          '</div>' +
+          '<div>' +
+            '<div class="flex items-center justify-between gap-2 mb-1">' +
+              '<label for="selCampMeetDate" class="font-extrabold text-slate-800">Ngày đăng ký họp (12/12 – 29/12) <span class="text-red-600">*</span></label>' +
+              '<span class="text-[10.5px] font-bold text-emerald-800">Mở trước tối đa 02 ngày</span>' +
+            '</div>' +
+            '<select id="selCampMeetDate" onchange="onCampMeetingFormChangeV89_(\'date\')" ' + (!availableDateItems.length ? 'disabled ' : '') + 'class="w-full px-3 py-2.5 rounded-xl border border-stone-300 bg-white font-extrabold text-slate-900">' +
+              dateSelectOptions +
+            '</select>' +
+            '<div class="text-[11px] text-stone-500 mt-1 leading-relaxed">' +
+              'Các ngày chưa đến kỳ mở (sau ' + esc(twoDayWindow.length ? formatCampMeetingDateLabelV89_(twoDayWindow[twoDayWindow.length - 1], false) : 'hôm nay') + '), ngày đã qua hoặc ngày đã đủ slot tự động ẩn khỏi menu.' +
+            '</div>' +
+            (hiddenWindowNotes.length
+              ? ('<div class="mt-1.5 rounded-xl bg-amber-50 border border-amber-200 px-2.5 py-2 text-[11px] text-amber-950 space-y-0.5">' + hiddenWindowNotes.map(function (n) { return '<div>' + n + '</div>'; }).join('') + '</div>')
+              : '') +
+          '</div>' +
+          '<div>' +
+            '<div class="flex items-center justify-between gap-2 mb-1">' +
+              '<label for="selCampMeetYard" class="font-extrabold text-slate-800">Chọn Sân họp (01 sân duy nhất) <span class="text-red-600">*</span></label>' +
+              '<span class="text-[10.5px] font-bold text-stone-500">Trước: 5 • Sau: 4</span>' +
+            '</div>' +
+            '<select id="selCampMeetYard" onchange="onCampMeetingFormChangeV89_(\'yard\')" ' + (!chosenDateIso ? 'disabled ' : '') + 'class="w-full px-3 py-2.5 rounded-xl border border-stone-300 bg-white font-extrabold text-slate-900">' +
+              yardOptionsHtml +
+            '</select>' +
+          '</div>' +
+          '<div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5">' +
+            '<div class="sm:col-span-5">' +
+              '<label for="inpCampMeetTime" class="block font-bold text-slate-700 mb-1">Khung giờ dự kiến</label>' +
+              '<input id="inpCampMeetTime" type="text" value="' + esc(CAMP_MEETING_UI_STATE_V89.draftTimeSlot || '19g00 – 21g00') + '" placeholder="VD: 19g00 – 21g00" class="w-full px-3 py-2 rounded-xl border border-stone-300 bg-white font-semibold text-slate-800">' +
+              '<div class="flex flex-wrap gap-1 mt-1">' +
+                ['18g30 – 20g30', '19g00 – 21g00', '19g30 – 21g30'].map(function (ts) {
+                  return '<button type="button" onclick="pickCampMeetingQuickTimeV89_(\'' + ts + '\')" class="px-1.5 py-0.5 rounded bg-stone-100 hover:bg-stone-200 text-[10px] font-bold text-stone-700">' + ts + '</button>';
+                }).join('') +
+              '</div>' +
+            '</div>' +
+            '<div class="sm:col-span-7">' +
+              '<label for="inpCampMeetNote" class="block font-bold text-slate-700 mb-1">Nội dung họp tóm tắt (Không bắt buộc)</label>' +
+              '<input id="inpCampMeetNote" type="text" value="' + esc(CAMP_MEETING_UI_STATE_V89.draftNote || '') + '" placeholder="VD: Họp phân công dựng cổng trại, tập dân vũ..." class="w-full px-3 py-2 rounded-xl border border-stone-300 bg-white text-slate-800">' +
+            '</div>' +
+          '</div>' +
+          '<button type="button" id="btnSubmitCampMeetingV89" onclick="submitCampMeetingRegistrationV89_()" ' + (!canClickSubmit ? 'disabled ' : '') + 'class="w-full py-3 rounded-xl font-black text-xs sm:text-sm shadow-md transition ' +
+            (canClickSubmit ? 'bg-gradient-to-r from-red-700 to-red-600 hover:from-red-800 hover:to-red-700 text-white cursor-pointer' : 'bg-stone-200 text-stone-400 cursor-not-allowed') + '">' +
+            '📅 Xác nhận Đăng ký Lịch họp Trại' +
+          '</button>' +
+        '</div>' +
+        '<div class="rounded-2xl bg-white border border-stone-200 p-4 space-y-2.5">' +
+          '<div class="font-black text-slate-900 text-xs uppercase tracking-wider flex items-center justify-between">' +
+            '<span>📋 Lịch đã đăng ký của ' + esc(chosenCamp || 'Tiểu trại') + '</span>' +
+            '<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10.5px] font-extrabold">' + myCampBookings.length + ' buổi</span>' +
+          '</div>' +
+          '<div class="space-y-2">' + bookedCardsHtml + '</div>' +
+        '</div>';
+    }
+  }
+
+  // CỘT PHẢI: SƠ ĐỒ TRỰC QUAN 5 SLOT SÂN TRƯỚC & 4 SLOT SÂN SAU THEO NGÀY
+  var boardCol = document.getElementById('campMeetingBoardCol');
+  if (boardCol) {
+    var boardStats = getCampMeetingSlotStatsForDateV89_(boardDateIso, bookings);
+    var dateTabsHtml = selectableBoardDates.map(function (dIso) {
+      var stD = getCampMeetingSlotStatsForDateV89_(dIso, bookings);
+      var diffD = diffDaysCampMeetingIsoV89_(dIso, todayIso);
+      var badgeDay = diffD === 0 ? ' (Hôm nay)' : (diffD === 1 ? ' (Ngày mai)' : '');
+      var active = (dIso === boardDateIso);
+      return '<button type="button" onclick="setCampMeetingBoardFilterDateV89_(\'' + esc(dIso) + '\')" class="px-3 py-1.5 rounded-xl border text-xs font-extrabold transition ' +
+        (active ? 'bg-red-700 text-white border-red-700 shadow-xs' : 'bg-white hover:bg-stone-50 text-slate-700 border-stone-300') + '">' +
+        esc(formatCampMeetingDateLabelV89_(dIso, false) + badgeDay) +
+        ' <span class="ml-1 px-1.5 py-0.2 rounded-full text-[10px] ' + (active ? 'bg-amber-300 text-red-950' : 'bg-stone-100 text-stone-700') + '">' + stD.totalCount + '/9</span>' +
+      '</button>';
+    }).join('');
+
+    var renderYardSlotsGrid = function (yardName, maxSlots, filledList, accentTheme) {
+      var cards = [];
+      for (var i = 0; i < maxSlots; i++) {
+        var b = filledList[i] || null;
+        if (b) {
+          var cObj = campMap[b.MaTrai] || { TenTrai: b.MaTrai, MaMauAo: '#b91c1c' };
+          var diffSlot = diffDaysCampMeetingIsoV89_(b.NgayHop, todayIso);
+          var canCancelSlot = canRegister && isUserTraiTruongRegistrantV89_(u, b.MaTrai) && (isManager || diffSlot >= 0);
+          cards.push(
+            '<div class="rounded-xl bg-white border-2 ' + (accentTheme === 'emerald' ? 'border-emerald-300' : 'border-sky-300') + ' p-3 flex items-start justify-between gap-2 shadow-2xs">' +
+              '<div class="space-y-1 min-w-0">' +
+                '<div class="flex items-center gap-1.5 flex-wrap">' +
+                  '<span class="text-[10px] font-black uppercase px-1.5 py-0.5 rounded bg-stone-100 text-stone-600">Slot ' + (i + 1) + '/' + maxSlots + '</span>' +
+                  '<span class="px-2 py-0.5 rounded text-white font-extrabold text-[10.5px]" style="background:' + esc(cObj.MaMauAo || '#b91c1c') + '">' + esc(b.MaTrai) + '</span>' +
+                  '<span class="font-extrabold text-slate-900 text-xs truncate">' + esc(b.TenTrai || cObj.TenTrai) + '</span>' +
+                '</div>' +
+                '<div class="text-[11px] text-stone-600">' +
+                  (b.KhungGio ? ('⏰ <b>' + esc(b.KhungGio) + '</b> • ') : '') +
+                  'ĐK bởi: <b>' + esc(b.NguoiDangKy || 'Trại trưởng') + '</b>' +
+                '</div>' +
+                (b.NoiDungHop ? ('<div class="text-[11px] text-slate-700 italic">' + esc(b.NoiDungHop) + '</div>') : '') +
+              '</div>' +
+              (canCancelSlot
+                ? '<button type="button" onclick="cancelCampMeetingBookingV89_(\'' + esc(b.NgayHop) + '\', \'' + esc(b.MaTrai) + '\')" title="Hủy slot này" class="px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 text-[10.5px] font-bold shrink-0">Hủy</button>'
+                : '') +
+            '</div>'
+          );
+        } else {
+          cards.push(
+            '<div class="rounded-xl border-2 border-dashed border-stone-200 bg-stone-50/60 p-3 flex items-center justify-between text-xs text-stone-400">' +
+              '<span class="font-bold">Slot ' + (i + 1) + '/' + maxSlots + ' — Đang còn trống</span>' +
+              '<span class="text-[10.5px] px-2 py-0.5 rounded-full bg-white border border-stone-200 text-emerald-700 font-bold">Sẵn sàng</span>' +
+            '</div>'
+          );
+        }
+      }
+      return cards.join('');
+    };
+
+    boardCol.innerHTML =
+      '<div class="rounded-2xl bg-white border border-stone-200 p-4 space-y-4 shadow-2xs">' +
+        '<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-stone-200 pb-3">' +
+          '<div>' +
+            '<div class="font-black text-slate-900 text-sm">SƠ ĐỒ SLOT SÂN HỌP NGÀY ' + esc(formatCampMeetingDateLabelV89_(boardDateIso, true).toUpperCase()) + '</div>' +
+            '<div class="text-[11px] text-stone-500">Tự động khóa khi đủ 05 Tiểu trại Sân trước và 04 Tiểu trại Sân sau</div>' +
+          '</div>' +
+          '<div class="flex items-center gap-1.5 flex-wrap">' + dateTabsHtml + '</div>' +
+        '</div>' +
+        '<div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">' +
+          '<div class="rounded-2xl bg-emerald-50/45 border border-emerald-200 p-3.5 space-y-2.5">' +
+            '<div class="flex items-center justify-between gap-2">' +
+              '<div class="font-black text-emerald-950 text-xs sm:text-sm">🏟️ SÂN TRƯỚC KTX</div>' +
+              '<span class="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold ' + (boardStats.frontLeft > 0 ? 'bg-emerald-100 text-emerald-900' : 'bg-rose-100 text-rose-800') + '">' +
+                boardStats.frontCount + '/' + CAMP_MEETING_QUOTA_FRONT_V89 + (boardStats.frontLeft > 0 ? (' • Còn ' + boardStats.frontLeft) : ' • Đã đủ') +
+              '</span>' +
+            '</div>' +
+            '<div class="space-y-2">' + renderYardSlotsGrid('Sân trước', CAMP_MEETING_QUOTA_FRONT_V89, boardStats.frontList, 'emerald') + '</div>' +
+          '</div>' +
+          '<div class="rounded-2xl bg-sky-50/45 border border-sky-200 p-3.5 space-y-2.5">' +
+            '<div class="flex items-center justify-between gap-2">' +
+              '<div class="font-black text-sky-950 text-xs sm:text-sm">🏕️ SÂN SAU KTX</div>' +
+              '<span class="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold ' + (boardStats.backLeft > 0 ? 'bg-sky-100 text-sky-900' : 'bg-rose-100 text-rose-800') + '">' +
+                boardStats.backCount + '/' + CAMP_MEETING_QUOTA_BACK_V89 + (boardStats.backLeft > 0 ? (' • Còn ' + boardStats.backLeft) : ' • Đã đủ') +
+              '</span>' +
+            '</div>' +
+            '<div class="space-y-2">' + renderYardSlotsGrid('Sân sau', CAMP_MEETING_QUOTA_BACK_V89, boardStats.backList, 'sky') + '</div>' +
+          '</div>' +
+        '</div>' +
+      '</div>';
+  }
+
+  // BẢNG TỔNG HỢP TOÀN BỘ LƯỢT ĐĂNG KÝ LỊCH HỌP (12/12 – 29/12)
+  var histWrap = document.getElementById('campMeetingHistoryWrap');
+  if (histWrap) {
+    if (!bookings.length) {
+      histWrap.innerHTML = '';
+    } else {
+      var rowsHtml = bookings.map(function (b, idx) {
+        var cObj = campMap[b.MaTrai] || { TenTrai: b.MaTrai, MaMauAo: '#b91c1c' };
+        return '<tr class="hover:bg-stone-50/80">' +
+          '<td data-label="STT" class="py-2 px-2.5 text-center text-stone-500">' + (idx + 1) + '</td>' +
+          '<td data-label="Ngày họp" class="py-2 px-2.5 font-extrabold text-slate-900 whitespace-nowrap">' + esc(formatCampMeetingDateLabelV89_(b.NgayHop, true)) + '</td>' +
+          '<td data-label="Sân họp" class="py-2 px-2.5 whitespace-nowrap">' +
+            '<span class="px-2.5 py-0.5 rounded-full text-[10.5px] font-extrabold ' + (b.SanHop === 'Sân trước' ? 'bg-emerald-100 text-emerald-900' : 'bg-sky-100 text-sky-900') + '">' + esc(b.SanHop) + '</span>' +
+          '</td>' +
+          '<td data-label="Tiểu trại" class="py-2 px-2.5 whitespace-nowrap">' +
+            '<span class="px-2 py-0.5 rounded text-white font-extrabold text-[10.5px] mr-1.5" style="background:' + esc(cObj.MaMauAo || '#b91c1c') + '">' + esc(b.MaTrai) + '</span>' +
+            '<span class="font-bold text-slate-800">' + esc(b.TenTrai || cObj.TenTrai) + '</span>' +
+          '</td>' +
+          '<td data-label="Khung giờ" class="py-2 px-2.5 font-semibold text-slate-700">' + esc(b.KhungGio || '—') + '</td>' +
+          '<td data-label="Nội dung" class="py-2 px-2.5 text-slate-700">' + esc(b.NoiDungHop || '—') + '</td>' +
+          '<td data-label="Người ĐK" class="py-2 px-2.5 text-stone-600">' + esc(b.NguoiDangKy || '—') + '<span class="text-[10.5px] text-stone-400 block">' + esc(b.ThoiGianDK || '') + '</span></td>' +
+        '</tr>';
+      }).join('');
+
+      histWrap.innerHTML =
+        '<div class="rounded-2xl bg-white border border-stone-200 overflow-hidden">' +
+          '<div class="px-4 py-3 bg-stone-50 border-b border-stone-200 flex items-center justify-between gap-2 flex-wrap">' +
+            '<span class="font-black text-slate-800 text-xs uppercase tracking-wider">📑 Danh sách tổng hợp các Tiểu trại đã đăng ký sân họp (' + bookings.length + ' lượt)</span>' +
+          '</div>' +
+          '<div class="overflow-x-auto">' +
+            '<table class="w-full text-xs text-left mobile-card-table">' +
+              '<thead class="bg-stone-100 text-slate-700 font-extrabold uppercase text-[10.5px] border-b border-stone-200">' +
+                '<tr>' +
+                  '<th class="py-2.5 px-2.5 text-center w-10">#</th>' +
+                  '<th class="py-2.5 px-2.5">Ngày họp</th>' +
+                  '<th class="py-2.5 px-2.5">Sân họp</th>' +
+                  '<th class="py-2.5 px-2.5">Tiểu trại</th>' +
+                  '<th class="py-2.5 px-2.5">Khung giờ</th>' +
+                  '<th class="py-2.5 px-2.5">Nội dung buổi họp</th>' +
+                  '<th class="py-2.5 px-2.5">Người đăng ký</th>' +
+                '</tr>' +
+              '</thead>' +
+              '<tbody class="divide-y divide-stone-200">' + rowsHtml + '</tbody>' +
+            '</table>' +
+          '</div>' +
+        '</div>';
+    }
+  }
+
+  refreshIcons();
+}
+window.renderCampMeetingModule = renderCampMeetingModule;
+
+// Khởi chạy ứng dụng sau khi toàn bộ phân hệ (V7.7 -> V8.9 Đăng ký lịch họp trại & OTA Đa nhiệm) đã sẵn sàng
 if (document.readyState === 'loading') {
   document.addEventListener('DOMContentLoaded', bootApp);
 } else {

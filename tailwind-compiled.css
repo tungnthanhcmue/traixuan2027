@@ -41,3 +41,9 @@
 .text-emerald-950{--tw-text-opacity:1;color:rgb(2 44 34 / var(--tw-text-opacity, 1))}
 .text-rose-950{--tw-text-opacity:1;color:rgb(76 5 25 / var(--tw-text-opacity, 1))}
 .accent-emerald-700{accent-color:#047857}
+
+/* V8.9 Camp Meeting Schedule Utilities */
+.bg-emerald-50\/45{background-color:rgb(236 253 245 / 0.45)}
+.bg-sky-50\/45{background-color:rgb(240 249 255 / 0.45)}
+.border-sky-300{--tw-border-opacity:1;border-color:rgb(125 211 252 / var(--tw-border-opacity, 1))}
+.border-emerald-300{--tw-border-opacity:1;border-color:rgb(110 231 183 / var(--tw-border-opacity, 1))}
