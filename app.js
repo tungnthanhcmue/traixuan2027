@@ -134,7 +134,9 @@ const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbznTzGA3FV2yj2DT69Y
     'pingActiveSessionPlatformGas',
     'rebuildHistoricalLoginsGas',
     'registerCampMeetingSlotGas',
-    'cancelCampMeetingSlotGas'
+    'cancelCampMeetingSlotGas',
+    'registerSemaphoreLoanGas',
+    'cancelSemaphoreLoanGas'
   ];
 
   function invokeGasApi(action, args, successCb, failureCb, userObj) {
@@ -883,6 +885,7 @@ function ensureV42CampAndUiSchema(dbObj) {
   if (!Array.isArray(dbObj.reportRequests)) dbObj.reportRequests = [];
   if (!Array.isArray(dbObj.reportSubmissions)) dbObj.reportSubmissions = [];
   if (!Array.isArray(dbObj.campMeetingBookings)) dbObj.campMeetingBookings = [];
+  if (!Array.isArray(dbObj.semaphoreLoans)) dbObj.semaphoreLoans = [];
   if (!Array.isArray(dbObj.lichTrucBtc)) dbObj.lichTrucBtc = [];
   if (!Array.isArray(dbObj.webNotifications)) dbObj.webNotifications = [];
   if (!Array.isArray(dbObj.loginSummaries)) dbObj.loginSummaries = [];
@@ -3026,6 +3029,9 @@ function applyLoadedGasDb(res) {
     if (!Array.isArray(res.db.campMeetingBookings) && DB && Array.isArray(DB.campMeetingBookings)) {
       res.db.campMeetingBookings = DB.campMeetingBookings;
     }
+    if (!Array.isArray(res.db.semaphoreLoans) && DB && Array.isArray(DB.semaphoreLoans)) {
+      res.db.semaphoreLoans = DB.semaphoreLoans;
+    }
     if (!res.db._serverTodayIso && DB && DB._serverTodayIso) {
       res.db._serverTodayIso = DB._serverTodayIso;
     }
@@ -3383,7 +3389,7 @@ function gateStaffLogin() {
     return String(x.Username || '').trim().toLowerCase() === u.toLowerCase() && String(x.Password || '').trim() === p;
   });
   if (!acc) {
-    showGateAlert('Sai tên đăng nhập hoặc mật khẩu! (Tài khoản mặc định: <b>admin<\/b> / <b>123456<\/b>)');
+    showGateAlert('Sai tên đăng nhập hoặc mật khẩu! Vui lòng kiểm tra lại.');
     return;
   }
   setLoggedInUser({
@@ -3495,10 +3501,43 @@ function getRoleTitle(code) {
 }
 function openAuthModal() {
   var defaultTab = arguments.length > 0 && arguments[0] !== undefined ? arguments[0] : 'student';
-  var sampleEmails = DB.students.slice(0, 5).map(function (s) {
-    return "<button type=\"button\" onclick=\"fillOtpEmail('".concat(esc(s.Email), "')\" class=\"px-2 py-1 rounded-lg bg-stone-100 hover:bg-red-50 border border-stone-200 text-[11px] font-medium text-slate-700\">").concat(esc(s.HoTen), " (").concat(esc(s.GioiTinh), ")<\/button>");
-  }).join('');
-  openModal('Đăng nhập Hệ thống & Xác thực Gmail OTP', "<div class=\"space-y-4\">\n      <div class=\"grid grid-cols-2 gap-1.5 bg-stone-100 p-1 rounded-xl font-bold\">\n        <button type=\"button\" id=\"authTabStd\" onclick=\"toggleAuthModalPane('student')\" class=\"py-2 rounded-lg ".concat(defaultTab === 'student' ? 'bg-red-700 text-white' : 'text-stone-600', "\">Sinh vi\xEAn<\/button>\n        <button type=\"button\" id=\"authTabStaff\" onclick=\"toggleAuthModalPane('staff')\" class=\"py-2 rounded-lg ").concat(defaultTab === 'staff' ? 'bg-red-700 text-white' : 'text-stone-600', "\">Ban T\u1ED5 ch\u1EE9c / \u0110i\u1EC1u h\xE0nh<\/button>\n      <\/div>\n\n      \n      <div id=\"authPaneStd\" class=\"").concat(defaultTab === 'student' ? '' : 'hidden', " space-y-3\">\n        <div>\n          <label class=\"block font-bold text-slate-700 mb-1\">\u0110\u1ECBa ch\u1EC9 Gmail sinh vi\xEAn \u0111\xE3 \u0111\u0103ng k\xFD KTX<\/label>\n          <input type=\"email\" id=\"authStudentEmail\" value=\"4901104001@student.hcmue.edu.vn\" placeholder=\"VD: 4901104001@student.hcmue.edu.vn\" class=\"w-full border border-stone-300 rounded-xl px-3 py-2 text-xs font-semibold\">\n          <div class=\"mt-2\">\n            <div class=\"text-[11px] text-stone-500 mb-1\">Ch\u1ECDn nhanh Gmail sinh vi\xEAn KTX m\u1EABu:<\/div>\n            <div class=\"flex flex-wrap gap-1\">").concat(sampleEmails, "<\/div>\n          <\/div>\n        <\/div>\n        <button type=\"button\" onclick=\"sendStudentOtpModal()\" class=\"w-full py-2.5 rounded-xl bg-red-700 hover:bg-red-800 text-white font-extrabold\">G\u1EEDi m\xE3 x\xE1c th\u1EF1c OTP (6 ch\u1EEF s\u1ED1)<\/button>\n\n        <div id=\"authOtpStepBox\" class=\"hidden p-3.5 rounded-2xl bg-amber-50 border border-amber-300 space-y-2.5\">\n          <div class=\"text-xs text-amber-950 font-semibold\" id=\"authOtpSentHint\"><\/div>\n          <input type=\"text\" maxlength=\"6\" id=\"authOtpCodeInput\" placeholder=\"000000\" class=\"w-full border-2 border-red-400 rounded-xl py-2 text-center text-xl font-black text-red-800 otp-box bg-white\">\n          <button type=\"button\" onclick=\"verifyStudentOtpModal()\" class=\"w-full py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold\">X\xE1c nh\u1EADn OTP & V\xE0o C\u1ED5ng \u0110\u0103ng k\xFD<\/button>\n        <\/div>\n      <\/div>\n\n      \n      <div id=\"authPaneStaff\" class=\"").concat(defaultTab === 'staff' ? '' : 'hidden', " space-y-3\">\n        <div>\n          <label class=\"block font-bold text-slate-700 mb-1\">T\xEAn \u0111\u0103ng nh\u1EADp (Username)<\/label>\n          <input type=\"text\" id=\"authStaffUser\" value=\"admin\" class=\"w-full border border-stone-300 rounded-xl px-3 py-2 font-semibold\">\n        <\/div>\n        <div>\n          <label class=\"block font-bold text-slate-700 mb-1\">M\u1EADt kh\u1EA9u<\/label>\n          <input type=\"password\" id=\"authStaffPass\" value=\"123456\" class=\"w-full border border-stone-300 rounded-xl px-3 py-2 font-semibold\">\n          <p class=\"text-[11px] text-stone-500 mt-1\">T\xE0i kho\u1EA3n m\u1EABu: <code>admin<\/code>, <code>thuongtruc<\/code>, <code>btc01<\/code>, <code>tt01<\/code>, <code>tp01<\/code>, <code>ctv01<\/code> (M\u1EADt kh\u1EA9u: <code>123456<\/code>)<\/p>\n        <\/div>\n        <button type=\"button\" onclick=\"loginStaffModal()\" class=\"w-full py-2.5 rounded-xl bg-red-700 hover:bg-red-800 text-white font-extrabold\">\u0110\u0103ng nh\u1EADp Ban T\u1ED5 ch\u1EE9c<\/button>\n      <\/div>\n      <label class=\"flex items-center gap-2 px-3 py-2 rounded-xl bg-amber-50/70 border border-amber-200/80 cursor-pointer select-none text-xs\">\n        <input type=\"checkbox\" id=\"chkRememberModalSession\" checked class=\"w-4 h-4 accent-red-700 rounded cursor-pointer shrink-0\">\n        <span class=\"font-semibold text-slate-700\">Duy tr\xEC \u0111\u0103ng nh\u1EADp 30 ng\xE0y tr\xEAn thi\u1EBFt b\u1ECB n\xE0y (F5 kh\xF4ng b\u1ECB tho\xE1t)<\/span>\n      <\/label>\n    <\/div>"), "<button type=\"button\" onclick=\"closeModal()\" class=\"px-4 py-2 rounded-xl bg-stone-200 text-stone-700 text-xs font-bold\">\u0110\xF3ng<\/button>", 'max-w-md');
+  openModal('Đăng nhập Hệ thống & Xác thực Gmail OTP',
+    '<div class="space-y-4">' +
+      '<div class="grid grid-cols-2 gap-1.5 bg-stone-100 p-1 rounded-xl font-bold">' +
+        '<button type="button" id="authTabStd" onclick="toggleAuthModalPane(\'student\')" class="py-2 rounded-lg ' + (defaultTab === 'student' ? 'bg-red-700 text-white' : 'text-stone-600') + '">Sinh viên</button>' +
+        '<button type="button" id="authTabStaff" onclick="toggleAuthModalPane(\'staff\')" class="py-2 rounded-lg ' + (defaultTab === 'staff' ? 'bg-red-700 text-white' : 'text-stone-600') + '">Ban Tổ chức / Điều hành</button>' +
+      '</div>' +
+      '<div id="authPaneStd" class="' + (defaultTab === 'student' ? '' : 'hidden') + ' space-y-3">' +
+        '<div>' +
+          '<label class="block font-bold text-slate-700 mb-1">Địa chỉ Gmail sinh viên đã đăng ký KTX</label>' +
+          '<input type="email" id="authStudentEmail" value="" autocomplete="email" placeholder="Nhập địa chỉ Gmail sinh viên của bạn..." class="w-full border border-stone-300 rounded-xl px-3 py-2 text-xs font-semibold">' +
+        '</div>' +
+        '<button type="button" onclick="sendStudentOtpModal()" class="w-full py-2.5 rounded-xl bg-red-700 hover:bg-red-800 text-white font-extrabold">Gửi mã xác thực OTP (6 chữ số)</button>' +
+        '<div id="authOtpStepBox" class="hidden p-3.5 rounded-2xl bg-amber-50 border border-amber-300 space-y-2.5">' +
+          '<div class="text-xs text-amber-950 font-semibold" id="authOtpSentHint"></div>' +
+          '<input type="text" maxlength="6" id="authOtpCodeInput" placeholder="000000" class="w-full border-2 border-red-400 rounded-xl py-2 text-center text-xl font-black text-red-800 otp-box bg-white">' +
+          '<button type="button" onclick="verifyStudentOtpModal()" class="w-full py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold">Xác nhận OTP &amp; Vào Cổng Đăng ký</button>' +
+        '</div>' +
+      '</div>' +
+      '<div id="authPaneStaff" class="' + (defaultTab === 'staff' ? '' : 'hidden') + ' space-y-3">' +
+        '<div>' +
+          '<label class="block font-bold text-slate-700 mb-1">Tên đăng nhập (Username)</label>' +
+          '<input type="text" id="authStaffUser" value="" autocomplete="username" placeholder="Nhập tên đăng nhập..." class="w-full border border-stone-300 rounded-xl px-3 py-2 font-semibold">' +
+        '</div>' +
+        '<div>' +
+          '<label class="block font-bold text-slate-700 mb-1">Mật khẩu</label>' +
+          '<input type="password" id="authStaffPass" value="" autocomplete="current-password" placeholder="Nhập mật khẩu..." class="w-full border border-stone-300 rounded-xl px-3 py-2 font-semibold">' +
+        '</div>' +
+        '<button type="button" onclick="loginStaffModal()" class="w-full py-2.5 rounded-xl bg-red-700 hover:bg-red-800 text-white font-extrabold">Đăng nhập Ban Tổ chức / Điều hành</button>' +
+      '</div>' +
+      '<label class="flex items-center gap-2 px-3 py-2 rounded-xl bg-amber-50/70 border border-amber-200/80 cursor-pointer select-none text-xs">' +
+        '<input type="checkbox" id="chkRememberModalSession" checked class="w-4 h-4 accent-red-700 rounded cursor-pointer shrink-0">' +
+        '<span class="font-semibold text-slate-700">Duy trì đăng nhập 30 ngày trên thiết bị này (F5 không bị thoát)</span>' +
+      '</label>' +
+    '</div>',
+    '<button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-stone-200 text-stone-700 text-xs font-bold">Đóng</button>',
+    'max-w-md'
+  );
 }
 function toggleAuthModalPane(mode) {
   var isStd = mode === 'student';
@@ -3816,8 +3855,14 @@ function applyRoleVisibility() {
   };
   toggleEl('navBtnPortal', canSeePortal);
   toggleEl('btnHeroPortalShortcut', canSeePortal);
+  var canSeeNotifAdmin = isAdminUser(u);
+  toggleEl('navBtnNotifications', canSeeNotifAdmin);
+  toggleEl('btnTopNotifBell', canSeeNotifAdmin);
+  toggleEl('btnDrawerOpenFullNotifTab', canSeeNotifAdmin);
+  if (!canSeeNotifAdmin && typeof closeWebNotifDrawer === 'function') closeWebNotifDrawer();
   var canSeeReports = canAccessReportsModule(u);
   var canSeeCampMeeting = typeof canAccessCampMeetingModule === 'function' ? canAccessCampMeetingModule(u) : false;
+  var canSeeSemaphoreLoan = typeof canAccessSemaphoreLoanModule === 'function' ? canAccessSemaphoreLoanModule(u) : false;
   var canSeePortraitReview = canAccessPortraitApprovalModule(u);
   toggleEl('navBtnPortraitReview', canSeePortraitReview);
   toggleEl('btnGoPortraitReviewFromShirt', canSeePortraitReview);
@@ -3825,6 +3870,7 @@ function applyRoleVisibility() {
   toggleEl('navBtnCheckin', canSeeCheckin);
   toggleEl('navBtnReports', canSeeReports);
   toggleEl('navBtnCampMeeting', canSeeCampMeeting);
+  toggleEl('navBtnSemaphoreLoan', canSeeSemaphoreLoan);
   toggleEl('navBtnScoringRewards', canSeeScoring);
   toggleEl('navBtnStudents', canSeeStudents);
   var canSeeBtcDuty = canAccessBtcDutyTab(u);
@@ -3936,8 +3982,10 @@ function applyRoleVisibility() {
   if (APP.activeTab === 'admin' && (isCamper || !p.manage_users)) needRedirect = true;
   if (APP.activeTab === 'students' && !canSeeStudents) needRedirect = true;
   if (APP.activeTab === 'checkin' && !canSeeCheckin) needRedirect = true;
+  if (APP.activeTab === 'notifications' && !canSeeNotifAdmin) needRedirect = true;
   if (APP.activeTab === 'reports' && !canSeeReports) needRedirect = true;
   if (APP.activeTab === 'campmeeting' && !canSeeCampMeeting) needRedirect = true;
+  if (APP.activeTab === 'semaphore' && !canSeeSemaphoreLoan) needRedirect = true;
   if (APP.activeTab === 'scoring' && !canSeeScoring) needRedirect = true;
   if (APP.activeTab === 'shirts' && !canSeeCampSpecs) needRedirect = true;
   if (APP.activeTab === 'mailshirt' && !allowShirtMail) needRedirect = true;
@@ -3985,6 +4033,7 @@ var MOBILE_TAB_DISPLAY_NAMES_V80 = {
   checkin: 'Điểm danh Hoạt động',
   reports: 'Quản lý & Nộp báo cáo',
   campmeeting: 'Đăng ký Lịch họp Trại',
+  semaphore: 'Đăng ký Mượn cờ Semaphore',
   scoring: 'Bảng Điểm toàn đoàn',
   students: 'Danh sách Trại sinh',
   budget: 'Điều hành Ban Tổ chức',
@@ -4030,22 +4079,30 @@ function renderMobileBottomNav() {
   if (isCamper) {
     items = [
       { tab: 'dashboard', icon: 'layout-dashboard', label: 'Tổng quan' },
-      { tab: 'notifications', icon: 'bell-ring', label: 'Thông báo', badge: unreadCnt },
       { tab: 'portal', icon: 'user-plus', label: 'ĐK Trại' },
       { tab: 'shirtreg', icon: 'id-card', label: 'Size - Thẻ' },
+      { tab: 'camps', icon: 'tent', label: 'Tiểu trại' },
       { tab: '__menu__', icon: 'layout-grid', label: 'Danh mục' }
     ];
   } else {
     var p = getUserPerms();
+    var isAdm = isAdminUser(u);
     var allowedCamps = getAllowedCampsForUser();
     var scoped = Array.isArray(allowedCamps);
     var isCampStaffRole = !!(u && (u.role === 'thanh_vien_btc' || u.role === 'trai_truong' || u.role === 'trai_pho'));
-    var canSeeStudents = !!(isAdminUser() || (u && u.role === 'thuong_truc_btc') || (u && u.role === 'thanh_vien_btc') || p.manage_students || isCampStaffRole || scoped);
+    var canSeeStudents = !!(isAdm || (u && u.role === 'thuong_truc_btc') || (u && u.role === 'thanh_vien_btc') || p.manage_students || isCampStaffRole || scoped);
     var canSeeCheckin = !!(canSeeStudents || p.edit_schedule || p.edit_own_camp || getEffectiveLeaderCamp());
     var canReviewPhoto = typeof canAccessPortraitApprovalModule === 'function' && canAccessPortraitApprovalModule(u);
+    var canBookMeet = typeof canAccessCampMeetingModule === 'function' && canAccessCampMeetingModule(u);
 
     items.push({ tab: 'dashboard', icon: 'layout-dashboard', label: 'Tổng quan' });
-    items.push({ tab: 'notifications', icon: 'bell-ring', label: 'Thông báo', badge: unreadCnt });
+    if (isAdm) {
+      items.push({ tab: 'notifications', icon: 'bell-ring', label: 'Thông báo', badge: unreadCnt });
+    } else if (canBookMeet) {
+      items.push({ tab: 'campmeeting', icon: 'calendar-plus', label: 'ĐK Họp' });
+    } else {
+      items.push({ tab: 'schedule', icon: 'calendar-clock', label: 'Chương trình' });
+    }
     items.push(canSeeCheckin
       ? { tab: 'checkin', icon: 'clipboard-check', label: 'Điểm danh' }
       : { tab: 'camps', icon: 'tent', label: 'Tiểu trại' }
@@ -4130,7 +4187,7 @@ function switchOrgSubTab(sub) {
 function switchTab(tabId) {
   var _prevTabBeforeSwitch = (APP && APP.activeTab) ? APP.activeTab : 'dashboard';
   var _prevSubBeforeSwitch = (typeof captureCurrentSubStateV82_ === 'function') ? captureCurrentSubStateV82_(_prevTabBeforeSwitch) : '';
-  if (isCamperRoleUser() && ['dashboard', 'portal', 'shirtreg', 'camps', 'schedule', 'notifications'].indexOf(tabId) === -1) {
+  if (isCamperRoleUser() && ['dashboard', 'portal', 'shirtreg', 'camps', 'schedule'].indexOf(tabId) === -1) {
     tabId = 'portal';
   }
   if (tabId === 'portal' && !canAccessCampPortalTab()) {
@@ -4176,8 +4233,16 @@ function switchTab(tabId) {
     showToast('Chức năng Nộp báo cáo chỉ dành cho Ban Tổ chức, Trại trưởng và Trại phó!', 'error');
     tabId = isCamperRoleUser() ? 'portal' : 'dashboard';
   }
+  if (tabId === 'notifications' && !isAdminUser()) {
+    showToast('Mục Thông báo Hội trại chỉ hiển thị cho tài khoản Admin!', 'error');
+    tabId = isCamperRoleUser() ? 'portal' : 'dashboard';
+  }
   if (tabId === 'campmeeting' && (typeof canAccessCampMeetingModule === 'function' && !canAccessCampMeetingModule())) {
-    showToast('Chức năng Đăng ký lịch họp trại chỉ dành cho Trại trưởng và Ban Tổ chức!', 'error');
+    showToast('Chức năng Đăng ký lịch họp trại chỉ dành cho Trại trưởng, Trại phó và Thành viên BTC phụ trách trại!', 'error');
+    tabId = isCamperRoleUser() ? 'portal' : 'dashboard';
+  }
+  if (tabId === 'semaphore' && (typeof canAccessSemaphoreLoanModule === 'function' && !canAccessSemaphoreLoanModule())) {
+    showToast('Chức năng Đăng ký mượn cờ Semaphore chỉ dành cho Trại trưởng, Trại phó và Thành viên BTC phụ trách trại!', 'error');
     tabId = isCamperRoleUser() ? 'portal' : 'dashboard';
   }
   if (tabId === 'keoco') {
@@ -4263,6 +4328,7 @@ function renderCurrentAndGlobal() {
   if (attBadge) attBadge.innerText = getAttendanceSessions().length + ' đợt';
   updateReportsNavBadge();
   if (typeof updateCampMeetingNavBadge === 'function') updateCampMeetingNavBadge();
+  if (typeof updateSemaphoreLoanNavBadge === 'function') updateSemaphoreLoanNavBadge();
   updateOrgDutySubTabBadge_();
   updateMailNavBadges();
   if (typeof updateWebNotifBadgesAndBanners_ === 'function') {
@@ -4311,6 +4377,9 @@ function renderActiveTab() {
       break;
     case 'campmeeting':
       if (typeof renderCampMeetingModule === 'function') renderCampMeetingModule();
+      break;
+    case 'semaphore':
+      if (typeof renderSemaphoreLoanModule === 'function') renderSemaphoreLoanModule();
       break;
     case 'students':
       renderStudentsModule();
@@ -18994,18 +19063,17 @@ function markAllWebNotificationsRead() {
 }
 window.markAllWebNotificationsRead = markAllWebNotificationsRead;
 
+function canAccessWebNotificationsAdminOnly_(userOpt) {
+  return Boolean(isAdminUser(userOpt || (APP && APP.user)));
+}
+window.canAccessWebNotificationsAdminOnly_ = canAccessWebNotificationsAdminOnly_;
+
 function canUserPublishWebNotifications_(userOpt) {
-  var u = userOpt || APP.user;
-  if (!u || isCamperRoleUser(u)) return false;
-  var r = String(u.role || '').trim().toLowerCase();
-  return r === 'admin' || r === 'thuong_truc_btc' || r === 'thanh_vien_btc' || r === 'trai_truong';
+  return canAccessWebNotificationsAdminOnly_(userOpt);
 }
 
 function canUserPublishGlobalWebNotifications_(userOpt) {
-  var u = userOpt || APP.user;
-  if (!u || isCamperRoleUser(u)) return false;
-  var r = String(u.role || '').trim().toLowerCase();
-  return r === 'admin' || r === 'thuong_truc_btc';
+  return canAccessWebNotificationsAdminOnly_(userOpt);
 }
 
 function canUserEditOrDeleteWebNotif_(item) {
@@ -19816,6 +19884,7 @@ function renderBrowserPermStatusStrips_() {
 }
 
 function openWebNotifDrawer() {
+  if (!canAccessWebNotificationsAdminOnly_()) return;
   toggleMobileSidebar(false);
   if (typeof closeMailDrawer === 'function') closeMailDrawer();
   var dr = document.getElementById('drawerNotifBackdrop');
@@ -20681,7 +20750,7 @@ function initDesktopPwaAndDeepLinkSupport_() {
 
   if ('serviceWorker' in navigator && !window.Tx2027AndroidNative && !/appassets\./i.test(window.location.hostname || '') && (window.location.protocol === 'https:' || window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')) {
     window.addEventListener('load', function () {
-      navigator.serviceWorker.register('./sw.js?v=8.9.0').then(function (reg) {
+      navigator.serviceWorker.register('./sw.js?v=9.0.0').then(function (reg) {
         try { if (reg && typeof reg.update === 'function') reg.update(); } catch (e) {}
       }).catch(function () {});
     });
@@ -22072,7 +22141,7 @@ window.exportLoginActivityExcel = exportLoginActivityExcel;
  * - An toàn tuyệt đối: Bảo toàn 100% phiên đăng nhập 30 ngày, giữ nguyên Tab đang xem,
  *   tự chờ nếu người dùng đang gõ biểu mẫu/tải tệp, và khóa chống lặp tải lại 100%.
  * ============================================================================ */
-var __TX2027_CLIENT_BUILD_ID_V87__ = 'V8.9.0-CAMP-MEETING-SLOTS';
+var __TX2027_CLIENT_BUILD_ID_V87__ = 'V9.0.0-SEMAPHORE-ADMIN-NOTIF';
 var __TX2027_OTA_BASELINE_SIG_V87__ = '';
 var __TX2027_OTA_CHECK_INFLIGHT_V87__ = false;
 var __TX2027_OTA_LAST_CHECK_MS_V87__ = 0;
@@ -22332,7 +22401,7 @@ function forceManualOtaRefreshNow() {
     if (typeof showToast === 'function') showToast('Điện thoại đang ngoại tuyến — vui lòng bật Wi-Fi/4G để tải giao diện mới!', 'error');
     return;
   }
-  executeSafeOtaNavigationReloadV87_('manual_' + Date.now(), ['./app.js?v=8.9.0', './style.css?v=8.9.0', './tailwind-compiled.css?v=8.9.0', './app.js', './style.css'], true);
+  executeSafeOtaNavigationReloadV87_('manual_' + Date.now(), ['./app.js?v=9.0.0', './style.css?v=9.0.0', './tailwind-compiled.css?v=9.0.0', './app.js', './style.css'], true);
 }
 window.forceManualOtaRefreshNow = forceManualOtaRefreshNow;
 
@@ -22509,21 +22578,9 @@ function isUserTraiTruongRegistrantV89_(userOverride, maTrai) {
   var u = userOverride || (APP && APP.user);
   if (!u || isCamperRoleUser(u)) return false;
   if (u.role === 'admin' || u.role === 'thuong_truc_btc') return true;
-  if (u.role === 'trai_truong') {
+  if (['trai_truong', 'trai_pho', 'thanh_vien_btc'].indexOf(u.role) !== -1) {
     var allowed = getReportSubmittableCamps(u);
     return !maTrai || allowed.indexOf(maTrai) !== -1;
-  }
-  // Kiểm tra dự phòng nếu nhân sự đứng tên trực tiếp tại cột TraiTruong của Tiểu trại đó
-  if (maTrai && DB && Array.isArray(DB.camps)) {
-    var campObj = DB.camps.find(function (c) { return c.MaTrai === maTrai; });
-    if (campObj && campObj.TraiTruong) {
-      var allowed2 = getReportSubmittableCamps(u);
-      if (allowed2.indexOf(maTrai) !== -1) {
-        var cleanSlot = typeof stripVN === 'function' ? stripVN(campObj.TraiTruong.replace(/\([^)]*\)/g, '')).trim() : '';
-        var cleanMe = typeof stripVN === 'function' ? stripVN(String(u.fullName || '').replace(/\([^)]*\)/g, '')).trim() : '';
-        if (cleanSlot && cleanMe && cleanSlot === cleanMe) return true;
-      }
-    }
   }
   return false;
 }
@@ -23025,7 +23082,7 @@ function renderCampMeetingModule() {
     } else if (canRegister) {
       var myCampTitle = registrableCamps.map(function (mc) { return campMap[mc] ? (mc + ' – ' + campMap[mc].TenTrai) : mc; }).join('; ');
       bannerEl.innerHTML =
-        '<span>⛺ <b>Quyền Trại trưởng (' + esc(u.fullName || u.username) + '):</b> Được đăng ký lịch họp Sân trước / Sân sau cho <b class="text-red-800">' + esc(myCampTitle) + '</b>.</span>' +
+        '<span>⛺ <b>Quyền đăng ký Tiểu trại (' + esc(u.roleName || u.role) + ' – ' + esc(u.fullName || u.username) + '):</b> Được đăng ký lịch họp Sân trước / Sân sau cho <b class="text-red-800">' + esc(myCampTitle) + '</b>.</span>' +
         '<span class="font-extrabold text-emerald-800">Đang mở ĐK ngày: ' + esc(openWindowText) + '</span>';
     } else {
       bannerEl.innerHTML =
@@ -23438,7 +23495,710 @@ function renderCampMeetingModule() {
 }
 window.renderCampMeetingModule = renderCampMeetingModule;
 
-// Khởi chạy ứng dụng sau khi toàn bộ phân hệ (V7.7 -> V8.9 Đăng ký lịch họp trại & OTA Đa nhiệm) đã sẵn sàng
+
+/* ============================================================================
+ * PHÂN HỆ V9.0: ĐĂNG KÝ MƯỢN CỜ SEMAPHORE TẬP LUYỆN (12/12 – 29/12/2026)
+ * - Quyền đăng ký: Trại trưởng, Trại phó, Thành viên BTC phụ trách trại (cùng Admin & Thường trực BTC)
+ * - Mỗi ngày chỉ nhận tối đa 07 Tiểu trại đăng ký mượn cờ Semaphore để tập
+ * - Chỉ được đăng ký mượn trước không quá 02 ngày (VD hôm nay 12/12 chỉ hiện 12/12 và 13/12)
+ * - Ngày đăng ký mượn là menu thả xuống từ 12/12 đến 29/12; ngày chưa đến hoặc đã chọn đủ tự ẩn.
+ * ============================================================================ */
+var SEMAPHORE_DAILY_QUOTA_V90 = 7;
+var SEMAPHORE_UI_STATE_V90 = {
+  selectedCamp: '',
+  selectedDateIso: '',
+  boardFilterDateIso: '',
+  draftTimeSlot: '18g30 – 20g30',
+  draftNote: ''
+};
+
+function canAccessSemaphoreLoanModule(userOverride) {
+  var u = userOverride || (APP && APP.user);
+  if (!u || isCamperRoleUser(u)) return false;
+  return ['admin', 'thuong_truc_btc', 'thanh_vien_btc', 'trai_truong', 'trai_pho'].indexOf(u.role) !== -1;
+}
+window.canAccessSemaphoreLoanModule = canAccessSemaphoreLoanModule;
+
+function canUserBookSemaphoreForCampV90_(userOverride, maTrai) {
+  return isUserTraiTruongRegistrantV89_(userOverride, maTrai);
+}
+
+function getRegistrableCampsForSemaphoreV90_(userOverride) {
+  var u = userOverride || (APP && APP.user);
+  if (!u || isCamperRoleUser(u)) return [];
+  if (u.role === 'admin' || u.role === 'thuong_truc_btc') {
+    return ((DB && DB.camps) || []).map(function (c) { return c.MaTrai; });
+  }
+  if (['trai_truong', 'trai_pho', 'thanh_vien_btc'].indexOf(u.role) !== -1) {
+    return getReportSubmittableCamps(u);
+  }
+  return [];
+}
+
+function getSemaphoreSlotStatsForDateV90_(isoDate, optLoans) {
+  var list = Array.isArray(optLoans) ? optLoans : ((DB && Array.isArray(DB.semaphoreLoans)) ? DB.semaphoreLoans : []);
+  var dayList = list.filter(function (x) { return x && x.NgayMuon === isoDate; });
+  var left = Math.max(0, SEMAPHORE_DAILY_QUOTA_V90 - dayList.length);
+  return {
+    dateIso: isoDate,
+    loansList: dayList,
+    usedCount: dayList.length,
+    leftCount: left,
+    isFull: left === 0
+  };
+}
+
+function getAvailableSemaphoreDatesForDropdownV90_(maTrai, todayIsoOverride, optLoans) {
+  var todayIso = todayIsoOverride || getTodayIsoVNForCampMeeting_();
+  var list = Array.isArray(optLoans) ? optLoans : ((DB && Array.isArray(DB.semaphoreLoans)) ? DB.semaphoreLoans : []);
+  var visible = [];
+
+  CAMP_MEETING_MASTER_DATES_V89.forEach(function (dIso) {
+    var diff = diffDaysCampMeetingIsoV89_(dIso, todayIso);
+    if (isNaN(diff) || diff < 0 || diff > 1) return; // Ngày đã qua hoặc chưa đến kỳ mở trước 2 ngày -> ẨN
+    var st = getSemaphoreSlotStatsForDateV90_(dIso, list);
+    if (st.isFull) return; // Đã đủ 7/7 Tiểu trại mượn cờ -> ẨN
+    if (maTrai) {
+      var bookedByCamp = list.some(function (x) {
+        return x && x.NgayMuon === dIso && x.MaTrai === maTrai;
+      });
+      if (bookedByCamp) return; // Tiểu trại này đã chọn mượn cờ ngày đó rồi -> ẨN
+    }
+    visible.push({
+      dateIso: dIso,
+      diffDays: diff,
+      stats: st
+    });
+  });
+  return visible;
+}
+window.getAvailableSemaphoreDatesForDropdownV90_ = getAvailableSemaphoreDatesForDropdownV90_;
+
+function updateSemaphoreLoanNavBadge() {
+  var badge = document.getElementById('navBadgeSemaphoreLoan');
+  if (!badge) return;
+  if (!canAccessSemaphoreLoanModule()) {
+    badge.innerText = '0';
+    return;
+  }
+  var u = APP.user || {};
+  var isMgr = (u.role === 'admin' || u.role === 'thuong_truc_btc');
+  var todayIso = getTodayIsoVNForCampMeeting_();
+  var loans = (DB && Array.isArray(DB.semaphoreLoans)) ? DB.semaphoreLoans : [];
+  if (isMgr) {
+    var todayCnt = loans.filter(function (x) { return x.NgayMuon === todayIso; }).length;
+    badge.innerText = todayCnt + '/' + SEMAPHORE_DAILY_QUOTA_V90 + ' hôm nay';
+    badge.className = 'text-[10px] px-1.5 py-0.5 rounded-full font-extrabold shrink-0 bg-blue-100 text-blue-800';
+  } else {
+    var myCamps = getReportSubmittableCamps(u);
+    var myUpcoming = loans.filter(function (x) {
+      return myCamps.indexOf(x.MaTrai) !== -1 && x.NgayMuon >= todayIso;
+    }).length;
+    badge.innerText = myUpcoming > 0 ? (myUpcoming + ' đã mượn') : 'Mở ĐK';
+    badge.className = 'text-[10px] px-1.5 py-0.5 rounded-full font-extrabold shrink-0 ' +
+      (myUpcoming > 0 ? 'bg-emerald-100 text-emerald-800' : 'bg-blue-100 text-blue-800');
+  }
+}
+window.updateSemaphoreLoanNavBadge = updateSemaphoreLoanNavBadge;
+
+function reloadSemaphoreLoansFromServer() {
+  if (!isGasRuntime() || !APP.user) {
+    renderSemaphoreLoanModule();
+    showToast('Đã làm mới danh sách suất mượn cờ Semaphore.');
+    return;
+  }
+  showToast('⏳ Đang đồng bộ số suất mượn cờ Semaphore mới nhất...', 'info');
+  callGasWithRetry('loadWebAppDbForUserGas', [JSON.stringify(buildClientUserContext())], function (res) {
+    if (res && res.success) {
+      applyLoadedGasDb(res);
+      renderCurrentAndGlobal();
+      showToast('✓ Đã cập nhật dữ liệu mượn cờ Semaphore mới nhất!');
+    } else {
+      showToast((res && res.message) || 'Không thể tải dữ liệu mượn cờ!', 'error');
+    }
+  }, function (err) {
+    showToast('Lỗi kết nối máy chủ: ' + ((err && err.message) || err), 'error');
+  }, 1);
+}
+window.reloadSemaphoreLoansFromServer = reloadSemaphoreLoansFromServer;
+
+function onSemaphoreFormChangeV90_(changedField) {
+  var campEl = document.getElementById('selSemaLoanCamp');
+  var dateEl = document.getElementById('selSemaLoanDate');
+  var timeEl = document.getElementById('inpSemaLoanTime');
+  var noteEl = document.getElementById('inpSemaLoanNote');
+
+  if (campEl) SEMAPHORE_UI_STATE_V90.selectedCamp = campEl.value;
+  if (dateEl && changedField !== 'camp') SEMAPHORE_UI_STATE_V90.selectedDateIso = dateEl.value;
+  if (timeEl) SEMAPHORE_UI_STATE_V90.draftTimeSlot = timeEl.value;
+  if (noteEl) SEMAPHORE_UI_STATE_V90.draftNote = noteEl.value;
+
+  if (changedField === 'date' && SEMAPHORE_UI_STATE_V90.selectedDateIso) {
+    SEMAPHORE_UI_STATE_V90.boardFilterDateIso = SEMAPHORE_UI_STATE_V90.selectedDateIso;
+  }
+  renderSemaphoreLoanModule();
+}
+window.onSemaphoreFormChangeV90_ = onSemaphoreFormChangeV90_;
+
+function pickSemaphoreQuickTimeV90_(slotStr) {
+  SEMAPHORE_UI_STATE_V90.draftTimeSlot = slotStr;
+  var inp = document.getElementById('inpSemaLoanTime');
+  if (inp) inp.value = slotStr;
+}
+window.pickSemaphoreQuickTimeV90_ = pickSemaphoreQuickTimeV90_;
+
+function setSemaphoreBoardFilterDateV90_(dateIso) {
+  SEMAPHORE_UI_STATE_V90.boardFilterDateIso = dateIso;
+  renderSemaphoreLoanModule();
+}
+window.setSemaphoreBoardFilterDateV90_ = setSemaphoreBoardFilterDateV90_;
+
+function submitSemaphoreLoanRegistrationV90_() {
+  var campEl = document.getElementById('selSemaLoanCamp');
+  var dateEl = document.getElementById('selSemaLoanDate');
+  var timeEl = document.getElementById('inpSemaLoanTime');
+  var noteEl = document.getElementById('inpSemaLoanNote');
+
+  var maTrai = String((campEl && campEl.value) || '').trim();
+  var ngayIso = String((dateEl && dateEl.value) || '').trim();
+  var khungGio = String((timeEl && timeEl.value) || '').trim();
+  var ghiChu = String((noteEl && noteEl.value) || '').trim();
+
+  if (!maTrai) {
+    showToast('Vui lòng chọn Tiểu trại đăng ký mượn cờ Semaphore!', 'error');
+    return;
+  }
+  if (!canUserBookSemaphoreForCampV90_(APP.user, maTrai)) {
+    showToast('Chỉ Trại trưởng, Trại phó, Thành viên BTC phụ trách trại (hoặc Thường trực BTC / Admin) mới có quyền đăng ký mượn cờ!', 'error');
+    return;
+  }
+  if (!ngayIso) {
+    showToast('Hiện không còn ngày trống hợp lệ trong khung 02 ngày mở đăng ký mượn cờ!', 'error');
+    return;
+  }
+
+  var todayIso = getTodayIsoVNForCampMeeting_();
+  var diff = diffDaysCampMeetingIsoV89_(ngayIso, todayIso);
+  if (isNaN(diff) || diff < 0 || diff > 1) {
+    showToast('Tiểu trại chỉ được đăng ký mượn cờ trước không quá 02 ngày!', 'error');
+    renderSemaphoreLoanModule();
+    return;
+  }
+
+  var st = getSemaphoreSlotStatsForDateV90_(ngayIso);
+  if (st.leftCount <= 0) {
+    showToast('Ngày ' + formatCampMeetingDateLabelV89_(ngayIso, false) + ' đã đủ 7/7 Tiểu trại đăng ký mượn cờ Semaphore!', 'error');
+    renderSemaphoreLoanModule();
+    return;
+  }
+
+  var existingSameDay = ((DB && DB.semaphoreLoans) || []).find(function (x) {
+    return x.NgayMuon === ngayIso && x.MaTrai === maTrai;
+  });
+  if (existingSameDay) {
+    showToast('Tiểu trại ' + maTrai + ' đã đăng ký mượn cờ ngày ' + formatCampMeetingDateLabelV89_(ngayIso, false) + ' rồi!', 'error');
+    renderSemaphoreLoanModule();
+    return;
+  }
+
+  SEMAPHORE_UI_STATE_V90.draftTimeSlot = khungGio;
+  SEMAPHORE_UI_STATE_V90.draftNote = ghiChu;
+
+  if (!isGasRuntime()) {
+    var campObj = ((DB && DB.camps) || []).find(function (c) { return c.MaTrai === maTrai; }) || { TenTrai: maTrai };
+    DB.semaphoreLoans.push({
+      MaMuon: 'SEMA_' + ngayIso.replace(/-/g, '') + '_' + maTrai,
+      NgayMuon: ngayIso,
+      MaTrai: maTrai,
+      TenTrai: campObj.TenTrai || maTrai,
+      KhungGioTap: khungGio,
+      GhiChuMuon: ghiChu,
+      NguoiDangKy: (APP.user && APP.user.fullName) || 'Ban điều hành trại',
+      UsernameDangKy: (APP.user && APP.user.username) || '',
+      VaiTroNguoiDK: (APP.user && APP.user.roleName) || '',
+      ThoiGianDK: nowVNStr()
+    });
+    SEMAPHORE_UI_STATE_V90.boardFilterDateIso = ngayIso;
+    SEMAPHORE_UI_STATE_V90.draftNote = '';
+    persistDb();
+    renderCurrentAndGlobal();
+    showToast('✓ Đã đăng ký mượn cờ Semaphore ngày ' + formatCampMeetingDateLabelV89_(ngayIso, false) + ' cho ' + maTrai + '!');
+    return;
+  }
+
+  var btn = document.getElementById('btnSubmitSemaphoreLoanV90');
+  if (btn) {
+    btn.disabled = true;
+    btn.innerText = '⏳ Đang kiểm tra & chốt suất mượn cờ...';
+  }
+  setGlobalFastSaveBadge_('saving', '⏳ Đang chốt suất mượn cờ...');
+
+  callGasWithRetry('registerSemaphoreLoanGas', [JSON.stringify({
+    MaTrai: maTrai,
+    NgayMuon: ngayIso,
+    KhungGioTap: khungGio,
+    GhiChuMuon: ghiChu,
+    _userCtx: buildClientUserContext()
+  })], function (res) {
+    if (btn) {
+      btn.disabled = false;
+      btn.innerText = '🚩 Xác nhận Đăng ký Mượn cờ Semaphore';
+    }
+    if (res && res.serverTodayIso) DB._serverTodayIso = res.serverTodayIso;
+    if (res && Array.isArray(res.semaphoreLoans)) {
+      DB.semaphoreLoans = res.semaphoreLoans;
+      scheduleImmediateLocalDbCache_();
+    }
+    if (!res || !res.success) {
+      setGlobalFastSaveBadge_('error', '⚠ Không thể chốt suất');
+      renderCurrentAndGlobal();
+      showToast((res && res.message) || 'Không thể đăng ký mượn cờ Semaphore!', 'error');
+      return;
+    }
+    setGlobalFastSaveBadge_('saved', '✓ Đã đăng ký mượn cờ');
+    SEMAPHORE_UI_STATE_V90.boardFilterDateIso = ngayIso;
+    SEMAPHORE_UI_STATE_V90.draftNote = '';
+    renderCurrentAndGlobal();
+    showToast(res.message || '✓ Đã đăng ký mượn cờ Semaphore thành công!');
+  }, function (err) {
+    setGlobalFastSaveBadge_('error', '⚠ Lỗi mạng');
+    if (btn) {
+      btn.disabled = false;
+      btn.innerText = '🚩 Xác nhận Đăng ký Mượn cờ Semaphore';
+    }
+    showToast('Lỗi kết nối khi đăng ký mượn cờ: ' + ((err && err.message) || err), 'error');
+  }, 0);
+}
+window.submitSemaphoreLoanRegistrationV90_ = submitSemaphoreLoanRegistrationV90_;
+
+function cancelSemaphoreLoanV90_(ngayIso, maTrai) {
+  var loans = (DB && Array.isArray(DB.semaphoreLoans)) ? DB.semaphoreLoans : [];
+  var cur = loans.find(function (x) { return x.NgayMuon === ngayIso && x.MaTrai === maTrai; });
+  if (!cur) return;
+  if (!canUserBookSemaphoreForCampV90_(APP.user, maTrai)) {
+    showToast('Bạn không có quyền hủy lượt mượn cờ của Tiểu trại này!', 'error');
+    return;
+  }
+  if (!window.confirm('Xác nhận hủy đăng ký mượn cờ Semaphore ngày ' + formatCampMeetingDateLabelV89_(ngayIso, true) + ' của ' + maTrai + ' để nhường lại suất cho Tiểu trại khác?')) {
+    return;
+  }
+
+  if (!isGasRuntime()) {
+    DB.semaphoreLoans = loans.filter(function (x) {
+      return !(x.NgayMuon === ngayIso && x.MaTrai === maTrai);
+    });
+    persistDb();
+    renderCurrentAndGlobal();
+    showToast('✓ Đã hủy đăng ký mượn cờ và trả lại suất trống!');
+    return;
+  }
+
+  setGlobalFastSaveBadge_('saving', '⏳ Đang hủy suất mượn cờ...');
+  callGasWithRetry('cancelSemaphoreLoanGas', [JSON.stringify({
+    MaTrai: maTrai,
+    NgayMuon: ngayIso,
+    _userCtx: buildClientUserContext()
+  })], function (res) {
+    if (res && res.serverTodayIso) DB._serverTodayIso = res.serverTodayIso;
+    if (res && Array.isArray(res.semaphoreLoans)) {
+      DB.semaphoreLoans = res.semaphoreLoans;
+      scheduleImmediateLocalDbCache_();
+    }
+    if (!res || !res.success) {
+      setGlobalFastSaveBadge_('error', '⚠ Lỗi hủy mượn cờ');
+      renderCurrentAndGlobal();
+      showToast((res && res.message) || 'Không thể hủy lượt mượn cờ!', 'error');
+      return;
+    }
+    setGlobalFastSaveBadge_('saved', '✓ Đã hủy mượn cờ');
+    renderCurrentAndGlobal();
+    showToast(res.message || '✓ Đã hủy đăng ký mượn cờ thành công!');
+  }, function (err) {
+    setGlobalFastSaveBadge_('error', '⚠ Lỗi mạng');
+    showToast('Lỗi kết nối khi hủy mượn cờ: ' + ((err && err.message) || err), 'error');
+  }, 0);
+}
+window.cancelSemaphoreLoanV90_ = cancelSemaphoreLoanV90_;
+
+function exportSemaphoreLoansExcel() {
+  if (!canAccessSemaphoreLoanModule()) return;
+  if (typeof XLSX === 'undefined') {
+    showToast('Thư viện xuất Excel đang tải, vui lòng thử lại sau giây lát!', 'error');
+    return;
+  }
+  var loans = (DB && Array.isArray(DB.semaphoreLoans)) ? DB.semaphoreLoans.slice() : [];
+  if (!loans.length) {
+    showToast('Hiện chưa có lượt đăng ký mượn cờ Semaphore nào để xuất Excel!', 'info');
+    return;
+  }
+  var rows = loans.map(function (x, idx) {
+    return {
+      'STT': idx + 1,
+      'Mã đăng ký': x.MaMuon || '',
+      'Ngày mượn cờ': formatCampMeetingDateLabelV89_(x.NgayMuon, true),
+      'Mã Tiểu trại': x.MaTrai || '',
+      'Tên Tiểu trại': x.TenTrai || '',
+      'Khung giờ tập dự kiến': x.KhungGioTap || '',
+      'Ghi chú nhận / trả cờ': x.GhiChuMuon || '',
+      'Người đăng ký': x.NguoiDangKy || '',
+      'Vai trò': x.VaiTroNguoiDK || '',
+      'Thời điểm đăng ký': x.ThoiGianDK || ''
+    };
+  });
+  var wb = XLSX.utils.book_new();
+  var ws = XLSX.utils.json_to_sheet(rows);
+  XLSX.utils.book_append_sheet(wb, ws, 'MuonCoSemaphore');
+  XLSX.writeFile(wb, 'DanhSach_MuonCoSemaphore_12_12_den_29_12_2026.xlsx');
+  showToast('✓ Đã xuất file Excel danh sách đăng ký mượn cờ Semaphore!');
+}
+window.exportSemaphoreLoansExcel = exportSemaphoreLoansExcel;
+
+function renderSemaphoreLoanModule() {
+  if (!canAccessSemaphoreLoanModule()) return;
+  updateSemaphoreLoanNavBadge();
+
+  var u = APP.user || {};
+  var isManager = (u.role === 'admin' || u.role === 'thuong_truc_btc');
+  var campMap = {};
+  ((DB && DB.camps) || []).forEach(function (c) { campMap[c.MaTrai] = c; });
+
+  var registrableCamps = getRegistrableCampsForSemaphoreV90_(u);
+  var canRegister = registrableCamps.length > 0;
+  var todayIso = getTodayIsoVNForCampMeeting_();
+  var twoDayWindow = getTwoDayWindowDatesV89_(todayIso);
+  var loans = (DB && Array.isArray(DB.semaphoreLoans)) ? DB.semaphoreLoans : [];
+
+  var bannerEl = document.getElementById('semaphoreRoleBanner');
+  if (bannerEl) {
+    var openWindowText = twoDayWindow.length
+      ? twoDayWindow.map(function (d) { return formatCampMeetingDateLabelV89_(d, false) + '/2026'; }).join(' và ')
+      : 'Ngoài giai đoạn 12/12 – 29/12/2026';
+    if (isManager) {
+      bannerEl.innerHTML =
+        '<span>👑 <b>Quyền điều phối (' + esc(u.roleName || 'Admin / Thường trực BTC') + '):</b> Theo dõi 07 suất mượn cờ Semaphore mỗi ngày của 15 Tiểu trại, hỗ trợ đăng ký hoặc hủy suất.</span>' +
+        '<span class="font-extrabold text-red-800">Hôm nay ' + esc(formatCampMeetingDateLabelV89_(todayIso, false)) + '/2026 • Đang mở ĐK: ' + esc(openWindowText) + '</span>';
+    } else if (canRegister) {
+      var myCampTitle = registrableCamps.map(function (mc) { return campMap[mc] ? (mc + ' – ' + campMap[mc].TenTrai) : mc; }).join('; ');
+      bannerEl.innerHTML =
+        '<span>🚩 <b>Quyền đăng ký mượn cờ (' + esc(u.roleName || u.role) + ' – ' + esc(u.fullName || u.username) + '):</b> Được đăng ký mượn cờ Semaphore cho <b class="text-red-800">' + esc(myCampTitle) + '</b>.</span>' +
+        '<span class="font-extrabold text-emerald-800">Đang mở ĐK ngày: ' + esc(openWindowText) + '</span>';
+    } else {
+      bannerEl.innerHTML =
+        '<span>⚠ Tài khoản của bạn chưa được gán Mã Tiểu trại phụ trách để đăng ký mượn cờ Semaphore.</span>';
+    }
+  }
+
+  var chosenCamp = SEMAPHORE_UI_STATE_V90.selectedCamp;
+  if (!chosenCamp || registrableCamps.indexOf(chosenCamp) === -1) {
+    chosenCamp = registrableCamps[0] || '';
+    SEMAPHORE_UI_STATE_V90.selectedCamp = chosenCamp;
+  }
+
+  var availableDateItems = getAvailableSemaphoreDatesForDropdownV90_(chosenCamp, todayIso, loans);
+  var chosenDateIso = SEMAPHORE_UI_STATE_V90.selectedDateIso;
+  if (!availableDateItems.some(function (it) { return it.dateIso === chosenDateIso; })) {
+    chosenDateIso = availableDateItems.length ? availableDateItems[0].dateIso : '';
+    SEMAPHORE_UI_STATE_V90.selectedDateIso = chosenDateIso;
+  }
+
+  var boardDateIso = SEMAPHORE_UI_STATE_V90.boardFilterDateIso;
+  var selectableBoardDates = twoDayWindow.slice();
+  loans.forEach(function (x) {
+    if (x.NgayMuon && selectableBoardDates.indexOf(x.NgayMuon) === -1) selectableBoardDates.push(x.NgayMuon);
+  });
+  selectableBoardDates.sort();
+  if (!selectableBoardDates.length) selectableBoardDates = [CAMP_MEETING_MASTER_DATES_V89[0]];
+  if (!boardDateIso || selectableBoardDates.indexOf(boardDateIso) === -1) {
+    boardDateIso = chosenDateIso || selectableBoardDates[0];
+    SEMAPHORE_UI_STATE_V90.boardFilterDateIso = boardDateIso;
+  }
+
+  var kpiRefDate = chosenDateIso || boardDateIso || todayIso;
+  var kpiStats = getSemaphoreSlotStatsForDateV90_(kpiRefDate, loans);
+  var kpiGrid = document.getElementById('semaphoreKpiGrid');
+  if (kpiGrid) {
+    var openWindowShort = twoDayWindow.length
+      ? twoDayWindow.map(function (d) { return formatCampMeetingDateLabelV89_(d, false); }).join(' & ')
+      : 'Đã đóng';
+    var myUpcomingLoans = loans.filter(function (x) {
+      return isManager ? (x.NgayMuon >= todayIso) : (registrableCamps.indexOf(x.MaTrai) !== -1 && x.NgayMuon >= todayIso);
+    });
+    kpiGrid.innerHTML =
+      '<div class="rounded-2xl bg-white border border-stone-200 p-3.5 shadow-2xs">' +
+        '<div class="text-[11px] font-bold text-stone-500">Ngày mở đăng ký mượn cờ</div>' +
+        '<div class="text-lg sm:text-xl font-black text-red-800 mt-0.5">' + esc(openWindowShort) + '</div>' +
+        '<div class="text-[10.5px] text-stone-600 font-semibold mt-0.5">Trước không quá 02 ngày</div>' +
+      '</div>' +
+      '<div class="rounded-2xl bg-blue-50/75 border border-blue-200 p-3.5 shadow-2xs">' +
+        '<div class="text-[11px] font-bold text-blue-900">Trại đã ĐK ngày ' + esc(formatCampMeetingDateLabelV89_(kpiRefDate, false)) + '</div>' +
+        '<div class="text-lg sm:text-xl font-black text-blue-800 mt-0.5">' + kpiStats.usedCount + ' / ' + SEMAPHORE_DAILY_QUOTA_V90 + ' trại</div>' +
+        '<div class="text-[10.5px] text-blue-800/80 font-semibold mt-0.5">Giới hạn 07 Tiểu trại/ngày</div>' +
+      '</div>' +
+      '<div class="rounded-2xl ' + (kpiStats.leftCount > 0 ? 'bg-emerald-50/75 border-emerald-200' : 'bg-rose-50/80 border-rose-200') + ' border p-3.5 shadow-2xs">' +
+        '<div class="text-[11px] font-bold ' + (kpiStats.leftCount > 0 ? 'text-emerald-900' : 'text-rose-900') + '">Suất cờ còn trống (' + esc(formatCampMeetingDateLabelV89_(kpiRefDate, false)) + ')</div>' +
+        '<div class="text-lg sm:text-xl font-black ' + (kpiStats.leftCount > 0 ? 'text-emerald-700' : 'text-rose-700') + ' mt-0.5">' +
+          (kpiStats.leftCount > 0 ? ('Còn ' + kpiStats.leftCount + ' suất') : '0 suất (Đầy)') +
+        '</div>' +
+        '<div class="text-[10.5px] font-bold mt-0.5 ' + (kpiStats.leftCount > 0 ? 'text-emerald-700' : 'text-rose-700') + '">' +
+          (kpiStats.leftCount > 0 ? 'Có thể đăng ký ngay' : '⛔ Đã ẩn khỏi menu chọn') +
+        '</div>' +
+      '</div>' +
+      '<div class="rounded-2xl bg-amber-50/80 border border-amber-200 p-3.5 shadow-2xs">' +
+        '<div class="text-[11px] font-bold text-amber-950">' + (isManager ? 'Tổng lượt ĐK sắp tới' : 'Lượt mượn cờ của trại') + '</div>' +
+        '<div class="text-lg sm:text-xl font-black text-amber-900 mt-0.5">' + myUpcomingLoans.length + ' ngày</div>' +
+        '<div class="text-[10.5px] text-amber-900/85 font-semibold mt-0.5">Khung 12/12 – 29/12/2026</div>' +
+      '</div>';
+  }
+
+  // CỘT TRÁI: BIỂU MẪU ĐĂNG KÝ MƯỢN CỜ SEMAPHORE
+  var formCol = document.getElementById('semaphoreFormCol');
+  if (formCol) {
+    var myCampLoans = loans.filter(function (x) {
+      return chosenCamp ? (x.MaTrai === chosenCamp) : (registrableCamps.indexOf(x.MaTrai) !== -1);
+    });
+
+    var bookedCardsHtml = myCampLoans.length
+      ? myCampLoans.map(function (x) {
+          var cObj = campMap[x.MaTrai] || { TenTrai: x.MaTrai, MaMauAo: '#b91c1c' };
+          var diffL = diffDaysCampMeetingIsoV89_(x.NgayMuon, todayIso);
+          var canCancelThis = canRegister && canUserBookSemaphoreForCampV90_(u, x.MaTrai) && (isManager || diffL >= 0);
+          return '<div class="rounded-xl bg-white border border-blue-200 p-3 space-y-1.5 text-xs shadow-2xs">' +
+            '<div class="flex items-center justify-between gap-2 flex-wrap">' +
+              '<span class="font-black text-slate-900">📅 ' + esc(formatCampMeetingDateLabelV89_(x.NgayMuon, true)) + '</span>' +
+              '<span class="px-2.5 py-0.5 rounded-full bg-blue-100 text-blue-900 text-[10.5px] font-extrabold">🚩 Đã chốt mượn cờ</span>' +
+            '</div>' +
+            '<div class="text-[11.5px] text-slate-700">' +
+              '<span class="px-1.5 py-0.5 rounded text-white text-[10px] font-extrabold mr-1.5" style="background:' + esc(cObj.MaMauAo || '#b91c1c') + '">' + esc(x.MaTrai) + '</span>' +
+              '<b>' + esc(x.TenTrai || cObj.TenTrai) + '</b>' +
+              (x.KhungGioTap ? (' • ⏰ <b>' + esc(x.KhungGioTap) + '</b>') : '') +
+            '</div>' +
+            (x.GhiChuMuon ? ('<div class="text-[11px] text-stone-600 bg-stone-50 rounded-lg px-2.5 py-1.5 border border-stone-200/80">' + esc(x.GhiChuMuon) + '</div>') : '') +
+            '<div class="flex items-center justify-between gap-1.5 flex-wrap pt-1">' +
+              '<span class="text-[10.5px] text-stone-400">ĐK bởi: ' + esc(x.NguoiDangKy || '—') + (x.VaiTroNguoiDK ? (' (' + esc(x.VaiTroNguoiDK) + ')') : '') + '</span>' +
+              (canCancelThis
+                ? '<button type="button" onclick="cancelSemaphoreLoanV90_(\'' + esc(x.NgayMuon) + '\', \'' + esc(x.MaTrai) + '\')" class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 text-[10.5px] font-bold">🗑️ Hủy mượn cờ</button>'
+                : '') +
+            '</div>' +
+          '</div>';
+        }).join('')
+      : '<div class="rounded-xl border border-dashed border-stone-300 bg-stone-50/70 p-3.5 text-center text-xs text-stone-500">Tiểu trại hiện chưa có lượt đăng ký mượn cờ Semaphore nào.</div>';
+
+    if (!canRegister) {
+      formCol.innerHTML =
+        '<div class="rounded-2xl bg-amber-50 border border-amber-300 p-4 text-xs text-amber-950 space-y-1.5">' +
+          '<div class="font-extrabold text-sm">Chưa được gán Tiểu trại phụ trách</div>' +
+          '<p>Vui lòng liên hệ Admin hoặc Thường trực BTC gán Mã Tiểu trại phụ trách cho tài khoản của bạn để đăng ký mượn cờ Semaphore.</p>' +
+        '</div>';
+    } else {
+      var campSelectOptions = registrableCamps.map(function (mc) {
+        var cObj = campMap[mc] || { MaTrai: mc, TenTrai: mc };
+        return '<option value="' + esc(mc) + '" ' + (mc === chosenCamp ? 'selected' : '') + '>' + esc(mc + ' – ' + cObj.TenTrai) + '</option>';
+      }).join('');
+
+      var dateSelectOptions = availableDateItems.length
+        ? availableDateItems.map(function (item) {
+            var tagDay = item.diffDays === 0 ? 'Hôm nay' : 'Ngày mai';
+            return '<option value="' + esc(item.dateIso) + '" ' + (item.dateIso === chosenDateIso ? 'selected' : '') + '>' +
+              esc(formatCampMeetingDateLabelV89_(item.dateIso, true) + ' [' + tagDay + ' – Đã ĐK: ' + item.stats.usedCount + '/7, Còn ' + item.stats.leftCount + ' suất]') +
+            '</option>';
+          }).join('')
+        : '<option value="">-- Không còn ngày trống để chọn trong khung 02 ngày hiện tại --</option>';
+
+      var hiddenWindowNotes = [];
+      twoDayWindow.forEach(function (wIso) {
+        var stW = getSemaphoreSlotStatsForDateV90_(wIso, loans);
+        var bookedByMe = loans.find(function (x) { return x.NgayMuon === wIso && x.MaTrai === chosenCamp; });
+        if (bookedByMe) {
+          hiddenWindowNotes.push('✓ Ngày <b>' + esc(formatCampMeetingDateLabelV89_(wIso, false)) + '</b>: Tiểu trại <b>' + esc(chosenCamp) + '</b> đã đăng ký mượn cờ (đã ẩn khỏi menu để tránh trùng).');
+        } else if (stW.isFull) {
+          hiddenWindowNotes.push('⛔ Ngày <b>' + esc(formatCampMeetingDateLabelV89_(wIso, false)) + '</b>: Đã đủ 7/7 Tiểu trại đăng ký mượn cờ nên đã tự động ẩn.');
+        }
+      });
+
+      var canClickSubmit = Boolean(chosenCamp && chosenDateIso);
+
+      formCol.innerHTML =
+        '<div class="rounded-2xl bg-white border-2 border-blue-200/90 p-4 space-y-3.5 shadow-sm text-xs">' +
+          '<div class="flex items-center justify-between gap-2 border-b border-stone-200 pb-2.5">' +
+            '<div class="font-black text-slate-900 text-sm flex items-center gap-1.5">' +
+              '<span class="w-6 h-6 rounded-lg bg-red-700 text-amber-200 inline-flex items-center justify-center text-xs">🚩</span>' +
+              '<span>ĐĂNG KÝ MƯỢN CỜ SEMAPHORE</span>' +
+            '</div>' +
+            '<span class="px-2 py-0.5 rounded-full bg-blue-100 text-blue-900 text-[10.5px] font-extrabold">Tối đa 7 trại/ngày</span>' +
+          '</div>' +
+          '<div>' +
+            '<label for="selSemaLoanCamp" class="block font-extrabold text-slate-800 mb-1">Tiểu trại mượn cờ <span class="text-red-600">*</span></label>' +
+            '<select id="selSemaLoanCamp" onchange="onSemaphoreFormChangeV90_(\'camp\')" ' + (registrableCamps.length <= 1 ? 'disabled ' : '') + 'class="w-full px-3 py-2.5 rounded-xl border border-stone-300 bg-white font-extrabold text-slate-900">' +
+              campSelectOptions +
+            '</select>' +
+          '</div>' +
+          '<div>' +
+            '<div class="flex items-center justify-between gap-2 mb-1">' +
+              '<label for="selSemaLoanDate" class="font-extrabold text-slate-800">Ngày đăng ký mượn (12/12 – 29/12) <span class="text-red-600">*</span></label>' +
+              '<span class="text-[10.5px] font-bold text-emerald-800">Mở trước tối đa 02 ngày</span>' +
+            '</div>' +
+            '<select id="selSemaLoanDate" onchange="onSemaphoreFormChangeV90_(\'date\')" ' + (!availableDateItems.length ? 'disabled ' : '') + 'class="w-full px-3 py-2.5 rounded-xl border border-stone-300 bg-white font-extrabold text-slate-900">' +
+              dateSelectOptions +
+            '</select>' +
+            '<div class="text-[11px] text-stone-500 mt-1 leading-relaxed">' +
+              'Các ngày chưa đến kỳ mở (sau ' + esc(twoDayWindow.length ? formatCampMeetingDateLabelV89_(twoDayWindow[twoDayWindow.length - 1], false) : 'hôm nay') + '), ngày đã qua hoặc ngày đã đủ 7/7 trại tự động ẩn khỏi menu.' +
+            '</div>' +
+            (hiddenWindowNotes.length
+              ? ('<div class="mt-1.5 rounded-xl bg-amber-50 border border-amber-200 px-2.5 py-2 text-[11px] text-amber-950 space-y-0.5">' + hiddenWindowNotes.map(function (n) { return '<div>' + n + '</div>'; }).join('') + '</div>')
+              : '') +
+          '</div>' +
+          '<div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5">' +
+            '<div class="sm:col-span-5">' +
+              '<label for="inpSemaLoanTime" class="block font-bold text-slate-700 mb-1">Khung giờ tập dự kiến</label>' +
+              '<input id="inpSemaLoanTime" type="text" value="' + esc(SEMAPHORE_UI_STATE_V90.draftTimeSlot || '18g30 – 20g30') + '" placeholder="VD: 18g30 – 20g30" class="w-full px-3 py-2 rounded-xl border border-stone-300 bg-white font-semibold text-slate-800">' +
+              '<div class="flex flex-wrap gap-1 mt-1">' +
+                ['17g30 – 19g30', '18g30 – 20g30', '19g30 – 21g30'].map(function (ts) {
+                  return '<button type="button" onclick="pickSemaphoreQuickTimeV90_(\'' + ts + '\')" class="px-1.5 py-0.5 rounded bg-stone-100 hover:bg-stone-200 text-[10px] font-bold text-stone-700">' + ts + '</button>';
+                }).join('') +
+              '</div>' +
+            '</div>' +
+            '<div class="sm:col-span-7">' +
+              '<label for="inpSemaLoanNote" class="block font-bold text-slate-700 mb-1">Ghi chú người nhận cờ / SĐT (Không bắt buộc)</label>' +
+              '<input id="inpSemaLoanNote" type="text" value="' + esc(SEMAPHORE_UI_STATE_V90.draftNote || '') + '" placeholder="VD: Trại phó phụ trách nhận & bàn giao cờ..." class="w-full px-3 py-2 rounded-xl border border-stone-300 bg-white text-slate-800">' +
+            '</div>' +
+          '</div>' +
+          '<button type="button" id="btnSubmitSemaphoreLoanV90" onclick="submitSemaphoreLoanRegistrationV90_()" ' + (!canClickSubmit ? 'disabled ' : '') + 'class="w-full py-3 rounded-xl font-black text-xs sm:text-sm shadow-md transition ' +
+            (canClickSubmit ? 'bg-gradient-to-r from-red-700 to-red-600 hover:from-red-800 hover:to-red-700 text-white cursor-pointer' : 'bg-stone-200 text-stone-400 cursor-not-allowed') + '">' +
+            '🚩 Xác nhận Đăng ký Mượn cờ Semaphore' +
+          '</button>' +
+        '</div>' +
+        '<div class="rounded-2xl bg-white border border-stone-200 p-4 space-y-2.5">' +
+          '<div class="font-black text-slate-900 text-xs uppercase tracking-wider flex items-center justify-between">' +
+            '<span>📋 Lịch mượn cờ của ' + esc(chosenCamp || 'Tiểu trại') + '</span>' +
+            '<span class="px-2 py-0.5 rounded-full bg-blue-100 text-blue-800 text-[10.5px] font-extrabold">' + myCampLoans.length + ' ngày</span>' +
+          '</div>' +
+          '<div class="space-y-2">' + bookedCardsHtml + '</div>' +
+        '</div>';
+    }
+  }
+
+  // CỘT PHẢI: BẢNG 7 SUẤT MƯỢN CỜ SEMAPHORE THEO NGÀY
+  var boardCol = document.getElementById('semaphoreBoardCol');
+  if (boardCol) {
+    var boardStats = getSemaphoreSlotStatsForDateV90_(boardDateIso, loans);
+    var dateTabsHtml = selectableBoardDates.map(function (dIso) {
+      var stD = getSemaphoreSlotStatsForDateV90_(dIso, loans);
+      var diffD = diffDaysCampMeetingIsoV89_(dIso, todayIso);
+      var badgeDay = diffD === 0 ? ' (Hôm nay)' : (diffD === 1 ? ' (Ngày mai)' : '');
+      var active = (dIso === boardDateIso);
+      return '<button type="button" onclick="setSemaphoreBoardFilterDateV90_(\'' + esc(dIso) + '\')" class="px-3 py-1.5 rounded-xl border text-xs font-extrabold transition ' +
+        (active ? 'bg-red-700 text-white border-red-700 shadow-xs' : 'bg-white hover:bg-stone-50 text-slate-700 border-stone-300') + '">' +
+        esc(formatCampMeetingDateLabelV89_(dIso, false) + badgeDay) +
+        ' <span class="ml-1 px-1.5 py-0.2 rounded-full text-[10px] ' + (active ? 'bg-amber-300 text-red-950' : 'bg-stone-100 text-stone-700') + '">' + stD.usedCount + '/7</span>' +
+      '</button>';
+    }).join('');
+
+    var slotCards = [];
+    for (var i = 0; i < SEMAPHORE_DAILY_QUOTA_V90; i++) {
+      var item = boardStats.loansList[i] || null;
+      if (item) {
+        var cObj = campMap[item.MaTrai] || { TenTrai: item.MaTrai, MaMauAo: '#b91c1c' };
+        var diffSlot = diffDaysCampMeetingIsoV89_(item.NgayMuon, todayIso);
+        var canCancelSlot = canRegister && canUserBookSemaphoreForCampV90_(u, item.MaTrai) && (isManager || diffSlot >= 0);
+        slotCards.push(
+          '<div class="rounded-xl bg-white border-2 border-blue-300 p-3 flex items-start justify-between gap-2 shadow-2xs">' +
+            '<div class="space-y-1 min-w-0">' +
+              '<div class="flex items-center gap-1.5 flex-wrap">' +
+                '<span class="text-[10px] font-black uppercase px-1.5 py-0.5 rounded bg-blue-50 text-blue-800 border border-blue-200">Suất ' + (i + 1) + '/7</span>' +
+                '<span class="px-2 py-0.5 rounded text-white font-extrabold text-[10.5px]" style="background:' + esc(cObj.MaMauAo || '#b91c1c') + '">' + esc(item.MaTrai) + '</span>' +
+                '<span class="font-extrabold text-slate-900 text-xs truncate">' + esc(item.TenTrai || cObj.TenTrai) + '</span>' +
+              '</div>' +
+              '<div class="text-[11px] text-stone-600">' +
+                (item.KhungGioTap ? ('⏰ <b>' + esc(item.KhungGioTap) + '</b> • ') : '') +
+                'ĐK bởi: <b>' + esc(item.NguoiDangKy || '—') + '</b>' +
+                (item.VaiTroNguoiDK ? (' (' + esc(item.VaiTroNguoiDK) + ')') : '') +
+              '</div>' +
+              (item.GhiChuMuon ? ('<div class="text-[11px] text-slate-700 italic">' + esc(item.GhiChuMuon) + '</div>') : '') +
+            '</div>' +
+            (canCancelSlot
+              ? '<button type="button" onclick="cancelSemaphoreLoanV90_(\'' + esc(item.NgayMuon) + '\', \'' + esc(item.MaTrai) + '\')" title="Hủy suất mượn cờ này" class="px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 text-[10.5px] font-bold shrink-0">Hủy</button>'
+              : '') +
+          '</div>'
+        );
+      } else {
+        slotCards.push(
+          '<div class="rounded-xl border-2 border-dashed border-stone-200 bg-stone-50/60 p-3 flex items-center justify-between text-xs text-stone-400">' +
+            '<span class="font-bold">🚩 Suất cờ ' + (i + 1) + '/7 — Đang còn trống</span>' +
+            '<span class="text-[10.5px] px-2 py-0.5 rounded-full bg-white border border-stone-200 text-emerald-700 font-bold">Sẵn sàng</span>' +
+          '</div>'
+        );
+      }
+    }
+
+    boardCol.innerHTML =
+      '<div class="rounded-2xl bg-white border border-stone-200 p-4 space-y-4 shadow-2xs">' +
+        '<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-stone-200 pb-3">' +
+          '<div>' +
+            '<div class="font-black text-slate-900 text-sm">BẢNG 07 SUẤT MƯỢN CỜ NGÀY ' + esc(formatCampMeetingDateLabelV89_(boardDateIso, true).toUpperCase()) + '</div>' +
+            '<div class="text-[11px] text-stone-500">Tự động khóa và ẩn ngày khỏi danh sách chọn ngay khi đủ 07 Tiểu trại đăng ký</div>' +
+          '</div>' +
+          '<div class="flex items-center gap-1.5 flex-wrap">' + dateTabsHtml + '</div>' +
+        '</div>' +
+        '<div class="flex items-center justify-between gap-2 text-xs bg-blue-50/60 border border-blue-200 rounded-xl px-3.5 py-2.5">' +
+          '<span class="font-extrabold text-blue-950">🚩 Tiến độ đăng ký mượn cờ Semaphore trong ngày:</span>' +
+          '<span class="px-2.5 py-0.5 rounded-full font-extrabold text-[11px] ' + (boardStats.leftCount > 0 ? 'bg-emerald-100 text-emerald-900' : 'bg-rose-100 text-rose-800') + '">' +
+            boardStats.usedCount + ' / ' + SEMAPHORE_DAILY_QUOTA_V90 + (boardStats.leftCount > 0 ? (' • Còn ' + boardStats.leftCount + ' suất') : ' • Đã đủ 7 trại') +
+          '</span>' +
+        '</div>' +
+        '<div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">' + slotCards.join('') + '</div>' +
+      '</div>';
+  }
+
+  // BẢNG TỔNG HỢP LỊCH MƯỢN CỜ SEMAPHORE (12/12 – 29/12)
+  var histWrap = document.getElementById('semaphoreHistoryWrap');
+  if (histWrap) {
+    if (!loans.length) {
+      histWrap.innerHTML = '';
+    } else {
+      var rowsHtml = loans.map(function (x, idx) {
+        var cObj = campMap[x.MaTrai] || { TenTrai: x.MaTrai, MaMauAo: '#b91c1c' };
+        return '<tr class="hover:bg-stone-50/80">' +
+          '<td data-label="STT" class="py-2 px-2.5 text-center text-stone-500">' + (idx + 1) + '</td>' +
+          '<td data-label="Ngày mượn" class="py-2 px-2.5 font-extrabold text-slate-900 whitespace-nowrap">' + esc(formatCampMeetingDateLabelV89_(x.NgayMuon, true)) + '</td>' +
+          '<td data-label="Tiểu trại" class="py-2 px-2.5 whitespace-nowrap">' +
+            '<span class="px-2 py-0.5 rounded text-white font-extrabold text-[10.5px] mr-1.5" style="background:' + esc(cObj.MaMauAo || '#b91c1c') + '">' + esc(x.MaTrai) + '</span>' +
+            '<span class="font-bold text-slate-800">' + esc(x.TenTrai || cObj.TenTrai) + '</span>' +
+          '</td>' +
+          '<td data-label="Khung giờ tập" class="py-2 px-2.5 font-semibold text-slate-700">' + esc(x.KhungGioTap || '—') + '</td>' +
+          '<td data-label="Ghi chú" class="py-2 px-2.5 text-slate-700">' + esc(x.GhiChuMuon || '—') + '</td>' +
+          '<td data-label="Người đăng ký" class="py-2 px-2.5 text-stone-600">' + esc(x.NguoiDangKy || '—') + (x.VaiTroNguoiDK ? (' (' + esc(x.VaiTroNguoiDK) + ')') : '') + '<span class="text-[10.5px] text-stone-400 block">' + esc(x.ThoiGianDK || '') + '</span></td>' +
+        '</tr>';
+      }).join('');
+
+      histWrap.innerHTML =
+        '<div class="rounded-2xl bg-white border border-stone-200 overflow-hidden">' +
+          '<div class="px-4 py-3 bg-stone-50 border-b border-stone-200 flex items-center justify-between gap-2 flex-wrap">' +
+            '<span class="font-black text-slate-800 text-xs uppercase tracking-wider">📑 Danh sách tổng hợp các Tiểu trại đăng ký mượn cờ Semaphore (' + loans.length + ' lượt)</span>' +
+          '</div>' +
+          '<div class="overflow-x-auto">' +
+            '<table class="w-full text-xs text-left mobile-card-table">' +
+              '<thead class="bg-stone-100 text-slate-700 font-extrabold uppercase text-[10.5px] border-b border-stone-200">' +
+                '<tr>' +
+                  '<th class="py-2.5 px-2.5 text-center w-10">#</th>' +
+                  '<th class="py-2.5 px-2.5">Ngày mượn cờ</th>' +
+                  '<th class="py-2.5 px-2.5">Tiểu trại</th>' +
+                  '<th class="py-2.5 px-2.5">Khung giờ tập</th>' +
+                  '<th class="py-2.5 px-2.5">Ghi chú nhận / trả cờ</th>' +
+                  '<th class="py-2.5 px-2.5">Người đăng ký</th>' +
+                '</tr>' +
+              '</thead>' +
+              '<tbody class="divide-y divide-stone-200">' + rowsHtml + '</tbody>' +
+            '</table>' +
+          '</div>' +
+        '</div>';
+    }
+  }
+
+  refreshIcons();
+}
+window.renderSemaphoreLoanModule = renderSemaphoreLoanModule;
+
+// Khởi chạy ứng dụng sau khi toàn bộ phân hệ (V7.7 -> V9.0 Mượn cờ Semaphore, Lịch họp trại & OTA Đa nhiệm) đã sẵn sàng
 if (document.readyState === 'loading') {
   document.addEventListener('DOMContentLoaded', bootApp);
 } else {

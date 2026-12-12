@@ -1,8 +1,10 @@
 {
-  "version": "8.9.0",
-  "buildId": "V8.9.0-CAMP-MEETING-SLOTS",
+  "version": "9.0.0",
+  "buildId": "V9.0.0-SEMAPHORE-ADMIN-NOTIF",
   "otaMultitaskAutoReload": true,
   "reportAutoEmails": true,
   "campMeetingBooking": true,
+  "semaphoreFlagLoan": true,
+  "adminOnlyNotifications": true,
   "channel": "github-cloudflare-ota"
 }
